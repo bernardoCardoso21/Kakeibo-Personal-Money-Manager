@@ -54,6 +54,14 @@ func TestUpDownUp(t *testing.T) {
 	if n := countUserTables(t, db); n != 0 {
 		t.Fatalf("after down: %d tables left", n)
 	}
+	var fns int
+	if err := db.QueryRow(`SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+		WHERE n.nspname = 'public'`).Scan(&fns); err != nil {
+		t.Fatal(err)
+	}
+	if fns != 0 {
+		t.Fatalf("after down: %d functions left", fns)
+	}
 	if _, err := p.Up(ctx); err != nil {
 		t.Fatalf("up again: %v", err)
 	}
@@ -253,6 +261,26 @@ func TestSchema(t *testing.T) {
 		mustExec(t, db, `INSERT INTO goal_contributions (goal_id, amount_cents, date) VALUES ($1, -5000, '2026-12-11')`, goal)
 		mustFail(t, db, "zero contribution", `INSERT INTO goal_contributions (goal_id, amount_cents, date) VALUES ($1, 0, '2026-12-11')`, goal)
 		mustFail(t, db, "zero target", `INSERT INTO savings_goals (user_id, name, target_cents) VALUES ($1, 'x', 0)`, f.user)
+	})
+
+	t.Run("indexes from the phase 1 tasks exist", func(t *testing.T) {
+		for _, name := range []string{
+			"transactions_user_date_idx", "transactions_user_category_date_idx",
+			"transactions_source_idx", "transactions_to_source_idx", "recurring_rules_due_idx",
+		} {
+			scalar(t, db, `SELECT indexname FROM pg_indexes WHERE schemaname = 'public' AND indexname = $1`, name)
+		}
+	})
+
+	t.Run("unused source balance equals opening balance", func(t *testing.T) {
+		src := scalar(t, db, `INSERT INTO sources (user_id, name, kind, opening_balance_cents) VALUES ($1, 'Cash', 'cash', 4200) RETURNING id`, f.user)
+		if got := scalar(t, db, `SELECT balance_cents::text FROM source_balances WHERE source_id = $1`, src); got != "4200" {
+			t.Fatalf("balance = %s, want 4200", got)
+		}
+	})
+
+	t.Run("category with transactions cannot be deleted", func(t *testing.T) {
+		mustFail(t, db, "delete used category", `DELETE FROM categories WHERE id = $1`, f.food)
 	})
 
 	t.Run("source with transactions cannot be deleted", func(t *testing.T) {
