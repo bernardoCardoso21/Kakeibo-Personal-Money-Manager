@@ -21,6 +21,28 @@ jobs:
           working-directory: server
       - run: go test ./...
 
+  codegen:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: server/go.mod
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Lint OpenAPI
+        run: make lint-api
+      - name: Regenerate code
+        run: make gen
+      - name: Fail on drift
+        run: |
+          git status --porcelain
+          test -z "$(git status --porcelain)" || { echo "Generated code is out of date: run make gen and commit."; git diff; exit 1; }
+
   js:
     runs-on: ubuntu-latest
     steps:

@@ -1,6 +1,6 @@
 DATABASE_URL ?= postgres://kakeibo:kakeibo@localhost:5432/kakeibo?sslmode=disable
 
-.PHONY: dev test lint gen db-up db-down migrate migrate-down check-fast
+.PHONY: dev test lint lint-api gen db-up db-down migrate migrate-down check-fast
 
 dev: db-up migrate
 	cd server && DATABASE_URL="$(DATABASE_URL)" go run ./cmd/api
@@ -9,12 +9,20 @@ test:
 	cd server && go test ./...
 	@if [ -f pnpm-lock.yaml ]; then pnpm turbo test; fi
 
-lint:
+lint: lint-api
 	cd server && test -z "$$(gofumpt -l .)" && golangci-lint run ./...
 	@if [ -f pnpm-lock.yaml ]; then pnpm turbo lint; fi
 
+SQLC_IMAGE := sqlc/sqlc:1.31.1
+
 gen:
-	@echo "no generators yet (added in Phase 1)"
+	cd server && go tool oapi-codegen -config oapi-codegen.yaml ../api/openapi.yaml
+	cp api/openapi.yaml server/internal/http/apispec/openapi.yaml
+	docker run --rm -v "$(CURDIR)/server:/src" -w /src $(SQLC_IMAGE) generate
+	pnpm --filter @kakeibo/api-client gen
+
+lint-api:
+	pnpm exec redocly lint api/openapi.yaml
 
 db-up:
 	docker compose up -d --wait postgres
