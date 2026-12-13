@@ -110,7 +110,7 @@ Status legend: `⬜ Not started` · `🟡 In progress` · `✅ Done` · `⛔ Blo
 | # | Phase | Status | Last updated | Notes |
 |---|-------|--------|--------------|-------|
 | 0 | Repo bootstrap & conventions | ✅ Done | 2026-12-13 | |
-| 1 | API contract, DB schema & codegen | 🟡 In progress | 2026-12-13 | |
+| 1 | API contract, DB schema & codegen | ✅ Done | 2026-12-13 | ADR-0003 |
 | 2 | Auth + Money Sources | ⬜ Not started | — | |
 | 3 | Categories + Transactions (expenses, incomes, transfers) | ⬜ Not started | — | |
 | 4 | Budgets, period summaries & income bar | ⬜ Not started | — | |
@@ -450,16 +450,16 @@ GET    /healthz   GET /readyz   GET /docs   GET /openapi.yaml
 **Goal:** the full v1 contract and schema exist, and the whole codegen pipeline works end to end.
 
 **Tasks**
-- [ ] Write `api/openapi.yaml` covering **all** endpoints in §5.4 with schemas, examples and Problem Details errors.
-- [ ] Goose migrations for every entity in §4.1, with constraints and indexes (`transactions(user_id, date)`, `(user_id, category_id, date)`, `(source_id)`).
-- [ ] Decide how adjustments are signed (§4.2) and record it in an ADR.
-- [ ] Seed migration (or a startup step) for the system categories in §4.6.
-- [ ] `sqlc.yaml` plus initial queries (enough to compile).
-- [ ] oapi-codegen config, which generates the strict server interface into `internal/gen`.
-- [ ] `packages/api-client`: openapi-typescript + openapi-fetch wrapper with an auth interceptor slot.
-- [ ] `make gen` runs all generators. A CI job runs `make gen` and fails if `git diff` is not empty.
-- [ ] Serve `/openapi.yaml` and `/docs` (Scalar).
-- [ ] Domain package: `Money` type (int64 cents + currency) with add/sub/format helpers, plus exhaustive tests.
+- [x] Write `api/openapi.yaml` covering **all** endpoints in §5.4 with schemas, examples and Problem Details errors.
+- [x] Goose migrations for every entity in §4.1, with constraints and indexes (`transactions(user_id, date)`, `(user_id, category_id, date)`, `(source_id)`).
+- [x] Decide how adjustments are signed (§4.2) and record it in an ADR.
+- [x] Seed migration (or a startup step) for the system categories in §4.6.
+- [x] `sqlc.yaml` plus initial queries (enough to compile).
+- [x] oapi-codegen config, which generates the strict server interface into `internal/gen`.
+- [x] `packages/api-client`: openapi-typescript + openapi-fetch wrapper with an auth interceptor slot.
+- [x] `make gen` runs all generators. A CI job runs `make gen` and fails if `git diff` is not empty.
+- [x] Serve `/openapi.yaml` and `/docs` (Scalar).
+- [x] Domain package: `Money` type (int64 cents + currency) with add/sub/format helpers, plus exhaustive tests.
 
 **Acceptance criteria**
 - `make migrate` applies cleanly on an empty DB. The down migrations work.
@@ -480,7 +480,40 @@ GET    /healthz   GET /readyz   GET /docs   GET /openapi.yaml
 - **Before closing:** `/code-review` focused on the migrations and the OpenAPI file.
 
 **Session log**
-- _Date:_ · _Done:_ · _Decisions:_ · _Deviations:_ · _Follow-ups:_
+- _Date:_ 2026-12-13
+- _Done:_
+  - OpenAPI 3.1 contract covering all of §5.4 (passes `redocly lint`).
+  - Goose migrations for every §4.1 entity, in 3 files: tables, the `source_ledger`/`source_balances` views, and the category-seeding trigger.
+  - Testcontainers suite: migrations up, down, up, plus constraint, index and balance checks.
+  - `cmd/migrate` with `up`, `down`, `reset` and `status`.
+  - Domain `money` package at 100% coverage.
+  - oapi-codegen v2.9 chi strict server in `internal/gen`, mounted with `Unimplemented` so every route returns 501 for now.
+  - sqlc 1.31 (via Docker) with the first queries.
+  - `@kakeibo/api-client`: openapi-typescript + openapi-fetch, auth middleware, Vitest tests.
+  - `/openapi.yaml` and Scalar `/docs`.
+  - Makefile targets `gen`, `lint-api`, `migrate` and `migrate-down`.
+  - CI `codegen` job: OpenAPI lint and drift check.
+- _Decisions:_
+  - ADR-0003 records the schema decisions:
+    - Adjustments store a positive `amount_cents` plus a `direction`.
+    - `UNIQUE (recurring_rule_id, occurrence_date)`, and deleting a rule sets the link to NULL.
+    - UUID primary keys.
+    - Enums are TEXT columns with CHECK constraints.
+    - A trigger seeds the system categories.
+    - Composite `(user_id, id)` foreign keys stop a row from referencing another user's source, category or rule.
+    - The rules left to the service layer.
+  - Code generators run as a `go tool` (oapi-codegen) or in Docker (sqlc, because there is no cgo on Windows).
+  - The Meta endpoints (`/healthz`, `/readyz`, `/docs`, `/openapi.yaml`) are in the contract but excluded from codegen, and served by plain chi handlers.
+  - `make gen` copies the spec into `server/internal/http/apispec/` so `go:embed` can serve it.
+  - `.gitattributes` forces LF line endings.
+- _Deviations:_
+  - `go.mod` moved to Go 1.26, which current pgx, goose and testcontainers require.
+  - `refresh_tokens` has two extra columns, `family_id` and `created_at`, for Phase 2 reuse detection.
+  - The contract, codegen config and generated code were committed as `feat:` without a failing test first. The hand-written units (money, migrations, docs routes, client) were tests-first.
+  - `make` is not installed locally, so I ran each target's commands directly.
+  - The CI `codegen` job has not run yet, because nothing is pushed.
+  - `/docs` was verified over HTTP (200, Scalar page) but not in a browser.
+- _Follow-ups:_ see §9 (`/readyz` handler, more contract examples, OpenAPI 3.1 request validation, `demoMode`).
 
 ---
 
@@ -914,6 +947,7 @@ Each one is a single-session phase. Add it to the tracker when you pick it up.
 | 2026-12-11 | EUR only in v1 (currency field kept for later) | Simplicity; multi-currency is in backlog B7 | — |
 | 2026-12-11 | Only the month budget is set; week and day are derived | One number to maintain | — |
 | 2026-12-11 | Hosting: Fly.io + Neon, Terraform + GitHub Actions | ~€0–5/month, IaC for the portfolio | — |
+| 2026-12-13 | Adjustments: positive amount + `direction`; UUID keys; system categories seeded by trigger | One sign rule for every sum; IDs can't be guessed; every user gets the §4.6 set | ADR-0003 |
 
 ---
 
@@ -923,3 +957,7 @@ Each one is a single-session phase. Add it to the tracker when you pick it up.
 - [ ] Custom domain? (e.g. `kakeibo.<yourdomain>`)
 - [ ] Should extra income default `adds_to_budget = true`? (Spec assumes yes.)
 - [ ] Should the budget inherit the previous month's amount when it isn't set? (Spec assumes yes.)
+- [ ] Implement `GET /readyz` (DB ping) when the pgx pool is wired in Phase 2.
+- [ ] Add more request/response examples to `api/openapi.yaml` as endpoints are implemented.
+- [ ] Check that the OpenAPI request-validation middleware (kin-openapi) handles 3.1 schemas (`type: [T, "null"]`) before relying on it in Phase 2.
+- [ ] Expose `demoMode` via `/me` or `/config` in Phase 11.
