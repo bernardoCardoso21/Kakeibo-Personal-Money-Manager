@@ -59,3 +59,12 @@
 - Balance and summary SQL each go through one view, and the sign rules live in one place.
 - The trigger is implicit behaviour, so it is covered by a migration test that inserts a user and counts the categories.
 - Phase 5 owns the "advance `next_run_date` atomically" rule described above.
+
+### Rules left to the service layer
+
+The database does not enforce these. The services own them, and they are tested there.
+
+- **Category kind matches the type.** Expenses and expense rules must use `kind = 'expense'` categories, and incomes and income rules must use `kind = 'income'`. Enforcing this in SQL would need a denormalised kind column in a composite FK.
+- **`adds_to_budget` default.** The column defaults to `false`, and a CHECK allows `true` only for extra income. The API applies the §4.1 rule "default true for extra income" when the field is omitted (Phase 3).
+- **Recurring anchors.** `day_of_month` and `weekday` are optional. When absent, monthly, yearly and weekly rules anchor on `start_date` (Phase 5).
+- **System categories** can be renamed but not deleted or archived (Phase 3).
