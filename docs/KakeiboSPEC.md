@@ -1,0 +1,925 @@
+# Kakeibo — Personal Money Manager · SPEC
+
+> **Working name:** `kakeibo` (家計簿, the Japanese household-budgeting method). Rename freely.
+> **Owner:** Bernardo Cardoso · **Spec version:** 1.0 · **Created:** 2026-12-11
+
+---
+
+## 0. How to use this file (instructions for Claude Code)
+
+This file is the single source of truth for the project. It is designed so that **each phase is done in its own fresh Claude Code session (one context window per phase).**
+
+At the start of every session:
+
+1. Read `SPEC.md` (this file) and `CLAUDE.md`.
+2. Open the **Progress Tracker** (§1) and pick the **first phase that is not `✅ Done`**. Work on **that phase only**.
+3. Set its status to `🟡 In progress` and commit the change (`chore(spec): start phase N`).
+4. Enter plan mode. Propose the plan for the phase based on its *Tasks* and *Acceptance criteria*, then wait for approval.
+5. Work **tests-first** with two commits per unit of work:
+   - commit A: failing tests (`test: ...`)
+   - commit B: implementation that makes them pass (`feat: ...` / `fix: ...`)
+6. Tick task checkboxes (`- [x]`) in this file as you go.
+7. At the end of the phase:
+   - make sure every acceptance criterion holds (run the full test suite, lint and build)
+   - fill in the phase's **Session log** (what was done, decisions, deviations, follow-ups)
+   - write an ADR in `docs/adr/` for any decision that is significant
+   - set the status to `✅ Done` (or `⛔ Blocked` with a reason) and update the tracker's *Last updated* column
+   - commit (`chore(spec): complete phase N`)
+8. **Do not start the next phase in the same session.** Stop and print a short handover summary.
+
+Rules:
+- Never change the scope of a finished phase. If something is missing, add a task to the **Follow-ups** list (§9) or to the current phase.
+- If the spec is wrong or ambiguous, stop and ask. Don't guess. Record the answer in the *Decisions* list (§8).
+- Every mistake the user corrects becomes a new rule in `CLAUDE.md`.
+
+---
+
+## 0.1 Claude Code toolkit (built in Phase 0, used by every phase)
+
+Every phase below has a **🤖 Claude Code** block naming the model, effort, mode, skills, subagents and MCP servers to use, plus the exact kickoff prompt. This section defines the shared pieces those blocks refer to.
+
+### Session hygiene (every phase)
+| When | Do |
+|------|----|
+| Start | Open a **fresh session** (`claude`, or `/clear` if one is already open), then `/rename phase-N` so you can `claude --resume phase-N` later |
+| Set up | `/model <model>` and `/effort <level>` as listed in the phase block |
+| Plan | Switch to **plan mode** (`Shift+Tab` until it shows plan mode) and paste the kickoff prompt. Approve the plan before any edits |
+| During | `/btw <question>` for side questions that shouldn't pollute the history · `Esc` the moment it drifts · after two failed corrections, `/rewind` (or `Esc Esc`) or `/clear` with a better prompt · put `ultrathink` in a single prompt for one hard question instead of raising effort |
+| If long | `/compact keep the phase N tasks, decisions and test commands` |
+| End | `/finish-phase` → `/code-review` (fresh reviewer that hasn't seen the conversation) → `/usage` to see what the phase cost |
+
+> Default model in Claude Code is **Opus 5.5 at medium effort**. Phases marked **Sonnet 5.5** use it to save usage on routine work (`/model sonnet`). Effort levels: `low · medium · high · xhigh`.
+
+### Project skills (`.claude/skills/<name>/SKILL.md`, invoked with `/<name>`)
+| Skill | What it does |
+|-------|--------------|
+| `/start-phase` | Reads SPEC.md + CLAUDE.md, finds the first phase not ✅, sets it to 🟡, commits, prints the phase's tasks and acceptance criteria, then proposes a plan. Never starts editing code itself |
+| `/finish-phase` | Runs `make test lint` + `make gen` drift check, launches the `spec-reviewer` subagent, ticks the checkboxes, fills the Session log, writes ADRs if needed, sets the tracker to ✅ and commits. Prints a handover summary |
+| `/tests-first <unit>` | Launches the `test-writer` subagent for one unit, runs the tests to prove they fail, commits them (`test: ...`). Then you implement |
+| `/gen` | Runs `make gen` and reports which generated files changed |
+
+### Subagents (`.claude/agents/*.md`)
+| Agent | Tools | Model | Purpose |
+|-------|-------|-------|---------|
+| `spec-reviewer` | Read, Grep, Glob | sonnet | Compares the phase diff with this SPEC (tasks, acceptance criteria, business rules in §4). Reports gaps and missing tests only, not style |
+| `test-writer` | Read, Grep, Glob, Write, Bash | sonnet | Writes **failing** tests from SPEC rules only, without reading the implementation. Keeps tests honest for the tests-first workflow |
+| `ui-reviewer` | Read, Grep, Glob + Playwright MCP | sonnet | Opens the web app, screenshots key pages at desktop/mobile widths, checks accessibility, layout and that numbers match the API |
+| `docs-checker` | Read, Grep, Glob | haiku | Checks that README/ADR links, commands and file paths actually exist |
+
+### Hooks (`.claude/settings.json`, committed)
+| Hook | Trigger | Action |
+|------|---------|--------|
+| Format | `PostToolUse` on `Edit\|Write` | `gofumpt -w` for `.go`, `prettier --write` for TS/TSX/JSON/MD |
+| Protect generated code | `PreToolUse` on `Edit\|Write` | Exit 2 for paths under `server/internal/gen/`, `server/internal/store/db/` (sqlc output) and `packages/api-client/src/generated/`, with the message "edit openapi.yaml or the SQL, then run /gen" |
+| Fast check before stopping | `Stop` | `make check-fast` (go build + vet, `tsc --noEmit` on touched packages). Exit 2 with the errors on stderr so Claude keeps fixing |
+
+Permission deny rules: `Read(./.env*)`, `Read(**/secrets/**)`. Permission **ask** rules: `Bash(fly deploy*)`, `Bash(terraform apply*)`, `Bash(git push*)`.
+
+### MCP servers
+| Server | Add with | Used in |
+|--------|----------|---------|
+| **Context7** (current library docs) | `claude mcp add context7 -- npx -y @upstash/context7-mcp` | every phase that uses a library you or Claude may not know well (oapi-codegen, sqlc, TanStack, Expo, NativeWind) |
+| **Playwright** (drive a browser) | `claude mcp add playwright -- npx @playwright/mcp@latest` | Phases 7, 8, 11, 13 |
+| **GitHub** (optional) | see GitHub's MCP server docs | Phases 12–13 (releases, Actions logs) |
+| **Neon** (optional) | see Neon's MCP server docs | Phase 12 (branches, connection strings) |
+
+### Phase overview
+| # | Model | Effort | Key Claude Code tools |
+|---|-------|--------|-----------------------|
+| 0 | Sonnet 5.5 | medium | builds the toolkit, Context7 |
+| 1 | Opus 5.5 | high | plan mode, `ultrathink` on schema, Context7, spec-reviewer |
+| 2 | Opus 5.5 | high | `/tests-first`, `/code-review` (security focus) |
+| 3 | Opus 5.5 | medium | `/tests-first`, spec-reviewer |
+| 4 | Opus 5.5 | xhigh | test-writer first, `ultrathink` on date edge cases |
+| 5 | Opus 5.5 | high | `/tests-first`, `/code-review` (idempotency focus) |
+| 6 | Sonnet 5.5 | medium | `/tests-first` |
+| 7 | Sonnet 5.5 | medium | Context7, Playwright MCP, frontend-design skill (if installed) |
+| 8 | Opus 5.5 | medium | ui-reviewer, Playwright MCP, dataviz guidance |
+| 9 | Opus 5.5 | medium | Context7 (Expo), plan mode |
+| 10 | Sonnet 5.5 | medium | Context7, optional parallel worktrees |
+| 11 | Sonnet 5.5 | medium | spec-reviewer (isolation focus) |
+| 12 | Opus 5.5 | high | ask-permission rules, GitHub/Neon MCP |
+| 13 | Sonnet 5.5 | low | Playwright MCP (screenshots), docs-checker |
+
+---
+
+## 1. Progress Tracker
+
+Status legend: `⬜ Not started` · `🟡 In progress` · `✅ Done` · `⛔ Blocked` · `⏸ Deferred`
+
+| # | Phase | Status | Last updated | Notes |
+|---|-------|--------|--------------|-------|
+| 0 | Repo bootstrap & conventions | 🟡 In progress | 2026-12-13 | Built; make test/lint and healthz verified locally; toolkit and CI check pending |
+| 1 | API contract, DB schema & codegen | ⬜ Not started | — | |
+| 2 | Auth + Money Sources | ⬜ Not started | — | |
+| 3 | Categories + Transactions (expenses, incomes, transfers) | ⬜ Not started | — | |
+| 4 | Budgets, period summaries & income bar | ⬜ Not started | — | |
+| 5 | Recurring transactions + scheduler | ⬜ Not started | — | |
+| 6 | Savings goals | ⬜ Not started | — | |
+| 7 | Web app — foundation & CRUD screens | ⬜ Not started | — | |
+| 8 | Web app — dashboard, reports & charts | ⬜ Not started | — | |
+| 9 | Mobile app — foundation & quick-add | ⬜ Not started | — | |
+| 10 | Mobile app — feature parity | ⬜ Not started | — | |
+| 11 | Demo mode & seed data | ⬜ Not started | — | |
+| 12 | Deployment, IaC & CI/CD | ⬜ Not started | — | |
+| 13 | Portfolio polish | ⬜ Not started | — | |
+| B1+ | Backlog phases (optional, §7) | ⏸ Deferred | — | |
+
+---
+
+## 2. Product overview
+
+A personal money manager for one person (the owner). It tracks balances across several money sources, daily expenses and incomes, budgets, recurring payments and savings goals. It ships as a **web app** and a **native mobile app** on one Go API.
+
+There are two deployments of the same code:
+- **Private instance:** the owner's real data, behind auth.
+- **Public demo instance:** seeded with fake data, reset every night, linked from the GitHub README and the CV.
+
+### 2.1 Goals
+- Fast daily logging (adding an expense on mobile takes 5 seconds or less).
+- A clear month view: how much came in, how much went out, and how much is left.
+- Production-grade engineering suitable for a portfolio: API-first, tested, documented, CI/CD, IaC.
+
+### 2.2 Non-goals (v1)
+- Connecting directly to banks (Open Banking / PSD2).
+- Multiple users or shared households in the private instance (the schema stays multi-user-ready).
+- Multiple currencies (v1 is **EUR only**, but the money type carries a currency code so it can be extended later).
+- Investment portfolio tracking (ETFs and brokers are out of scope).
+
+---
+
+## 3. Requirements
+
+### 3.1 Functional requirements (from the owner)
+
+| ID | Requirement |
+|----|-------------|
+| FR-01 | Create, read, update and delete **money sources** (e.g. Bank 1, Bank 2, Cardmarket account, Metafy). Each source has a balance. |
+| FR-02 | Create, read, update and delete **daily expenses**. |
+| FR-03 | View expenses grouped **by month, week and day**. |
+| FR-04 | Set and update a **monthly budget**. **Week and day budgets are derived** from the monthly one (see §4.3). |
+| FR-05 | **Savings goals**: create, update and delete goals, and track progress towards each. |
+| FR-06 | Create, read, update and delete **recurring expenses**, posted automatically on schedule. |
+| FR-07 | Add **extra incomes**. By default, an extra income increases the current month's budget. |
+| FR-08 | **Income bar:** shows the month's total income and fills with that month's expenses. It resets on day 1 of each month (Europe/Lisbon time). |
+| FR-09 | Expense **categories**: Food, TCGs, Trips, Subscriptions, Health, Utilities. |
+| FR-10 | A **public demo version** for the portfolio, deployed separately with fake data. |
+| FR-11 | A **native mobile app** (Expo / React Native). |
+
+### 3.2 Suggested additions (included in core phases)
+
+| ID | Requirement | Why |
+|----|-------------|-----|
+| FR-12 | Every transaction is **linked to a source**, and balances update automatically. | Keeps the balances accurate. |
+| FR-13 | **Transfers** between sources (e.g. Cardmarket → Bank 1). Transfers are not counted as income or expense. | Withdrawing Cardmarket/Metafy money is a transfer, not income. |
+| FR-14 | Each source has an **opening balance**, plus a **balance adjustment** action that reconciles it with the real bank value. | Corrects drift without fake expenses. |
+| FR-15 | **Income categories**: Salary, Cardmarket sales, Metafy, Other. **Recurring income** (salary). | The income bar needs regular income, not only extra income. |
+| FR-16 | **Expected income** on the income bar: recurring income scheduled later this month is shown as a "projected" segment. | Salary often arrives late in the month, and the bar shouldn't look empty until then. |
+| FR-17 | **Safe-to-spend today** = (effective month budget − spent this month) ÷ days remaining, including today. | The number that is most useful to see every day. |
+| FR-18 | **Category breakdown** of a month (donut/bar chart + table). | Shows where the money goes. |
+| FR-19 | **Search and filter** transactions by date range, category, source, text and amount. | Basic usability. |
+| FR-20 | **Archive** sources instead of deleting them when they have history. | Keeps the history intact (e.g. when the Millennium account is closed). |
+| FR-21 | Free-text **note** on each transaction. | Context such as "Pro Tour booster box". |
+| FR-22 | Custom **categories** (add, rename, change colour/icon, archive). The six required ones are seeded. | You'll want "Gym" or "Volleyball" eventually. |
+| FR-23 | **Budget warning thresholds**: the bar and the budget turn amber at 80% and red at 100%. | Visual feedback. |
+| FR-24 | **Goals are virtual envelopes**: contributions earmark money without moving it, and the UI shows *allocated* vs *free* money. | Saving without needing a separate bank account. |
+
+### 3.3 Non-functional requirements
+
+| ID | Requirement |
+|----|-------------|
+| NFR-01 | Money is stored as **integer cents (`int64`)**, never as floats. |
+| NFR-02 | All "today", "this week" and "this month" calculations use **Europe/Lisbon** time (configurable `APP_TIMEZONE`). Weeks are **ISO weeks (Monday start)**. |
+| NFR-03 | API-first: **OpenAPI 3.1 spec** is the contract. The Go server interfaces and the TS client are both **generated** from it, and CI fails if they drift. |
+| NFR-04 | Test coverage: Go domain/service ≥ 85%, overall Go ≥ 75%. Web/mobile: all hooks and utility functions are tested, and the key flows are covered by E2E tests. |
+| NFR-05 | p95 API latency under 150 ms for list and summary endpoints with 10k transactions. |
+| NFR-06 | Security: argon2id password hashing, short-lived JWT access tokens, rotating refresh tokens, rate-limited login, CORS allow-list, no secrets in the repo. |
+| NFR-07 | Accessibility: the web app meets WCAG AA for contrast and keyboard navigation. Mobile uses accessible labels. |
+| NFR-08 | Documentation: README, architecture diagram (Mermaid), ADRs, API docs (Scalar/Redoc served from the OpenAPI file). |
+
+---
+
+## 4. Domain model & business rules
+
+### 4.1 Entities
+
+```
+User            id, email, password_hash, created_at
+Source          id, user_id, name, kind[bank|marketplace|platform|cash|savings],
+                opening_balance_cents, currency('EUR'), color, icon,
+                archived_at?, created_at, updated_at
+Category        id, user_id, name, kind[expense|income], color, icon,
+                is_system(bool), archived_at?, sort_order
+Transaction     id, user_id, type[expense|income|transfer|adjustment],
+                amount_cents (>0 always; sign comes from type),
+                date (DATE, local), source_id,
+                to_source_id? (transfer only), category_id? (expense/income),
+                income_kind?[regular|extra] (income only),
+                adds_to_budget (bool, default true for extra income),
+                note?, recurring_rule_id?, occurrence_date?,
+                created_at, updated_at
+MonthlyBudget   id, user_id, month (DATE = first day of month), amount_cents
+RecurringRule   id, user_id, type[expense|income], amount_cents, source_id,
+                category_id, income_kind?, note?,
+                frequency[daily|weekly|monthly|yearly], interval (int ≥1),
+                day_of_month? (1–31, clamped to month end), weekday? (1–7),
+                start_date, end_date?, next_run_date, paused(bool),
+                created_at, updated_at
+SavingsGoal     id, user_id, name, target_cents, deadline?, color, icon,
+                archived_at?, created_at, updated_at
+GoalContribution id, goal_id, amount_cents (can be negative = withdrawal),
+                date, note?
+RefreshToken    id, user_id, token_hash, expires_at, revoked_at?
+```
+
+Constraints:
+- `UNIQUE (recurring_rule_id, occurrence_date)` makes the scheduler idempotent.
+- `UNIQUE (user_id, month)` on `MonthlyBudget`.
+- A transfer needs `to_source_id ≠ source_id` and has no category.
+- A source with transactions can only be **archived**, not deleted. A source with none can be hard-deleted.
+- A category with transactions can only be archived.
+
+### 4.2 Balances
+```
+balance(source) = opening_balance
+                + Σ income  + Σ transfers in  + Σ adjustments(signed)
+                − Σ expense − Σ transfers out
+```
+- An adjustment carries a signed delta, stored as `amount_cents` plus a direction field or a signed column. Phase 1 decides which and records it in an ADR.
+- Balances are **computed in SQL** (a view or an aggregate query) and not stored. If a cached balance is ever needed, it comes with an ADR.
+- **Net worth** = Σ balance(all non-archived sources).
+- **Allocated to goals** = Σ contributions(all goals). **Free money** = net worth − allocated.
+
+### 4.3 Budgets (month only; week and day are derived)
+- `base_budget(M)` = `MonthlyBudget.amount_cents` for month M. If none is set, it inherits the most recent earlier month's budget. If there is none, it is 0 (meaning "not set").
+- `extra_budget(M)` = Σ income transactions in M where `income_kind = extra AND adds_to_budget = true`.
+- `effective_budget(M)` = base_budget(M) + extra_budget(M).
+- `daily_budget(d)` = effective_budget(month(d)) ÷ days_in_month(month(d)). Use integer division and give the remainder cents to the last day so the days sum exactly to the month.
+- `weekly_budget(W)` = Σ daily_budget(d) for each d in ISO week W. This handles weeks that cross a month boundary.
+- `spent(period)` = Σ expense amounts in the period. Transfers and adjustments are excluded.
+- `safe_to_spend_today` = max(0, effective_budget(M) − spent(M up to yesterday)) ÷ days_remaining_including_today − spent(today).
+- Status thresholds: `ok` under 80%, `warning` from 80% to under 100%, `over` at 100% or more.
+
+### 4.4 Income bar (per calendar month)
+- `income_received(M)` = Σ income transactions in M (regular + extra).
+- `income_expected(M)` = Σ amounts of active recurring **income** rules with an occurrence later in M that hasn't been posted yet.
+- `bar_capacity` = income_received + income_expected.
+- `bar_fill` = spent(M).
+- The response includes `received`, `expected`, `spent`, `remaining = capacity − spent`, `percent` and `status`.
+- It "resets" on day 1 because it is always computed for the current calendar month in `APP_TIMEZONE`. No reset job is needed.
+
+### 4.5 Recurring rules
+- The scheduler runs **daily at 00:05 Europe/Lisbon**, plus **catch-up on startup**: for every rule where `next_run_date ≤ today` and it isn't paused, it posts every missed occurrence up to today and advances `next_run_date`.
+- Posting is **idempotent** (it relies on the unique constraint).
+- A monthly rule on day 29, 30 or 31 is clamped to the last day of shorter months.
+- Editing a rule only affects **future** occurrences. Occurrences already posted are normal transactions and can be edited or deleted. Deleting a posted occurrence does **not** re-post it.
+- Because hosts like Fly.io may sleep, a protected endpoint `POST /internal/jobs/recurring:run` can also be called by a GitHub Actions cron. This is a fallback.
+
+### 4.6 Seeded categories
+- Expense (system): **Food, TCGs, Trips, Subscriptions, Health, Utilities**, plus *Other*.
+- Income (system): **Salary, Cardmarket sales, Metafy, Other income**.
+
+---
+
+## 5. Architecture & technology
+
+### 5.1 Stack (decided)
+
+| Layer | Choice | Notes |
+|-------|--------|-------|
+| API | **Go (latest stable)** | `net/http` + **chi** router |
+| API contract | **OpenAPI 3.1** (`api/openapi.yaml`) | Go server stubs via **oapi-codegen** (strict server); TS client via **openapi-typescript** + **openapi-fetch** |
+| DB | **PostgreSQL 16+** | Local: Docker. Cloud: **Neon** |
+| DB access | **sqlc** + **pgx/v5** | Type-safe SQL, no ORM |
+| Migrations | **goose** | SQL migrations embedded in the binary |
+| Config | env vars (`caarlos0/env` or similar) | `.env.example` committed |
+| Logging | `log/slog` (JSON in prod) | request-id middleware |
+| Validation | OpenAPI request validation middleware + domain validation | |
+| Auth | argon2id, JWT access token (15 min) + rotating refresh token (30 d) | Web: httpOnly cookie. Mobile: Expo SecureStore |
+| Monorepo (JS) | **pnpm workspaces + Turborepo** | |
+| Web | **Vite + React + TypeScript**, **TanStack Router**, **TanStack Query**, **Tailwind CSS + shadcn/ui**, **Recharts**, **react-hook-form + zod** | |
+| Mobile | **Expo (latest SDK) + Expo Router**, TanStack Query, **NativeWind**, **react-native-reanimated** (bar animation), **victory-native** or similar for charts, Expo SecureStore | EAS Build for APK/AAB |
+| Shared TS | `packages/api-client` (generated), `packages/shared` (zod schemas, money formatting, date helpers, query hooks) | |
+| Testing (Go) | `testing` + table tests, **testcontainers-go** (real Postgres), `httptest` | |
+| Testing (web) | **Vitest + React Testing Library**, **Playwright** E2E, **MSW** for API mocks | |
+| Testing (mobile) | **Jest + React Native Testing Library**; **Maestro** E2E flows (optional) | |
+| Lint/format | golangci-lint, gofumpt; ESLint + Prettier; `tsc --noEmit` | |
+| CI/CD | **GitHub Actions** | lint, test, codegen drift check, build, deploy |
+| Hosting | **Fly.io** (API + web static) ×2 apps (private, demo); **Neon** Postgres ×2 databases | ~€0–5/month |
+| IaC | **Terraform** (Neon provider; Fly via `fly.toml` + flyctl in CI, or the Fly Terraform provider if it is stable — decide in Phase 12) | |
+| API docs | **Scalar** (or Redoc) served at `/docs` from the OpenAPI file | |
+
+### 5.2 Repository layout
+```
+kakeibo/
+├── SPEC.md                  # this file
+├── CLAUDE.md                # rules for Claude Code (grows over time)
+├── README.md
+├── Makefile                 # make dev, make test, make gen, make lint
+├── docker-compose.yml       # postgres (+ api for full-stack local run)
+├── api/
+│   └── openapi.yaml         # THE contract
+├── server/                  # Go module
+│   ├── cmd/api/main.go
+│   ├── internal/
+│   │   ├── config/
+│   │   ├── http/            # router, middleware, handlers (implements generated strict server)
+│   │   ├── gen/             # oapi-codegen output (do not edit)
+│   │   ├── domain/          # pure business logic: money, budget math, recurrence, balances
+│   │   ├── service/         # use-cases; orchestrates domain + store
+│   │   ├── store/           # sqlc queries + generated code
+│   │   ├── auth/
+│   │   └── jobs/            # recurring scheduler
+│   ├── migrations/          # goose SQL
+│   └── sqlc.yaml
+├── apps/
+│   ├── web/                 # Vite React app
+│   └── mobile/              # Expo app
+├── packages/
+│   ├── api-client/          # generated TS types + openapi-fetch client
+│   └── shared/              # zod, formatters, date utils, TanStack Query hooks
+├── infra/                   # terraform + fly.toml(s)
+├── docs/
+│   ├── adr/                 # 0001-record-architecture-decisions.md, ...
+│   ├── architecture.md      # Mermaid diagrams
+│   └── screenshots/
+└── .github/workflows/
+```
+
+### 5.3 Architecture rules
+- `domain/` has **no imports** from http, store or any framework. It is pure functions and types, and it is the most heavily tested layer.
+- Handlers are thin: decode (generated) → call service → map to response.
+- Every query is scoped by `user_id`, which comes from the auth context.
+- Errors use RFC 9457 **Problem Details** (`application/problem+json`).
+- Dates on the wire are ISO `YYYY-MM-DD` for local dates and RFC 3339 for timestamps. Money on the wire is `{ "amountCents": 1234, "currency": "EUR" }`.
+- Never edit generated code. Change `openapi.yaml` or the SQL, then run `make gen`.
+
+### 5.4 API surface (v1, finalised in Phase 1)
+```
+POST   /auth/login            POST /auth/refresh       POST /auth/logout     GET /me
+
+GET    /sources               POST /sources
+GET    /sources/{id}          PATCH /sources/{id}      DELETE /sources/{id}
+POST   /sources/{id}/archive  POST /sources/{id}/unarchive
+POST   /sources/{id}/adjust   (reconcile to an actual balance)
+
+GET    /categories            POST /categories         PATCH /categories/{id}
+POST   /categories/{id}/archive
+
+GET    /transactions?from&to&type&sourceId&categoryId&q&minCents&maxCents&cursor&limit
+POST   /transactions          GET/PATCH/DELETE /transactions/{id}
+POST   /transfers             (creates a type=transfer transaction)
+
+GET    /budgets/{yyyy-mm}     PUT /budgets/{yyyy-mm}
+
+GET    /summary/day/{yyyy-mm-dd}
+GET    /summary/week/{yyyy-Www}
+GET    /summary/month/{yyyy-mm}     # totals, by-category, by-day series, budget status
+GET    /dashboard                   # income bar, safe-to-spend, net worth, allocated/free, upcoming recurring
+
+GET    /recurring             POST /recurring
+GET/PATCH/DELETE /recurring/{id}
+POST   /recurring/{id}/pause  POST /recurring/{id}/resume
+GET    /recurring/upcoming?days=30
+
+GET    /goals                 POST /goals              GET/PATCH/DELETE /goals/{id}
+POST   /goals/{id}/contributions  DELETE /goals/{id}/contributions/{cid}
+
+POST   /internal/jobs/recurring:run   (shared-secret header)
+GET    /healthz   GET /readyz   GET /docs   GET /openapi.yaml
+```
+
+### 5.5 Environments
+| Env | API | DB | Data |
+|-----|-----|----|------|
+| local | `make dev` | docker Postgres | dev seed |
+| private | `kakeibo-api.fly.dev` (or custom domain) | Neon `kakeibo-prod` | real |
+| demo | `kakeibo-demo.fly.dev` | Neon `kakeibo-demo` | fake, reset nightly, `DEMO_MODE=true` |
+
+---
+
+## 6. Implementation phases
+
+> Each phase = **one Claude Code session**. Each phase ends with green CI, ticked checkboxes, a filled Session log and an updated tracker.
+
+---
+
+### Phase 0 — Repo bootstrap & conventions
+**Goal:** an empty but well-structured monorepo that builds, lints and tests in CI.
+
+**Tasks**
+- [x] Initialise git, `.gitignore`, `.editorconfig`, MIT `LICENSE`.
+- [x] Create the folder layout from §5.2 with placeholder READMEs.
+- [x] Set up the Go module in `server/` with a minimal `cmd/api` serving `GET /healthz`.
+- [x] Set up pnpm workspace + Turborepo with empty `apps/web`, `apps/mobile` and `packages/*` (create the apps in their own phases; for now add only package.json stubs).
+- [x] `docker-compose.yml` with Postgres 16 and a healthcheck.
+- [x] `Makefile` targets: `dev`, `test`, `lint`, `gen`, `db-up`, `db-down`, `migrate`.
+- [x] golangci-lint config, ESLint + Prettier base configs.
+- [x] `CLAUDE.md` holding: the session workflow from §0, the architecture rules from §5.3, the commit convention (Conventional Commits), "never edit generated code", the two-commit tests-first rule.
+- [x] **Claude Code toolkit (§0.1):** skills `start-phase`, `finish-phase`, `tests-first`, `gen` in `.claude/skills/`; subagents `spec-reviewer`, `test-writer`, `ui-reviewer`, `docs-checker` in `.claude/agents/`; hooks + permission rules in `.claude/settings.json`; `make check-fast` target for the Stop hook; Context7 MCP added. Verify with `/hooks`, `/agents` and `/context all`.
+- [x] ADR-0001 (record architecture decisions) and ADR-0002 (stack choice: Go + React + Expo + Postgres, with the reasons).
+- [x] GitHub Actions `ci.yml`: Go lint + test, and a JS lint/typecheck job that becomes active once the apps exist.
+- [x] README skeleton: project pitch, status badge, "Getting started".
+
+**Acceptance criteria**
+- `make dev` starts Postgres and the API, and `curl localhost:8080/healthz` returns `200 {"status":"ok"}`.
+- `make test` and `make lint` pass locally and in CI.
+
+**🤖 Claude Code**
+- **Model / effort:** Sonnet 5.5 (`/model sonnet`) · `/effort medium`
+- **Mode:** Plan mode for the layout, then default mode
+- **Skills & commands:** None yet: this phase **creates** the toolkit. Run `/init` only to compare; keep the CLAUDE.md content from this task list
+- **Subagents:** None yet (created here)
+- **MCP:** Context7
+- **Kickoff prompt:**
+  ```
+  @SPEC.md We're starting Phase 0. Read §0, §0.1, §5 and Phase 0. Propose a plan for the repo bootstrap and the Claude Code toolkit (skills, subagents, hooks, settings). Don't write code until I approve the plan.
+  ```
+- **Before closing:** Restart Claude Code once so the new hooks, skills and agents load, then check `/hooks`, `/agents` and that `/start-phase` appears. Then run `/finish-phase` (it exists now).
+
+**Session log**
+- _Date:_ 2026-12-13
+- _Done:_ Full layout, Go module with `/healthz` (test first, chi), docker-compose, Makefile, golangci/ESLint/Prettier configs, pnpm+Turbo stubs, CLAUDE.md, ADR-0001/0002, ci.yml, README, Claude Code toolkit (4 skills, 4 agents, hooks, permissions, Context7 in `.mcp.json`).
+- _Decisions:_ Spec lives at `docs/KakeiboSPEC.md` (not root `SPEC.md`); skills and CLAUDE.md point there. Hooks are Node scripts in `.claude/hooks/` for Windows portability. Stop hook runs `go build`/`go vet` directly instead of `make check-fast` (make is not installed on this machine); the Makefile target still exists.
+- _Deviations from spec:_ No plan-mode approval step and no separate test/impl commits; nothing committed (global rule: commit only when asked).
+- _Follow-ups:_ Restart Claude Code and check `/hooks`, `/agents`, `/start-phase`; confirm CI on GitHub; then set status to Done. Verified locally: `make test`, `make lint`, `make check-fast`, healthz, Postgres container healthy.
+
+---
+
+### Phase 1 — API contract, DB schema & codegen
+**Goal:** the full v1 contract and schema exist, and the whole codegen pipeline works end to end.
+
+**Tasks**
+- [ ] Write `api/openapi.yaml` covering **all** endpoints in §5.4 with schemas, examples and Problem Details errors.
+- [ ] Goose migrations for every entity in §4.1, with constraints and indexes (`transactions(user_id, date)`, `(user_id, category_id, date)`, `(source_id)`).
+- [ ] Decide how adjustments are signed (§4.2) and record it in an ADR.
+- [ ] Seed migration (or a startup step) for the system categories in §4.6.
+- [ ] `sqlc.yaml` plus initial queries (enough to compile).
+- [ ] oapi-codegen config, which generates the strict server interface into `internal/gen`.
+- [ ] `packages/api-client`: openapi-typescript + openapi-fetch wrapper with an auth interceptor slot.
+- [ ] `make gen` runs all generators. A CI job runs `make gen` and fails if `git diff` is not empty.
+- [ ] Serve `/openapi.yaml` and `/docs` (Scalar).
+- [ ] Domain package: `Money` type (int64 cents + currency) with add/sub/format helpers, plus exhaustive tests.
+
+**Acceptance criteria**
+- `make migrate` applies cleanly on an empty DB. The down migrations work.
+- The OpenAPI file passes lint (`redocly lint` or `spectral`).
+- The generated Go and TS compile, and the CI drift check works.
+- `/docs` renders the API reference.
+
+**🤖 Claude Code**
+- **Model / effort:** Opus 5.5 (`/model opus`) · `/effort high` — schema and contract are expensive to change later
+- **Mode:** Plan mode
+- **Skills & commands:** `/start-phase`, `/gen`, `/finish-phase`
+- **Subagents:** `spec-reviewer`: check that `openapi.yaml` covers every endpoint in §5.4 and every field in §4.1
+- **MCP:** Context7 (oapi-codegen strict server, sqlc + pgx, goose, openapi-typescript)
+- **Kickoff prompt:**
+  ```
+  /start-phase. ultrathink about the schema: how adjustments are signed, the indexes needed for the summary queries, and how the recurring idempotency constraint works. Propose the ADR before writing migrations.
+  ```
+- **Before closing:** `/code-review` focused on the migrations and the OpenAPI file.
+
+**Session log**
+- _Date:_ · _Done:_ · _Decisions:_ · _Deviations:_ · _Follow-ups:_
+
+---
+
+### Phase 2 — Auth + Money Sources (FR-01, FR-12 partial, FR-14, FR-20)
+**Goal:** the owner can log in and manage sources with correct computed balances.
+
+**Tasks**
+- [ ] Owner bootstrap: if no user exists, create one from `OWNER_EMAIL` / `OWNER_PASSWORD` on startup.
+- [ ] `/auth/login`, `/auth/refresh` (rotation + reuse detection → revoke the token family), `/auth/logout`, `/me`.
+- [ ] Auth middleware. Rate limiting on login (e.g. 5 attempts/min/IP).
+- [ ] Sources CRUD, with archive/unarchive and the delete rule (hard delete only if the source has no transactions).
+- [ ] Balance query (view or aggregate) per §4.2. It returns `balanceCents` on every source.
+- [ ] `POST /sources/{id}/adjust` creates an adjustment transaction for the delta needed to reach the actual balance.
+- [ ] Integration tests with testcontainers (auth flows, CRUD, ownership isolation: user A cannot see user B's sources).
+
+**Acceptance criteria**
+- Every endpoint except auth, health and docs returns 401 without a token.
+- Creating "Bank 1" with an opening balance of €1,000.00 and adjusting it to €950.00 gives a balance of 95000 cents and creates one adjustment transaction.
+- Deleting a source that has transactions → `409` Problem Details telling the client to archive it instead.
+
+**🤖 Claude Code**
+- **Model / effort:** Opus 5.5 (`/model opus`) · `/effort high` — auth and security
+- **Mode:** Plan mode → default
+- **Skills & commands:** `/start-phase`, `/tests-first auth`, `/tests-first sources`, `/finish-phase`
+- **Subagents:** `test-writer` for the auth flows (refresh rotation, reuse detection, rate limiting) and ownership isolation
+- **MCP:** Context7 (argon2id in Go, JWT library)
+- **Kickoff prompt:**
+  ```
+  /start-phase. Pay attention to refresh-token rotation with reuse detection and to user isolation in every query. List the security tests you'll write first.
+  ```
+- **Before closing:** `/code-review` asking specifically for a security review of auth, tokens and query scoping.
+
+**Session log**
+- _Date:_ · _Done:_ · _Decisions:_ · _Deviations:_ · _Follow-ups:_
+
+---
+
+### Phase 3 — Categories + Transactions (FR-02, FR-09, FR-12, FR-13, FR-15, FR-19, FR-21, FR-22)
+**Goal:** full transaction management with correct effects on balances.
+
+**Tasks**
+- [ ] Categories: list (filter by kind, include archived?), create, rename/recolour, archive. System categories can be renamed but not deleted.
+- [ ] Transactions CRUD (expense, income with `income_kind`, `adds_to_budget`), validated against §4.1.
+- [ ] `POST /transfers` (validates that the two sources differ and that neither is archived).
+- [ ] List endpoint with all filters from §5.4, **cursor pagination** (date desc, id desc), and text search on note and category name.
+- [ ] Domain tests for the validation rules. Integration tests that check balances after create, update (changing amount or source) and delete.
+
+**Acceptance criteria**
+- Expense €12.50 from Bank 1 → Bank 1 balance −1250. Edit it to €10 on Bank 2 → Bank 1 is restored, Bank 2 −1000.
+- Transfer €100 from Cardmarket to Bank 1 → both balances move, and month income and expense totals are unchanged.
+- Filtering by category plus date range plus text works, and pagination is stable.
+
+**🤖 Claude Code**
+- **Model / effort:** Opus 5.5 (`/model opus`) · `/effort medium`
+- **Mode:** Plan mode → default
+- **Skills & commands:** `/start-phase`, `/tests-first transactions`, `/tests-first transfers`, `/finish-phase`
+- **Subagents:** `test-writer` for balance effects (create/edit/delete/move between sources) · `spec-reviewer` at the end
+- **MCP:** Context7 if needed (cursor pagination with sqlc)
+- **Kickoff prompt:**
+  ```
+  /start-phase. Start with the balance-effect tests from the acceptance criteria. Cursor pagination must be stable on (date desc, id desc).
+  ```
+- **Before closing:** `/code-review`.
+
+**Session log**
+- _Date:_ · _Done:_ · _Decisions:_ · _Deviations:_ · _Follow-ups:_
+
+---
+
+### Phase 4 — Budgets, period summaries & income bar (FR-03, FR-04, FR-07, FR-08, FR-16, FR-17, FR-18, FR-23)
+**Goal:** all the budget maths and summary endpoints, implemented as pure, well-tested domain code.
+
+**Tasks**
+- [ ] `domain/budget`: implement every formula in §4.3 as pure functions. **Table-driven tests** covering: February, leap years, a week spanning two months, months with no budget (inheritance), remainder-cent distribution, the extra-income effect, safe-to-spend on the last day of the month.
+- [ ] `domain/incomebar`: §4.4, including expected recurring income (uses the recurrence helper from Phase 5. For now, stub it behind an interface and complete it in Phase 5).
+- [ ] `PUT/GET /budgets/{yyyy-mm}`.
+- [ ] `GET /summary/day|week|month`: totals (income, expense, net), budget, spent, remaining, status, by-category breakdown, by-day series (for charts).
+- [ ] `GET /dashboard`: income bar, safe-to-spend today, net worth, allocated/free (goals = 0 until Phase 6), current-month budget status.
+- [ ] Timezone handling via `APP_TIMEZONE`. Inject a clock interface so tests can freeze "now".
+
+**Acceptance criteria**
+- With a €1,500 budget for Dec 2026 (31 days): `daily` sums exactly to 150000 cents across the month. The week 2026-W53 (Dec 28 – Jan 3) budget = 4 Dec days + 3 Jan days (using Jan's budget).
+- An extra income of €200 with `adds_to_budget=true` → effective budget €1,700, and daily/weekly values are recomputed.
+- Income bar on Dec 1 with no income yet but salary recurring on the 25th → `received=0`, `expected=salary`, `capacity=salary`.
+- Domain package coverage ≥ 90%.
+
+**🤖 Claude Code**
+- **Model / effort:** Opus 5.5 (`/model opus`) · `/effort xhigh` — date and rounding edge cases are easy to miss
+- **Mode:** Plan mode
+- **Skills & commands:** `/start-phase`, `/tests-first budget-domain` **before any implementation**, `/finish-phase`
+- **Subagents:** `test-writer` writes the table tests for §4.3 and §4.4 from the spec alone · `spec-reviewer` checks every formula
+- **MCP:** None
+- **Kickoff prompt:**
+  ```
+  /start-phase. This phase is pure domain maths. First have test-writer produce the table tests for every formula in §4.3 and §4.4 (Feb, leap year, ISO week crossing months incl. 2026-W53, remainder cents, budget inheritance, extra income, last day of month). Commit them failing, then implement.
+  ```
+- **Before closing:** `/code-review` asking it to look for off-by-one and timezone bugs.
+
+**Session log**
+- _Date:_ · _Done:_ · _Decisions:_ · _Deviations:_ · _Follow-ups:_
+
+---
+
+### Phase 5 — Recurring transactions + scheduler (FR-06, FR-15 recurring income)
+**Goal:** reliable, idempotent automatic posting of recurring expenses and incomes.
+
+**Tasks**
+- [ ] `domain/recurrence`: `NextOccurrence(rule, after)` and `OccurrencesBetween(rule, from, to)`, covering daily/weekly/monthly/yearly, interval, day-of-month clamping, end date and pause. Exhaustive table tests.
+- [ ] Recurring CRUD + pause/resume + `GET /recurring/upcoming?days=30`.
+- [ ] `jobs/recurring`: daily ticker at 00:05 `APP_TIMEZONE` plus catch-up on startup. Each rule is posted in its own DB transaction, and conflicts on `(rule_id, occurrence_date)` are skipped.
+- [ ] `POST /internal/jobs/recurring:run`, protected by the `JOB_SECRET` header.
+- [ ] Connect expected recurring income into the income bar (replace the Phase 4 stub).
+- [ ] Integration tests: running the job twice posts once; a 3-day downtime catch-up posts 3 daily occurrences; a rule set for the 31st posts on Feb 28.
+
+**Acceptance criteria**
+- Netflix €13.99 monthly on the 15th from Bank 1 / Subscriptions posts exactly once per month and appears in `upcoming`.
+- Editing the rule's amount changes future posts only.
+
+**🤖 Claude Code**
+- **Model / effort:** Opus 5.5 (`/model opus`) · `/effort high` — scheduler correctness, idempotency
+- **Mode:** Plan mode
+- **Skills & commands:** `/start-phase`, `/tests-first recurrence`, `/tests-first scheduler`, `/finish-phase`
+- **Subagents:** `test-writer` for `NextOccurrence` / `OccurrencesBetween` and the catch-up scenarios
+- **MCP:** None
+- **Kickoff prompt:**
+  ```
+  /start-phase. ultrathink about the scheduler: idempotency, catch-up after downtime, day-31 clamping, and what happens when a rule is edited or paused between runs.
+  ```
+- **Before closing:** `/code-review` focused on concurrency and idempotency of the job.
+
+**Session log**
+- _Date:_ · _Done:_ · _Decisions:_ · _Deviations:_ · _Follow-ups:_
+
+---
+
+### Phase 6 — Savings goals (FR-05, FR-24)
+**Goal:** goals as virtual envelopes with progress tracking.
+
+**Tasks**
+- [ ] Goals CRUD + archive. Contributions add/delete (negative = withdrawal). Total allocated to a goal can never go below 0.
+- [ ] Goal response: `savedCents`, `targetCents`, `percent`, `remainingCents`, and if a deadline is set, `requiredPerMonthCents` to reach it on time.
+- [ ] Dashboard: `allocatedCents` and `freeCents = netWorth − allocated` (can be negative → flagged as a warning).
+- [ ] Tests: progress maths, required-per-month calculation, the withdrawal guard.
+
+**Acceptance criteria**
+- Goal "Japan move", €5,000 by 2027-04-01. Contributing €1,000 → 20%, and `requiredPerMonth` is computed from the remaining months.
+
+**🤖 Claude Code**
+- **Model / effort:** Sonnet 5.5 (`/model sonnet`) · `/effort medium`
+- **Mode:** Plan mode → default
+- **Skills & commands:** `/start-phase`, `/tests-first goals`, `/finish-phase`
+- **Subagents:** `spec-reviewer` at the end
+- **MCP:** None
+- **Kickoff prompt:**
+  ```
+  /start-phase. Small phase: goals CRUD, contributions with the withdrawal guard, required-per-month maths, and the allocated/free numbers on the dashboard.
+  ```
+- **Before closing:** `/code-review`.
+
+**Session log**
+- _Date:_ · _Done:_ · _Decisions:_ · _Deviations:_ · _Follow-ups:_
+
+---
+
+### Phase 7 — Web app: foundation & CRUD screens
+**Goal:** a usable web app for sources, transactions, categories and budgets.
+
+**Tasks**
+- [ ] Scaffold `apps/web` (Vite, TS strict, Tailwind, shadcn/ui, TanStack Router + Query).
+- [ ] `packages/shared`: money formatter (`pt-PT` locale, €), date helpers, zod form schemas, **TanStack Query hooks for every resource** (shared with mobile later).
+- [ ] Auth: login page, refresh-on-401 interceptor, protected routes, logout.
+- [ ] App shell: sidebar (Dashboard, Transactions, Sources, Budgets, Recurring, Goals, Categories), responsive layout, dark mode.
+- [ ] Sources page: cards with balances, create/edit dialog, archive, "reconcile balance" dialog.
+- [ ] Transactions page: filter bar, infinite list grouped by day, add/edit drawer (expense/income/transfer tabs), delete with undo toast.
+- [ ] Categories page and Budget page (set the month budget, show the derived week and day values).
+- [ ] Vitest tests for shared hooks and formatters. MSW-backed component tests for the forms.
+
+**Acceptance criteria**
+- Every CRUD flow works against the local API. Forms validate on the client with zod.
+- `pnpm turbo lint typecheck test` passes.
+
+**🤖 Claude Code**
+- **Model / effort:** Sonnet 5.5 (`/model sonnet`) · `/effort medium`
+- **Mode:** Plan mode → default
+- **Skills & commands:** `/start-phase`, the **frontend-design** skill/plugin if you have it installed (for the visual direction), `/finish-phase`
+- **Subagents:** `ui-reviewer` at the end (screens at 1280 px and 390 px)
+- **MCP:** Context7 (TanStack Router/Query, shadcn/ui, Tailwind) · Playwright (check pages yourself while building)
+- **Kickoff prompt:**
+  ```
+  /start-phase. Set up the web app and packages/shared first (hooks shared with mobile later). Before building screens, propose a short visual direction: palette, type, spacing, dark mode.
+  ```
+- **Before closing:** Ask `ui-reviewer` to screenshot every page and list issues, then fix them before `/finish-phase`.
+
+**Session log**
+- _Date:_ · _Done:_ · _Decisions:_ · _Deviations:_ · _Follow-ups:_
+
+---
+
+### Phase 8 — Web app: dashboard, reports & charts
+**Goal:** the visual core, including the income bar and the day/week/month views.
+
+**Tasks**
+- [ ] Load the `dataviz` guidance and choose a palette (category colours come from the category entities).
+- [ ] Dashboard:
+  - **Income bar**: a horizontal bar with segments received (solid) + expected (hatched); the fill shows spent; labels for spent / capacity / remaining; colour by status (FR-23).
+  - Safe-to-spend today tile, net worth tile, allocated/free tile.
+  - Month budget progress, upcoming recurring (next 7 days), recent transactions.
+- [ ] Reports page with a **Day / Week / Month** switcher and prev/next navigation:
+  - totals, budget vs spent, category breakdown (bar or donut + table), daily spend series (bar chart with a budget line).
+- [ ] Recurring page (list, create/edit, pause/resume, upcoming).
+- [ ] Goals page (progress cards, contribute/withdraw dialog).
+- [ ] **Playwright E2E**: log in → add source → add expense → dashboard bar updates → set budget → reports show correct totals.
+
+**Acceptance criteria**
+- The dashboard matches the API numbers exactly (E2E asserts the values).
+- Lighthouse: accessibility ≥ 95, performance ≥ 90 on the dashboard.
+
+**🤖 Claude Code**
+- **Model / effort:** Opus 5.5 (`/model opus`) · `/effort medium`
+- **Mode:** Plan mode
+- **Skills & commands:** `/start-phase`, `/finish-phase`
+- **Subagents:** `ui-reviewer` (check the income bar, charts, and that the numbers match the API) · `spec-reviewer`
+- **MCP:** Playwright (E2E authoring and visual checks) · Context7 (Recharts)
+- **Kickoff prompt:**
+  ```
+  /start-phase. The income bar (received + expected segments, spent fill, status colours) is the centrepiece. Design it first, then the Day/Week/Month reports. Write the Playwright E2E from the acceptance criteria.
+  ```
+- **Before closing:** `/code-review` + a Lighthouse run.
+
+**Session log**
+- _Date:_ · _Done:_ · _Decisions:_ · _Deviations:_ · _Follow-ups:_
+
+---
+
+### Phase 9 — Mobile app: foundation & quick-add
+**Goal:** a native app with auth and the fastest possible expense entry.
+
+**Tasks**
+- [ ] Scaffold `apps/mobile` (Expo Router, TS strict, NativeWind), and reuse `packages/shared` hooks and `packages/api-client`.
+- [ ] Auth with tokens in Expo SecureStore, plus a refresh interceptor.
+- [ ] Tab layout: Home, Transactions, Add (centre button), Budgets, More.
+- [ ] **Quick-add expense** screen: numeric keypad first, category chips (most-used first), source defaults to the last used one, date defaults to today, optional note. The aim is ≤ 3 taps plus the amount.
+- [ ] Transactions list (grouped by day, pull-to-refresh, swipe to delete or edit).
+- [ ] Jest + RNTL tests for the quick-add form logic.
+
+**Acceptance criteria**
+- Runs in Expo Go and an Android emulator against the local API (configurable API URL).
+- An expense added on mobile appears on web after refresh.
+
+**🤖 Claude Code**
+- **Model / effort:** Opus 5.5 (`/model opus`) · `/effort medium`
+- **Mode:** Plan mode
+- **Skills & commands:** `/start-phase`, `/tests-first quick-add`, `/finish-phase`
+- **Subagents:** `spec-reviewer` at the end
+- **MCP:** Context7 (Expo Router, Expo SecureStore, NativeWind: Expo changes fast, so always check current docs)
+- **Kickoff prompt:**
+  ```
+  /start-phase. Scaffold the Expo app reusing packages/shared and packages/api-client. Optimise quick-add for speed: keypad first, most-used category chips, last-used source.
+  ```
+- **Before closing:** Test on a real device via Expo Go before `/finish-phase`.
+
+**Session log**
+- _Date:_ · _Done:_ · _Decisions:_ · _Deviations:_ · _Follow-ups:_
+
+---
+
+### Phase 10 — Mobile app: feature parity
+**Goal:** the mobile app covers every core feature.
+
+**Tasks**
+- [ ] Home: animated **income bar** (reanimated), safe-to-spend, net worth.
+- [ ] Day/Week/Month reports with a swipeable period and a category breakdown chart.
+- [ ] Sources (list, balances, transfer, reconcile), Recurring (list, add/edit, pause), Goals (progress, contribute), Budget (set month budget, see derived values), Categories.
+- [ ] Haptics on save, and an optimistic update on quick-add.
+- [ ] EAS config (`eas.json`): development and preview (APK) profiles.
+- [ ] Optional: Maestro flow for quick-add → home bar updates.
+
+**Acceptance criteria**
+- Every FR in §3.1 and §3.2 can be done from mobile.
+- An installable preview APK is built via EAS.
+
+**🤖 Claude Code**
+- **Model / effort:** Sonnet 5.5 (`/model sonnet`) · `/effort medium`
+- **Mode:** Plan mode → default
+- **Skills & commands:** `/start-phase`, `/finish-phase`
+- **Subagents:** `spec-reviewer` checking that every FR is reachable from mobile
+- **MCP:** Context7 (reanimated, chart library, EAS)
+- **Kickoff prompt:**
+  ```
+  /start-phase. Build screen by screen, committing after each. Start with the animated income bar on Home.
+  ```
+- **Before closing:** Optional speed-up: independent screens can be built in parallel worktrees (`claude -w mobile-goals`, `claude -w mobile-recurring`), then merged. Only if you're comfortable reviewing several branches.
+
+**Session log**
+- _Date:_ · _Done:_ · _Decisions:_ · _Deviations:_ · _Follow-ups:_
+
+---
+
+### Phase 11 — Demo mode & seed data (FR-10)
+**Goal:** a safe public demo with realistic fake data.
+
+**Tasks**
+- [ ] `server/cmd/seed`: a deterministic fake-data generator (seeded RNG) producing about 6 months of history. Sources: "Main Bank", "Savings Bank", "Card Marketplace", "Coaching Platform". Realistic expenses per category, salary recurring on the 25th, subscriptions, a few extra incomes, 2 goals.
+- [ ] When `DEMO_MODE=true`:
+  - the login page shows a **"Try the demo"** button (logs in a demo user with no password field)
+  - a banner says "Demo — data resets daily at 03:00 UTC"
+  - the reset job truncates and reseeds nightly; dates shift so the data always ends "today"
+  - write operations are allowed (so visitors can play) but rate-limited
+  - the owner-bootstrap env vars are ignored
+- [ ] The web and mobile apps read `demoMode` from `GET /me` or a `GET /config` endpoint.
+- [ ] Tests: the seed is deterministic, and reset is idempotent.
+
+**Acceptance criteria**
+- `DEMO_MODE=true make dev` → a visitor can explore a fully populated dashboard with one click.
+- No code path in demo mode can reach the private DB (separate `DATABASE_URL`, asserted at startup).
+
+**🤖 Claude Code**
+- **Model / effort:** Sonnet 5.5 (`/model sonnet`) · `/effort medium`
+- **Mode:** Plan mode
+- **Skills & commands:** `/start-phase`, `/tests-first seed`, `/finish-phase`
+- **Subagents:** `spec-reviewer` focused on **data isolation**: no path from demo mode to the private DB
+- **MCP:** Playwright (click "Try the demo" and check the dashboard is populated)
+- **Kickoff prompt:**
+  ```
+  /start-phase. The seed must be deterministic and the data must always end on today's date. Show me how demo mode is prevented from ever touching the private database.
+  ```
+- **Before closing:** `/code-review` asking for a review of the isolation guarantees.
+
+**Session log**
+- _Date:_ · _Done:_ · _Decisions:_ · _Deviations:_ · _Follow-ups:_
+
+---
+
+### Phase 12 — Deployment, IaC & CI/CD
+**Goal:** both instances run in the cloud with automated deploys.
+
+**Tasks**
+- [ ] Multi-stage Dockerfile for the API (distroless or alpine), with the web build served as static files by the API or as a separate Fly app (decide via ADR).
+- [ ] Terraform in `infra/`: Neon project with `prod` and `demo` databases (and branches), outputs for connection strings. Fly apps via `fly.toml` (`kakeibo-api`, `kakeibo-demo`).
+- [ ] GitHub Actions:
+  - `ci.yml`: on PR → lint, test (Go with testcontainers, JS), codegen drift, build
+  - `deploy.yml`: on push to `main` → deploy the demo; on tag `v*` → deploy private + demo, run migrations first
+  - `cron.yml`: daily call to `/internal/jobs/recurring:run` on both instances (fallback), and the demo reset
+  - `mobile.yml`: on tag → EAS build preview APK, attached to the GitHub Release
+- [ ] Secrets via GitHub Environments and Fly secrets. No secrets in the repo.
+- [ ] Private DB backups: rely on Neon point-in-time restore, plus a weekly `pg_dump` artifact (encrypted) as a belt-and-braces backup.
+- [ ] Health checks and uptime monitoring (e.g. a free tier of Better Stack or UptimeRobot).
+
+**Acceptance criteria**
+- Tagging `v0.1.0` deploys both instances, and the demo URL works publicly.
+- Mobile builds point at the correct API URL per profile.
+
+**🤖 Claude Code**
+- **Model / effort:** Opus 5.5 (`/model opus`) · `/effort high` — infra and secrets; mistakes are costly
+- **Mode:** Plan mode. Keep the `ask` rules for `fly deploy`, `terraform apply` and `git push`, and approve each one yourself
+- **Skills & commands:** `/start-phase`, `/finish-phase`
+- **Subagents:** `spec-reviewer` checking every workflow against Phase 12 tasks
+- **MCP:** GitHub MCP (Actions logs, releases) · Neon MCP (optional, for branches and connection strings) · Context7 (Fly.io, Terraform Neon provider)
+- **Kickoff prompt:**
+  ```
+  /start-phase. Never read or print secrets. Propose the Dockerfile, the Terraform, and each GitHub workflow for review before running anything that deploys or applies.
+  ```
+- **Before closing:** Tag `v0.1.0` yourself after reviewing the plan output. Don't let Claude tag or push without asking.
+
+**Session log**
+- _Date:_ · _Done:_ · _Decisions:_ · _Deviations:_ · _Follow-ups:_
+
+---
+
+### Phase 13 — Portfolio polish
+**Goal:** the repo impresses a reviewer in under 2 minutes.
+
+**Tasks**
+- [ ] README: one-line pitch, **live demo link**, APK download link, GIFs (web dashboard, mobile quick-add), feature list, tech-stack badges, **Mermaid architecture diagram**, "How it's built" (API-first, tests-first, ADRs, Claude Code workflow), getting-started, project-structure tree.
+- [ ] `docs/architecture.md`: context diagram, container diagram, a sequence diagram for the recurring job, the ER diagram.
+- [ ] Review all ADRs for completeness.
+- [ ] Coverage reports (Codecov or similar) + badge.
+- [ ] Optional: short write-up for the IllusionistArticles site / LinkedIn on "Spec-driven development with Claude Code: building Kakeibo".
+- [ ] Optional: a README section in Japanese (概要) for Japanese reviewers.
+
+**Acceptance criteria**
+- A fresh clone → `make dev` → working app in under 5 minutes, following the README only.
+
+**🤖 Claude Code**
+- **Model / effort:** Sonnet 5.5 (`/model sonnet`) · `/effort low` — you steer every step
+- **Mode:** Default mode
+- **Skills & commands:** `/start-phase`, `/finish-phase`
+- **Subagents:** `docs-checker` (links, commands, paths) · `ui-reviewer` for screenshots
+- **MCP:** Playwright (capture screenshots and GIF frames of the demo)
+- **Kickoff prompt:**
+  ```
+  /start-phase. Write the README for a recruiter who has 2 minutes: pitch, live demo link, APK link, GIFs, architecture diagram, how it's built. Then docs/architecture.md with the Mermaid diagrams.
+  ```
+- **Before closing:** Do a fresh-clone test in a new worktree (`claude -w readme-test`) following only the README.
+
+**Session log**
+- _Date:_ · _Done:_ · _Decisions:_ · _Deviations:_ · _Follow-ups:_
+
+---
+
+## 7. Backlog phases (optional, after v1)
+
+Each one is a single-session phase. Add it to the tracker when you pick it up.
+
+| ID | Idea | Value |
+|----|------|-------|
+| B1 | **CSV import** of bank statements (ActivoBank / moey! / Millennium formats), with column mapping, duplicate detection and category rules | Saves typing; strong portfolio feature |
+| B2 | **Per-category monthly budgets** (e.g. TCGs ≤ €150) with warnings | Controls specific habits |
+| B3 | **Push notifications** (Expo): budget at 80%/100%, recurring posted, weekly summary | Engagement |
+| B4 | **Auto-categorisation rules** ("note contains 'Continente' → Food") | Faster logging |
+| B5 | **Export** CSV/JSON + monthly PDF report | Data ownership |
+| B6 | **i18n**: EN / PT / JA | Japan portfolio angle |
+| B7 | **Multi-currency** (JPY for the Osaka move): per-source currency, daily FX rates, base-currency totals | Future-proofing |
+| B8 | **Offline queue** on mobile (record expenses with no signal, sync later) | Real-world mobile UX |
+| B9 | **Biometric / PIN lock** on the mobile app | Privacy |
+| B10 | **Receipt photo** attachment (object storage) | Records |
+| B11 | **Home-screen widget** (quick-add / today's safe-to-spend) | Mobile polish |
+| B12 | **Net-worth history** chart (daily snapshots) | Long-term view |
+| B13 | **Year-in-review** page (top categories, biggest months, TCG spend vs Cardmarket income) | Fun + insight |
+| B14 | **AI assistant** (MCP server over the API: "how much did I spend on TCGs this quarter?") | Ties into the agentic portfolio |
+
+---
+
+## 8. Decisions log
+
+| Date | Decision | Reason | ADR |
+|------|----------|--------|-----|
+| 2026-12-11 | Go API + React (Vite) web + Expo mobile, Postgres | Owner choice: more Go in the portfolio; Expo gives a real native app | ADR-0002 |
+| 2026-12-11 | Separate deployments for the private and demo instances | Real data never shares a DB with public users | — |
+| 2026-12-11 | Transactions are linked to sources, balances computed | Balances stay accurate | — |
+| 2026-12-11 | EUR only in v1 (currency field kept for later) | Simplicity; multi-currency is in backlog B7 | — |
+| 2026-12-11 | Only the month budget is set; week and day are derived | One number to maintain | — |
+| 2026-12-11 | Hosting: Fly.io + Neon, Terraform + GitHub Actions | ~€0–5/month, IaC for the portfolio | — |
+
+---
+
+## 9. Follow-ups / open questions
+
+- [ ] Final project name (Kakeibo is a placeholder).
+- [ ] Custom domain? (e.g. `kakeibo.<yourdomain>`)
+- [ ] Should extra income default `adds_to_budget = true`? (Spec assumes yes.)
+- [ ] Should the budget inherit the previous month's amount when it isn't set? (Spec assumes yes.)

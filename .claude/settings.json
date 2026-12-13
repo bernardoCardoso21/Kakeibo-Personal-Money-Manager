@@ -1,0 +1,34 @@
+{
+  "permissions": {
+    "deny": ["Read(./.env*)", "Read(**/secrets/**)"],
+    "ask": ["Bash(fly deploy*)", "Bash(terraform apply*)", "Bash(git push*)"]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node .claude/hooks/protect-generated.mjs"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          { "type": "command", "command": "node .claude/hooks/format.mjs" }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          { "type": "command", "command": "node .claude/hooks/check-fast.mjs" }
+        ]
+      }
+    ]
+  }
+}

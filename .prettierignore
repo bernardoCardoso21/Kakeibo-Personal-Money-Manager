@@ -1,0 +1,8 @@
+node_modules
+dist
+build
+.turbo
+pnpm-lock.yaml
+server/internal/gen
+packages/api-client/src/generated
+docs/KakeiboSPEC.md
