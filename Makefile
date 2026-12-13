@@ -1,8 +1,8 @@
 DATABASE_URL ?= postgres://kakeibo:kakeibo@localhost:5432/kakeibo?sslmode=disable
 
-.PHONY: dev test lint gen db-up db-down migrate check-fast
+.PHONY: dev test lint gen db-up db-down migrate migrate-down check-fast
 
-dev: db-up
+dev: db-up migrate
 	cd server && DATABASE_URL="$(DATABASE_URL)" go run ./cmd/api
 
 test:
@@ -23,7 +23,10 @@ db-down:
 	docker compose down
 
 migrate:
-	@echo "no migrations yet (added in Phase 1)"
+	cd server && DATABASE_URL="$(DATABASE_URL)" go run ./cmd/migrate up
+
+migrate-down:
+	cd server && DATABASE_URL="$(DATABASE_URL)" go run ./cmd/migrate reset
 
 check-fast:
 	cd server && go build ./... && go vet ./...
