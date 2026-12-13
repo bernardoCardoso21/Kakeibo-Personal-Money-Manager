@@ -109,7 +109,7 @@ Status legend: `⬜ Not started` · `🟡 In progress` · `✅ Done` · `⛔ Blo
 
 | # | Phase | Status | Last updated | Notes |
 |---|-------|--------|--------------|-------|
-| 0 | Repo bootstrap & conventions | 🟡 In progress | 2026-12-13 | Built; make test/lint and healthz verified locally; toolkit and CI check pending |
+| 0 | Repo bootstrap & conventions | ✅ Done | 2026-12-13 | |
 | 1 | API contract, DB schema & codegen | ⬜ Not started | — | |
 | 2 | Auth + Money Sources | ⬜ Not started | — | |
 | 3 | Categories + Transactions (expenses, incomes, transfers) | ⬜ Not started | — | |
@@ -442,7 +442,7 @@ GET    /healthz   GET /readyz   GET /docs   GET /openapi.yaml
 - _Done:_ Full layout, Go module with `/healthz` (test first, chi), docker-compose, Makefile, golangci/ESLint/Prettier configs, pnpm+Turbo stubs, CLAUDE.md, ADR-0001/0002, ci.yml, README, Claude Code toolkit (4 skills, 4 agents, hooks, permissions, Context7 in `.mcp.json`).
 - _Decisions:_ Spec lives at `docs/KakeiboSPEC.md` (not root `SPEC.md`); skills and CLAUDE.md point there. Hooks are Node scripts in `.claude/hooks/` for Windows portability. Stop hook runs `go build`/`go vet` directly instead of `make check-fast` (make is not installed on this machine); the Makefile target still exists.
 - _Deviations from spec:_ No plan-mode approval step and no separate test/impl commits; nothing committed (global rule: commit only when asked).
-- _Follow-ups:_ Restart Claude Code and check `/hooks`, `/agents`, `/start-phase`; confirm CI on GitHub; then set status to Done. Verified locally: `make test`, `make lint`, `make check-fast`, healthz, Postgres container healthy.
+- _Follow-ups:_ Optional `.gitattributes` (`* text=auto eol=lf`) to silence CRLF warnings. Verified: `make test`, `make lint`, `make check-fast`, healthz, Postgres healthy, toolkit loaded, CI green.
 
 ---
 
