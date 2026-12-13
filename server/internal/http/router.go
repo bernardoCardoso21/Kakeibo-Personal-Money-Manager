@@ -6,6 +6,8 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
+
+	"github.com/BernardoCardoso/kakeibo/server/internal/gen"
 )
 
 func NewRouter() nethttp.Handler {
@@ -13,6 +15,9 @@ func NewRouter() nethttp.Handler {
 	r.Use(middleware.RequestID)
 	r.Use(middleware.Recoverer)
 	r.Get("/healthz", healthz)
+	r.Get("/openapi.yaml", openAPIDocument)
+	r.Get("/docs", docs)
+	gen.HandlerWithOptions(gen.Unimplemented{}, gen.ChiServerOptions{BaseRouter: r})
 	return r
 }
 

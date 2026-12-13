@@ -10,7 +10,7 @@ import (
 	apphttp "github.com/BernardoCardoso/kakeibo/server/internal/http"
 )
 
-func get(t *testing.T, path string) (*nethttp.Response, string) {
+func get(t *testing.T, path string) (int, nethttp.Header, string) {
 	t.Helper()
 	srv := httptest.NewServer(apphttp.NewRouter())
 	t.Cleanup(srv.Close)
@@ -23,15 +23,15 @@ func get(t *testing.T, path string) (*nethttp.Response, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return resp, string(body)
+	return resp.StatusCode, resp.Header, string(body)
 }
 
 func TestOpenAPIDocument(t *testing.T) {
-	resp, body := get(t, "/openapi.yaml")
-	if resp.StatusCode != nethttp.StatusOK {
-		t.Fatalf("status = %d", resp.StatusCode)
+	status, header, body := get(t, "/openapi.yaml")
+	if status != nethttp.StatusOK {
+		t.Fatalf("status = %d", status)
 	}
-	if ct := resp.Header.Get("Content-Type"); !strings.HasPrefix(ct, "application/yaml") {
+	if ct := header.Get("Content-Type"); !strings.HasPrefix(ct, "application/yaml") {
 		t.Fatalf("content-type = %q", ct)
 	}
 	if !strings.HasPrefix(body, "openapi: 3.1") {
@@ -40,11 +40,11 @@ func TestOpenAPIDocument(t *testing.T) {
 }
 
 func TestDocsPage(t *testing.T) {
-	resp, body := get(t, "/docs")
-	if resp.StatusCode != nethttp.StatusOK {
-		t.Fatalf("status = %d", resp.StatusCode)
+	status, header, body := get(t, "/docs")
+	if status != nethttp.StatusOK {
+		t.Fatalf("status = %d", status)
 	}
-	if ct := resp.Header.Get("Content-Type"); !strings.HasPrefix(ct, "text/html") {
+	if ct := header.Get("Content-Type"); !strings.HasPrefix(ct, "text/html") {
 		t.Fatalf("content-type = %q", ct)
 	}
 	for _, want := range []string{"@scalar/api-reference", `data-url="/openapi.yaml"`} {
@@ -55,8 +55,8 @@ func TestDocsPage(t *testing.T) {
 }
 
 func TestGeneratedRoutesAreMounted(t *testing.T) {
-	resp, _ := get(t, "/sources")
-	if resp.StatusCode != nethttp.StatusNotImplemented {
-		t.Fatalf("GET /sources status = %d, want 501 until Phase 2", resp.StatusCode)
+	status, _, _ := get(t, "/sources")
+	if status != nethttp.StatusNotImplemented {
+		t.Fatalf("GET /sources status = %d, want 501 until Phase 2", status)
 	}
 }

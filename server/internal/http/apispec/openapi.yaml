@@ -1,0 +1,1648 @@
+openapi: 3.1.0
+info:
+  title: Kakeibo API
+  version: 1.0.0
+  summary: Personal money manager API.
+  description: |
+    Contract for the Kakeibo web and mobile apps. The Go server interfaces and
+    the TypeScript client are generated from this file.
+
+    - Money is `{ "amountCents": 1234, "currency": "EUR" }` with integer cents.
+    - Local dates are `YYYY-MM-DD` in `APP_TIMEZONE` (Europe/Lisbon); timestamps are RFC 3339.
+    - Weeks are ISO weeks (Monday start), written `YYYY-Www`.
+    - Errors are RFC 9457 Problem Details (`application/problem+json`).
+  license:
+    name: MIT
+    identifier: MIT
+servers:
+  - url: http://localhost:8080
+    description: Local development
+security:
+  - bearerAuth: []
+tags:
+  - name: Auth
+    description: Login, token rotation and the current user.
+  - name: Sources
+    description: Money sources and their computed balances.
+  - name: Categories
+    description: Expense and income categories.
+  - name: Transactions
+    description: Expenses, incomes, transfers and adjustments.
+  - name: Budgets
+    description: Monthly budgets; week and day budgets are derived.
+  - name: Summaries
+    description: Day, ISO-week and month totals.
+  - name: Dashboard
+    description: The daily overview.
+  - name: Recurring
+    description: Recurring expenses and incomes, posted automatically.
+  - name: Goals
+    description: Savings goals as virtual envelopes.
+  - name: Internal
+    description: Endpoints for scheduled jobs.
+  - name: Meta
+    description: Health and documentation endpoints, served outside the generated router.
+
+paths:
+  /auth/login:
+    post:
+      tags: [Auth]
+      operationId: login
+      summary: Log in with email and password
+      description: |
+        Returns a 15-minute access token. The rotating refresh token (30 days) is set
+        as an httpOnly cookie for `client=web`, and returned in the body for `client=mobile`.
+        Rate-limited per IP.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginRequest' }
+      responses:
+        '200':
+          description: Logged in.
+          headers:
+            Set-Cookie:
+              description: Refresh-token cookie (web clients only).
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TokenResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /auth/refresh:
+    post:
+      tags: [Auth]
+      operationId: refreshToken
+      summary: Rotate the refresh token and get a new access token
+      description: |
+        The refresh token comes from the cookie (web) or the body (mobile). Each token is
+        single-use; presenting a revoked token revokes its whole family.
+      security: []
+      parameters:
+        - name: kakeibo_refresh
+          in: cookie
+          required: false
+          schema: { type: string }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RefreshRequest' }
+      responses:
+        '200':
+          description: New token pair.
+          headers:
+            Set-Cookie:
+              description: Rotated refresh-token cookie (web clients only).
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TokenResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /auth/logout:
+    post:
+      tags: [Auth]
+      operationId: logout
+      summary: Revoke the current refresh token
+      security: []
+      parameters:
+        - name: kakeibo_refresh
+          in: cookie
+          required: false
+          schema: { type: string }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RefreshRequest' }
+      responses:
+        '204':
+          description: Logged out (idempotent).
+        '400': { $ref: '#/components/responses/BadRequest' }
+
+  /me:
+    get:
+      tags: [Auth]
+      operationId: getMe
+      summary: Current user
+      responses:
+        '200':
+          description: The authenticated user.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /sources:
+    get:
+      tags: [Sources]
+      operationId: listSources
+      summary: List money sources with computed balances
+      parameters:
+        - name: includeArchived
+          in: query
+          schema: { type: boolean, default: false }
+      responses:
+        '200':
+          description: Sources.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Source' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [Sources]
+      operationId: createSource
+      summary: Create a money source
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SourceCreate' }
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Source' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /sources/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [Sources]
+      operationId: getSource
+      summary: Get a source
+      responses:
+        '200':
+          description: The source.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Source' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Sources]
+      operationId: updateSource
+      summary: Update a source
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SourceUpdate' }
+      responses:
+        '200':
+          description: Updated.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Source' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Sources]
+      operationId: deleteSource
+      summary: Delete a source with no transactions
+      description: A source with transactions can only be archived; deleting it returns 409.
+      responses:
+        '204':
+          description: Deleted.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /sources/{id}/archive:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      tags: [Sources]
+      operationId: archiveSource
+      summary: Archive a source
+      responses:
+        '200':
+          description: Archived.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Source' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /sources/{id}/unarchive:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      tags: [Sources]
+      operationId: unarchiveSource
+      summary: Unarchive a source
+      responses:
+        '200':
+          description: Unarchived.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Source' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /sources/{id}/adjust:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      tags: [Sources]
+      operationId: adjustSource
+      summary: Reconcile a source to its actual balance
+      description: |
+        Creates one `adjustment` transaction for the difference between the computed and the
+        actual balance. If they already match, no transaction is created.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdjustRequest' }
+      responses:
+        '200':
+          description: Reconciled.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdjustResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /categories:
+    get:
+      tags: [Categories]
+      operationId: listCategories
+      summary: List categories
+      parameters:
+        - name: kind
+          in: query
+          schema: { $ref: '#/components/schemas/CategoryKind' }
+        - name: includeArchived
+          in: query
+          schema: { type: boolean, default: false }
+      responses:
+        '200':
+          description: Categories ordered by kind and sort order.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Category' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [Categories]
+      operationId: createCategory
+      summary: Create a custom category
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CategoryCreate' }
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Category' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /categories/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    patch:
+      tags: [Categories]
+      operationId: updateCategory
+      summary: Rename, recolour or reorder a category
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CategoryUpdate' }
+      responses:
+        '200':
+          description: Updated.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Category' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /categories/{id}/archive:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      tags: [Categories]
+      operationId: archiveCategory
+      summary: Archive a category
+      responses:
+        '200':
+          description: Archived.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Category' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /transactions:
+    get:
+      tags: [Transactions]
+      operationId: listTransactions
+      summary: Search and page through transactions
+      description: Ordered by `date` desc, then `id` desc. Pass `nextCursor` back as `cursor`.
+      parameters:
+        - name: from
+          in: query
+          description: Inclusive start date.
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          description: Inclusive end date.
+          schema: { type: string, format: date }
+        - name: type
+          in: query
+          schema: { $ref: '#/components/schemas/TransactionType' }
+        - name: sourceId
+          in: query
+          description: Matches either side of a transfer.
+          schema: { type: string, format: uuid }
+        - name: categoryId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: q
+          in: query
+          description: Text search on the note and the category name.
+          schema: { type: string, maxLength: 200 }
+        - name: minCents
+          in: query
+          schema: { type: integer, format: int64, minimum: 0 }
+        - name: maxCents
+          in: query
+          schema: { type: integer, format: int64, minimum: 0 }
+        - name: cursor
+          in: query
+          description: Opaque cursor from a previous page.
+          schema: { type: string }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+      responses:
+        '200':
+          description: One page of transactions.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TransactionPage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [Transactions]
+      operationId: createTransaction
+      summary: Record an expense or an income
+      description: Transfers use `POST /transfers`; adjustments use `POST /sources/{id}/adjust`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TransactionCreate' }
+            examples:
+              expense:
+                value:
+                  type: expense
+                  amount: { amountCents: 1250, currency: EUR }
+                  date: '2026-12-13'
+                  sourceId: 0b8f9a3e-6c1d-4c1a-9d6e-2f4b7a9c1e01
+                  categoryId: 4a2c1e9b-7d3f-4b8a-a1c2-9e8f7d6c5b02
+                  note: Pro Tour booster box
+              extraIncome:
+                value:
+                  type: income
+                  amount: { amountCents: 20000, currency: EUR }
+                  date: '2026-12-13'
+                  sourceId: 0b8f9a3e-6c1d-4c1a-9d6e-2f4b7a9c1e01
+                  categoryId: 7e1d2c3b-4a5f-4e6d-8c7b-1a2b3c4d5e03
+                  incomeKind: extra
+                  addsToBudget: true
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Transaction' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /transactions/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [Transactions]
+      operationId: getTransaction
+      summary: Get a transaction
+      responses:
+        '200':
+          description: The transaction.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Transaction' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Transactions]
+      operationId: updateTransaction
+      summary: Update a transaction
+      description: The `type` cannot change. Fields that do not apply to the type are rejected.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TransactionUpdate' }
+      responses:
+        '200':
+          description: Updated.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Transaction' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    delete:
+      tags: [Transactions]
+      operationId: deleteTransaction
+      summary: Delete a transaction
+      responses:
+        '204':
+          description: Deleted.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /transfers:
+    post:
+      tags: [Transactions]
+      operationId: createTransfer
+      summary: Move money between two sources
+      description: Not counted as income or expense. Both sources must differ and be unarchived.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TransferCreate' }
+      responses:
+        '201':
+          description: Created (a `type=transfer` transaction).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Transaction' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /budgets/{month}:
+    parameters:
+      - $ref: '#/components/parameters/Month'
+    get:
+      tags: [Budgets]
+      operationId: getBudget
+      summary: Month budget with inheritance and extra income
+      responses:
+        '200':
+          description: The month's budget.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MonthBudget' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    put:
+      tags: [Budgets]
+      operationId: putBudget
+      summary: Set the base budget for a month
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BudgetPut' }
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MonthBudget' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /summary/day/{date}:
+    parameters:
+      - name: date
+        in: path
+        required: true
+        schema: { type: string, format: date }
+    get:
+      tags: [Summaries]
+      operationId: getDaySummary
+      summary: Totals and budget status for one day
+      responses:
+        '200':
+          description: Day summary.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PeriodSummary' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /summary/week/{week}:
+    parameters:
+      - name: week
+        in: path
+        required: true
+        description: ISO week, e.g. `2026-W53`.
+        schema: { type: string, pattern: '^\d{4}-W(0[1-9]|[1-4]\d|5[0-3])$', example: 2026-W53 }
+    get:
+      tags: [Summaries]
+      operationId: getWeekSummary
+      summary: Totals and budget status for one ISO week
+      responses:
+        '200':
+          description: Week summary.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PeriodSummary' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /summary/month/{month}:
+    parameters:
+      - $ref: '#/components/parameters/Month'
+    get:
+      tags: [Summaries]
+      operationId: getMonthSummary
+      summary: Totals, category breakdown, daily series and budget status for a month
+      responses:
+        '200':
+          description: Month summary.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PeriodSummary' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /dashboard:
+    get:
+      tags: [Dashboard]
+      operationId: getDashboard
+      summary: Income bar, safe-to-spend, net worth and upcoming recurring
+      responses:
+        '200':
+          description: Dashboard for today in `APP_TIMEZONE`.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Dashboard' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /recurring:
+    get:
+      tags: [Recurring]
+      operationId: listRecurringRules
+      summary: List recurring rules
+      responses:
+        '200':
+          description: Rules.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/RecurringRule' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [Recurring]
+      operationId: createRecurringRule
+      summary: Create a recurring expense or income
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RecurringRuleCreate' }
+            examples:
+              netflix:
+                value:
+                  type: expense
+                  amount: { amountCents: 1399, currency: EUR }
+                  sourceId: 0b8f9a3e-6c1d-4c1a-9d6e-2f4b7a9c1e01
+                  categoryId: 4a2c1e9b-7d3f-4b8a-a1c2-9e8f7d6c5b02
+                  note: Netflix
+                  frequency: monthly
+                  dayOfMonth: 15
+                  startDate: '2026-12-15'
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecurringRule' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /recurring/upcoming:
+    get:
+      tags: [Recurring]
+      operationId: listUpcomingRecurring
+      summary: Occurrences due in the next N days
+      parameters:
+        - name: days
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 366, default: 30 }
+      responses:
+        '200':
+          description: Upcoming occurrences ordered by date.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/UpcomingOccurrence' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /recurring/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [Recurring]
+      operationId: getRecurringRule
+      summary: Get a recurring rule
+      responses:
+        '200':
+          description: The rule.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecurringRule' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Recurring]
+      operationId: updateRecurringRule
+      summary: Update a recurring rule (future occurrences only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RecurringRuleUpdate' }
+      responses:
+        '200':
+          description: Updated.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecurringRule' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Recurring]
+      operationId: deleteRecurringRule
+      summary: Delete a recurring rule
+      description: Posted occurrences stay as normal transactions.
+      responses:
+        '204':
+          description: Deleted.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /recurring/{id}/pause:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      tags: [Recurring]
+      operationId: pauseRecurringRule
+      summary: Pause a recurring rule
+      responses:
+        '200':
+          description: Paused.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecurringRule' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /recurring/{id}/resume:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      tags: [Recurring]
+      operationId: resumeRecurringRule
+      summary: Resume a paused recurring rule
+      responses:
+        '200':
+          description: Resumed.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecurringRule' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /goals:
+    get:
+      tags: [Goals]
+      operationId: listGoals
+      summary: List savings goals with progress
+      parameters:
+        - name: includeArchived
+          in: query
+          schema: { type: boolean, default: false }
+      responses:
+        '200':
+          description: Goals.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Goal' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [Goals]
+      operationId: createGoal
+      summary: Create a savings goal
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/GoalCreate' }
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Goal' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /goals/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [Goals]
+      operationId: getGoal
+      summary: Get a goal with its contributions
+      responses:
+        '200':
+          description: The goal.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GoalDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Goals]
+      operationId: updateGoal
+      summary: Update or archive a goal
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/GoalUpdate' }
+      responses:
+        '200':
+          description: Updated.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Goal' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Goals]
+      operationId: deleteGoal
+      summary: Delete a goal and its contributions
+      responses:
+        '204':
+          description: Deleted.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /goals/{id}/contributions:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      tags: [Goals]
+      operationId: createContribution
+      summary: Contribute to (positive) or withdraw from (negative) a goal
+      description: A withdrawal that would take the goal's saved total below zero returns 409.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ContributionCreate' }
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Contribution' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /goals/{id}/contributions/{cid}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+      - name: cid
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    delete:
+      tags: [Goals]
+      operationId: deleteContribution
+      summary: Delete a contribution
+      responses:
+        '204':
+          description: Deleted.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /internal/jobs/recurring:run:
+    post:
+      tags: [Internal]
+      operationId: runRecurringJob
+      summary: Post due recurring occurrences (cron fallback)
+      security:
+        - jobSecret: []
+      responses:
+        '200':
+          description: Job finished.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JobRunResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /healthz:
+    get:
+      tags: [Meta]
+      operationId: healthz
+      summary: Liveness
+      security: []
+      responses:
+        '200':
+          description: Process is up.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Health' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+
+  /readyz:
+    get:
+      tags: [Meta]
+      operationId: readyz
+      summary: Readiness (database reachable)
+      security: []
+      responses:
+        '200':
+          description: Ready.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Health' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+
+  /docs:
+    get:
+      tags: [Meta]
+      operationId: getDocs
+      summary: API reference (Scalar)
+      security: []
+      responses:
+        '200':
+          description: HTML page.
+          content:
+            text/html:
+              schema: { type: string }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /openapi.yaml:
+    get:
+      tags: [Meta]
+      operationId: getOpenAPI
+      summary: This document
+      security: []
+      responses:
+        '200':
+          description: OpenAPI document.
+          content:
+            application/yaml:
+              schema: { type: string }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    jobSecret:
+      type: apiKey
+      in: header
+      name: X-Job-Secret
+
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    Month:
+      name: month
+      in: path
+      required: true
+      description: Calendar month, `YYYY-MM`.
+      schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$', example: 2026-12 }
+
+  responses:
+    BadRequest:
+      description: The request is malformed or fails validation.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+          example:
+            type: about:blank
+            title: Bad Request
+            status: 400
+            detail: Request validation failed.
+            errors:
+              - field: amount.amountCents
+                message: must be greater than 0
+    Unauthorized:
+      description: Missing, invalid or expired credentials.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    NotFound:
+      description: The resource does not exist or belongs to another user.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Conflict:
+      description: The request conflicts with the current state.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+          example:
+            type: https://kakeibo.dev/problems/source-has-transactions
+            title: Source has transactions
+            status: 409
+            detail: This source has transactions and cannot be deleted. Archive it instead.
+    TooManyRequests:
+      description: Rate limit exceeded.
+      headers:
+        Retry-After:
+          description: Seconds to wait.
+          schema: { type: integer }
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Unavailable:
+      description: A dependency is unavailable.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+
+  schemas:
+    Problem:
+      type: object
+      description: RFC 9457 Problem Details.
+      required: [type, title, status]
+      properties:
+        type: { type: string, format: uri-reference, default: about:blank }
+        title: { type: string }
+        status: { type: integer, minimum: 400, maximum: 599 }
+        detail: { type: string }
+        instance: { type: string, format: uri-reference }
+        errors:
+          type: array
+          items:
+            type: object
+            required: [field, message]
+            properties:
+              field: { type: string }
+              message: { type: string }
+
+    Currency:
+      type: string
+      enum: [EUR]
+
+    Money:
+      type: object
+      required: [amountCents, currency]
+      properties:
+        amountCents:
+          type: integer
+          format: int64
+          description: Integer cents; may be negative where noted.
+        currency: { $ref: '#/components/schemas/Currency' }
+      example: { amountCents: 1234, currency: EUR }
+
+    Health:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string, example: ok }
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email, maxLength: 254 }
+        password: { type: string, minLength: 1, maxLength: 1024 }
+        client: { $ref: '#/components/schemas/ClientKind' }
+
+    RefreshRequest:
+      type: object
+      properties:
+        refreshToken:
+          type: string
+          description: Mobile clients send the token here; web clients rely on the cookie.
+        client: { $ref: '#/components/schemas/ClientKind' }
+
+    ClientKind:
+      type: string
+      enum: [web, mobile]
+      default: web
+
+    TokenResponse:
+      type: object
+      required: [accessToken, tokenType, expiresIn]
+      properties:
+        accessToken: { type: string }
+        tokenType: { type: string, enum: [Bearer] }
+        expiresIn: { type: integer, description: Access-token lifetime in seconds., example: 900 }
+        refreshToken:
+          type: string
+          description: Only present for `client=mobile`.
+
+    User:
+      type: object
+      required: [id, email, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string, format: email }
+        createdAt: { type: string, format: date-time }
+
+    SourceKind:
+      type: string
+      enum: [bank, marketplace, platform, cash, savings]
+
+    Source:
+      type: object
+      required: [id, name, kind, openingBalance, balance, color, icon, createdAt, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string, example: Bank 1 }
+        kind: { $ref: '#/components/schemas/SourceKind' }
+        openingBalance: { $ref: '#/components/schemas/Money' }
+        balance:
+          $ref: '#/components/schemas/Money'
+          description: Computed from the opening balance and all transactions.
+        color: { type: string, example: '#0ea5e9' }
+        icon: { type: string, example: landmark }
+        archivedAt: { type: string, format: date-time }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    SourceCreate:
+      type: object
+      required: [name, kind]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        kind: { $ref: '#/components/schemas/SourceKind' }
+        openingBalance: { $ref: '#/components/schemas/Money' }
+        color: { type: string, maxLength: 32 }
+        icon: { type: string, maxLength: 64 }
+
+    SourceUpdate:
+      type: object
+      minProperties: 1
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        kind: { $ref: '#/components/schemas/SourceKind' }
+        openingBalance: { $ref: '#/components/schemas/Money' }
+        color: { type: string, maxLength: 32 }
+        icon: { type: string, maxLength: 64 }
+
+    AdjustRequest:
+      type: object
+      required: [actualBalance]
+      properties:
+        actualBalance: { $ref: '#/components/schemas/Money' }
+        date:
+          type: string
+          format: date
+          description: Defaults to today.
+        note: { type: string, maxLength: 500 }
+
+    AdjustResult:
+      type: object
+      required: [source]
+      properties:
+        source: { $ref: '#/components/schemas/Source' }
+        transaction:
+          $ref: '#/components/schemas/Transaction'
+          description: Absent when the balance already matched.
+
+    CategoryKind:
+      type: string
+      enum: [expense, income]
+
+    Category:
+      type: object
+      required: [id, name, kind, color, icon, isSystem, sortOrder]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string, example: Food }
+        kind: { $ref: '#/components/schemas/CategoryKind' }
+        color: { type: string }
+        icon: { type: string }
+        isSystem: { type: boolean }
+        sortOrder: { type: integer }
+        archivedAt: { type: string, format: date-time }
+
+    CategoryCreate:
+      type: object
+      required: [name, kind]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 60 }
+        kind: { $ref: '#/components/schemas/CategoryKind' }
+        color: { type: string, maxLength: 32 }
+        icon: { type: string, maxLength: 64 }
+        sortOrder: { type: integer }
+
+    CategoryUpdate:
+      type: object
+      minProperties: 1
+      properties:
+        name: { type: string, minLength: 1, maxLength: 60 }
+        color: { type: string, maxLength: 32 }
+        icon: { type: string, maxLength: 64 }
+        sortOrder: { type: integer }
+
+    TransactionType:
+      type: string
+      enum: [expense, income, transfer, adjustment]
+
+    IncomeKind:
+      type: string
+      enum: [regular, extra]
+
+    AdjustmentDirection:
+      type: string
+      enum: [increase, decrease]
+
+    Transaction:
+      type: object
+      required: [id, type, amount, date, sourceId, addsToBudget, createdAt, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        type: { $ref: '#/components/schemas/TransactionType' }
+        amount:
+          $ref: '#/components/schemas/Money'
+          description: Always positive; the sign comes from `type` (and `direction` for adjustments).
+        direction: { $ref: '#/components/schemas/AdjustmentDirection' }
+        date: { type: string, format: date }
+        sourceId: { type: string, format: uuid }
+        toSourceId:
+          type: string
+          format: uuid
+          description: Transfers only.
+        categoryId:
+          type: string
+          format: uuid
+          description: Expenses and incomes only.
+        incomeKind: { $ref: '#/components/schemas/IncomeKind' }
+        addsToBudget:
+          type: boolean
+          description: Only true for extra incomes that raise the month's budget.
+        note: { type: string }
+        recurringRuleId: { type: string, format: uuid }
+        occurrenceDate: { type: string, format: date }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    TransactionCreate:
+      type: object
+      required: [type, amount, date, sourceId, categoryId]
+      properties:
+        type:
+          type: string
+          enum: [expense, income]
+        amount: { $ref: '#/components/schemas/Money' }
+        date: { type: string, format: date }
+        sourceId: { type: string, format: uuid }
+        categoryId: { type: string, format: uuid }
+        incomeKind:
+          $ref: '#/components/schemas/IncomeKind'
+          description: Required for incomes.
+        addsToBudget:
+          type: boolean
+          description: Extra incomes only; defaults to true for them.
+        note: { type: string, maxLength: 500 }
+
+    TransactionUpdate:
+      type: object
+      minProperties: 1
+      properties:
+        amount: { $ref: '#/components/schemas/Money' }
+        date: { type: string, format: date }
+        sourceId: { type: string, format: uuid }
+        toSourceId:
+          type: string
+          format: uuid
+          description: Transfers only.
+        categoryId: { type: string, format: uuid }
+        incomeKind: { $ref: '#/components/schemas/IncomeKind' }
+        addsToBudget: { type: boolean }
+        note:
+          type: [string, 'null']
+          maxLength: 500
+          description: Send null to clear.
+
+    TransferCreate:
+      type: object
+      required: [fromSourceId, toSourceId, amount, date]
+      properties:
+        fromSourceId: { type: string, format: uuid }
+        toSourceId: { type: string, format: uuid }
+        amount: { $ref: '#/components/schemas/Money' }
+        date: { type: string, format: date }
+        note: { type: string, maxLength: 500 }
+
+    TransactionPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Transaction' }
+        nextCursor:
+          type: string
+          description: Absent on the last page.
+
+    BudgetSource:
+      type: string
+      enum: [set, inherited, none]
+      description: Whether the base budget was set for this month, inherited from an earlier month, or not set (0).
+
+    MonthBudget:
+      type: object
+      required: [month, base, baseSource, extra, effective]
+      properties:
+        month: { type: string, example: 2026-12 }
+        base: { $ref: '#/components/schemas/Money' }
+        baseSource: { $ref: '#/components/schemas/BudgetSource' }
+        inheritedFrom:
+          type: string
+          description: The month the base budget was inherited from (`YYYY-MM`).
+          example: 2026-11
+        extra:
+          $ref: '#/components/schemas/Money'
+          description: Extra incomes this month with `addsToBudget=true`.
+        effective:
+          $ref: '#/components/schemas/Money'
+          description: base + extra.
+
+    BudgetPut:
+      type: object
+      required: [amount]
+      properties:
+        amount: { $ref: '#/components/schemas/Money' }
+
+    BudgetStatus:
+      type: string
+      enum: [ok, warning, over]
+      description: ok < 80%, warning 80% to < 100%, over >= 100%.
+
+    PeriodKind:
+      type: string
+      enum: [day, week, month]
+
+    Period:
+      type: object
+      required: [kind, key, start, end]
+      properties:
+        kind: { $ref: '#/components/schemas/PeriodKind' }
+        key:
+          type: string
+          description: '`YYYY-MM-DD`, `YYYY-Www` or `YYYY-MM`.'
+        start: { type: string, format: date }
+        end:
+          type: string
+          format: date
+          description: Inclusive.
+
+    CategoryAmount:
+      type: object
+      required: [categoryId, name, color, icon, amount, percent]
+      properties:
+        categoryId: { type: string, format: uuid }
+        name: { type: string }
+        color: { type: string }
+        icon: { type: string }
+        amount: { $ref: '#/components/schemas/Money' }
+        percent:
+          type: number
+          description: Share of the period's expenses, 0-100.
+
+    DayPoint:
+      type: object
+      required: [date, income, expense, budget]
+      properties:
+        date: { type: string, format: date }
+        income: { $ref: '#/components/schemas/Money' }
+        expense: { $ref: '#/components/schemas/Money' }
+        budget:
+          $ref: '#/components/schemas/Money'
+          description: The derived daily budget.
+
+    PeriodSummary:
+      type: object
+      required: [period, income, expense, net, budget, spent, remaining, percent, status, byCategory, byDay]
+      properties:
+        period: { $ref: '#/components/schemas/Period' }
+        income: { $ref: '#/components/schemas/Money' }
+        expense: { $ref: '#/components/schemas/Money' }
+        net:
+          $ref: '#/components/schemas/Money'
+          description: income − expense; may be negative.
+        budget:
+          $ref: '#/components/schemas/Money'
+          description: Effective budget for the period (derived for day and week).
+        spent: { $ref: '#/components/schemas/Money' }
+        remaining:
+          $ref: '#/components/schemas/Money'
+          description: budget − spent; may be negative.
+        percent:
+          type: number
+          description: spent ÷ budget × 100 (0 when no budget is set).
+        status: { $ref: '#/components/schemas/BudgetStatus' }
+        byCategory:
+          type: array
+          items: { $ref: '#/components/schemas/CategoryAmount' }
+        byDay:
+          type: array
+          items: { $ref: '#/components/schemas/DayPoint' }
+
+    IncomeBar:
+      type: object
+      required: [month, received, expected, capacity, spent, remaining, percent, status]
+      properties:
+        month: { type: string, example: 2026-12 }
+        received: { $ref: '#/components/schemas/Money' }
+        expected:
+          $ref: '#/components/schemas/Money'
+          description: Recurring income still to be posted this month.
+        capacity:
+          $ref: '#/components/schemas/Money'
+          description: received + expected.
+        spent: { $ref: '#/components/schemas/Money' }
+        remaining:
+          $ref: '#/components/schemas/Money'
+          description: capacity − spent; may be negative.
+        percent: { type: number }
+        status: { $ref: '#/components/schemas/BudgetStatus' }
+
+    MonthBudgetStatus:
+      type: object
+      required: [effective, spent, remaining, percent, status]
+      properties:
+        effective: { $ref: '#/components/schemas/Money' }
+        spent: { $ref: '#/components/schemas/Money' }
+        remaining: { $ref: '#/components/schemas/Money' }
+        percent: { type: number }
+        status: { $ref: '#/components/schemas/BudgetStatus' }
+
+    Dashboard:
+      type: object
+      required: [today, incomeBar, safeToSpendToday, netWorth, allocatedToGoals, freeMoney, monthBudget, upcomingRecurring]
+      properties:
+        today: { type: string, format: date }
+        incomeBar: { $ref: '#/components/schemas/IncomeBar' }
+        safeToSpendToday: { $ref: '#/components/schemas/Money' }
+        netWorth:
+          $ref: '#/components/schemas/Money'
+          description: Sum of balances of unarchived sources.
+        allocatedToGoals: { $ref: '#/components/schemas/Money' }
+        freeMoney:
+          $ref: '#/components/schemas/Money'
+          description: netWorth − allocatedToGoals; negative means over-allocated.
+        monthBudget: { $ref: '#/components/schemas/MonthBudgetStatus' }
+        upcomingRecurring:
+          type: array
+          description: The next 7 days.
+          items: { $ref: '#/components/schemas/UpcomingOccurrence' }
+
+    RecurringType:
+      type: string
+      enum: [expense, income]
+
+    Frequency:
+      type: string
+      enum: [daily, weekly, monthly, yearly]
+
+    RecurringRule:
+      type: object
+      required: [id, type, amount, sourceId, categoryId, frequency, interval, startDate, nextRunDate, paused, createdAt, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        type: { $ref: '#/components/schemas/RecurringType' }
+        amount: { $ref: '#/components/schemas/Money' }
+        sourceId: { type: string, format: uuid }
+        categoryId: { type: string, format: uuid }
+        incomeKind: { $ref: '#/components/schemas/IncomeKind' }
+        note: { type: string }
+        frequency: { $ref: '#/components/schemas/Frequency' }
+        interval: { type: integer, minimum: 1 }
+        dayOfMonth:
+          type: integer
+          minimum: 1
+          maximum: 31
+          description: Clamped to the last day of shorter months.
+        weekday:
+          type: integer
+          minimum: 1
+          maximum: 7
+          description: ISO weekday, 1 = Monday.
+        startDate: { type: string, format: date }
+        endDate: { type: string, format: date }
+        nextRunDate: { type: string, format: date }
+        paused: { type: boolean }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    RecurringRuleCreate:
+      type: object
+      required: [type, amount, sourceId, categoryId, frequency, startDate]
+      properties:
+        type: { $ref: '#/components/schemas/RecurringType' }
+        amount: { $ref: '#/components/schemas/Money' }
+        sourceId: { type: string, format: uuid }
+        categoryId: { type: string, format: uuid }
+        incomeKind:
+          $ref: '#/components/schemas/IncomeKind'
+          description: Required for income rules.
+        note: { type: string, maxLength: 500 }
+        frequency: { $ref: '#/components/schemas/Frequency' }
+        interval: { type: integer, minimum: 1, default: 1 }
+        dayOfMonth: { type: integer, minimum: 1, maximum: 31 }
+        weekday: { type: integer, minimum: 1, maximum: 7 }
+        startDate: { type: string, format: date }
+        endDate: { type: string, format: date }
+
+    RecurringRuleUpdate:
+      type: object
+      minProperties: 1
+      properties:
+        amount: { $ref: '#/components/schemas/Money' }
+        sourceId: { type: string, format: uuid }
+        categoryId: { type: string, format: uuid }
+        incomeKind: { $ref: '#/components/schemas/IncomeKind' }
+        note:
+          type: [string, 'null']
+          maxLength: 500
+        frequency: { $ref: '#/components/schemas/Frequency' }
+        interval: { type: integer, minimum: 1 }
+        dayOfMonth:
+          type: [integer, 'null']
+          minimum: 1
+          maximum: 31
+        weekday:
+          type: [integer, 'null']
+          minimum: 1
+          maximum: 7
+        endDate:
+          type: [string, 'null']
+          format: date
+          description: Send null to remove the end date.
+
+    UpcomingOccurrence:
+      type: object
+      required: [ruleId, date, type, amount, sourceId, categoryId]
+      properties:
+        ruleId: { type: string, format: uuid }
+        date: { type: string, format: date }
+        type: { $ref: '#/components/schemas/RecurringType' }
+        amount: { $ref: '#/components/schemas/Money' }
+        sourceId: { type: string, format: uuid }
+        categoryId: { type: string, format: uuid }
+        note: { type: string }
+
+    Goal:
+      type: object
+      required: [id, name, target, saved, remaining, percent, color, icon, createdAt, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string, example: Japan move }
+        target: { $ref: '#/components/schemas/Money' }
+        saved: { $ref: '#/components/schemas/Money' }
+        remaining: { $ref: '#/components/schemas/Money' }
+        percent: { type: number }
+        deadline: { type: string, format: date }
+        requiredPerMonth:
+          $ref: '#/components/schemas/Money'
+          description: Present only when a deadline is set.
+        color: { type: string }
+        icon: { type: string }
+        archivedAt: { type: string, format: date-time }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    GoalDetail:
+      allOf:
+        - $ref: '#/components/schemas/Goal'
+        - type: object
+          required: [contributions]
+          properties:
+            contributions:
+              type: array
+              items: { $ref: '#/components/schemas/Contribution' }
+
+    GoalCreate:
+      type: object
+      required: [name, target]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        target: { $ref: '#/components/schemas/Money' }
+        deadline: { type: string, format: date }
+        color: { type: string, maxLength: 32 }
+        icon: { type: string, maxLength: 64 }
+
+    GoalUpdate:
+      type: object
+      minProperties: 1
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        target: { $ref: '#/components/schemas/Money' }
+        deadline:
+          type: [string, 'null']
+          format: date
+          description: Send null to remove the deadline.
+        color: { type: string, maxLength: 32 }
+        icon: { type: string, maxLength: 64 }
+        archived: { type: boolean }
+
+    Contribution:
+      type: object
+      required: [id, goalId, amount, date, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        goalId: { type: string, format: uuid }
+        amount:
+          $ref: '#/components/schemas/Money'
+          description: Negative for a withdrawal.
+        date: { type: string, format: date }
+        note: { type: string }
+        createdAt: { type: string, format: date-time }
+
+    ContributionCreate:
+      type: object
+      required: [amount]
+      properties:
+        amount:
+          $ref: '#/components/schemas/Money'
+          description: Positive to contribute, negative to withdraw; never zero.
+        date:
+          type: string
+          format: date
+          description: Defaults to today.
+        note: { type: string, maxLength: 500 }
+
+    JobRunResult:
+      type: object
+      required: [rulesProcessed, transactionsPosted]
+      properties:
+        rulesProcessed: { type: integer }
+        transactionsPosted: { type: integer }
