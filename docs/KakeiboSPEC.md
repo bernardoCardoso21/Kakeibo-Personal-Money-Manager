@@ -110,7 +110,7 @@ Status legend: `⬜ Not started` · `🟡 In progress` · `✅ Done` · `⛔ Blo
 | # | Phase | Status | Last updated | Notes |
 |---|-------|--------|--------------|-------|
 | 0 | Repo bootstrap & conventions | ✅ Done | 2026-12-13 | |
-| 1 | API contract, DB schema & codegen | ⬜ Not started | — | |
+| 1 | API contract, DB schema & codegen | 🟡 In progress | 2026-12-13 | |
 | 2 | Auth + Money Sources | ⬜ Not started | — | |
 | 3 | Categories + Transactions (expenses, incomes, transfers) | ⬜ Not started | — | |
 | 4 | Budgets, period summaries & income bar | ⬜ Not started | — | |
