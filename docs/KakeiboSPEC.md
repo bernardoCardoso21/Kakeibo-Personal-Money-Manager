@@ -111,7 +111,7 @@ Status legend: `⬜ Not started` · `🟡 In progress` · `✅ Done` · `⛔ Blo
 |---|-------|--------|--------------|-------|
 | 0 | Repo bootstrap & conventions | ✅ Done | 2026-12-13 | |
 | 1 | API contract, DB schema & codegen | ✅ Done | 2026-12-13 | ADR-0003 |
-| 2 | Auth + Money Sources | ⬜ Not started | — | |
+| 2 | Auth + Money Sources | 🟡 In progress | 2026-12-14 | |
 | 3 | Categories + Transactions (expenses, incomes, transfers) | ⬜ Not started | — | |
 | 4 | Budgets, period summaries & income bar | ⬜ Not started | — | |
 | 5 | Recurring transactions + scheduler | ⬜ Not started | — | |
