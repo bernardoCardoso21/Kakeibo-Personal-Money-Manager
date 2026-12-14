@@ -469,6 +469,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Transaction' }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
     patch:
@@ -495,11 +496,14 @@ paths:
       tags: [Transactions]
       operationId: deleteTransaction
       summary: Delete a transaction
+      description: Returns 409 when the transaction involves an archived source.
       responses:
         '204':
           description: Deleted.
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
 
   /transfers:
     post:

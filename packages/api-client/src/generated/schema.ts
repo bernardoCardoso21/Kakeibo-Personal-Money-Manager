@@ -283,7 +283,10 @@ export interface paths {
         get: operations["getTransaction"];
         put?: never;
         post?: never;
-        /** Delete a transaction */
+        /**
+         * Delete a transaction
+         * @description Returns 409 when the transaction involves an archived source.
+         */
         delete: operations["deleteTransaction"];
         options?: never;
         head?: never;
@@ -1781,6 +1784,7 @@ export interface operations {
                     "application/json": components["schemas"]["Transaction"];
                 };
             };
+            400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
         };
@@ -1803,8 +1807,10 @@ export interface operations {
                 };
                 content?: never;
             };
+            400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     updateTransaction: {
