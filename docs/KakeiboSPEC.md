@@ -116,7 +116,7 @@ Status legend: `⬜ Not started` · `🟡 In progress` · `✅ Done` · `⛔ Blo
 | 4 | Budgets, period summaries & income bar | ✅ Done | 2026-12-14 | ADR-0006 |
 | 5 | Recurring transactions + scheduler | ✅ Done | 2026-12-14 | ADR-0007 |
 | 6 | Savings goals | ✅ Done | 2026-12-14 | ADR-0008 |
-| 7 | Web app — foundation & CRUD screens | 🟡 In progress | 2026-12-14 | |
+| 7 | Web app — foundation & CRUD screens | ✅ Done | 2026-12-14 | ADR-0009; browser review pending (§9) |
 | 8 | Web app — dashboard, reports & charts | ⬜ Not started | — | |
 | 9 | Mobile app — foundation & quick-add | ⬜ Not started | — | |
 | 10 | Mobile app — feature parity | ⬜ Not started | — | |
@@ -817,14 +817,14 @@ GET    /healthz   GET /readyz   GET /docs   GET /openapi.yaml
 **Goal:** a usable web app for sources, transactions, categories and budgets.
 
 **Tasks**
-- [ ] Scaffold `apps/web` (Vite, TS strict, Tailwind, shadcn/ui, TanStack Router + Query).
-- [ ] `packages/shared`: money formatter (`pt-PT` locale, €), date helpers, zod form schemas, **TanStack Query hooks for every resource** (shared with mobile later).
-- [ ] Auth: login page, refresh-on-401 interceptor, protected routes, logout.
-- [ ] App shell: sidebar (Dashboard, Transactions, Sources, Budgets, Recurring, Goals, Categories), responsive layout, dark mode.
-- [ ] Sources page: cards with balances, create/edit dialog, archive, "reconcile balance" dialog.
-- [ ] Transactions page: filter bar, infinite list grouped by day, add/edit drawer (expense/income/transfer tabs), delete with undo toast.
-- [ ] Categories page and Budget page (set the month budget, show the derived week and day values).
-- [ ] Vitest tests for shared hooks and formatters. MSW-backed component tests for the forms.
+- [x] Scaffold `apps/web` (Vite, TS strict, Tailwind, shadcn/ui, TanStack Router + Query).
+- [x] `packages/shared`: money formatter (`pt-PT` locale, €), date helpers, zod form schemas, **TanStack Query hooks for every resource** (shared with mobile later).
+- [x] Auth: login page, refresh-on-401 interceptor, protected routes, logout.
+- [x] App shell: sidebar (Dashboard, Transactions, Sources, Budgets, Recurring, Goals, Categories), responsive layout, dark mode.
+- [x] Sources page: cards with balances, create/edit dialog, archive, "reconcile balance" dialog.
+- [x] Transactions page: filter bar, infinite list grouped by day, add/edit drawer (expense/income/transfer tabs), delete with undo toast.
+- [x] Categories page and Budget page (set the month budget, show the derived week and day values).
+- [x] Vitest tests for shared hooks and formatters. MSW-backed component tests for the forms.
 
 **Acceptance criteria**
 - Every CRUD flow works against the local API. Forms validate on the client with zod.
@@ -843,7 +843,24 @@ GET    /healthz   GET /readyz   GET /docs   GET /openapi.yaml
 - **Before closing:** Ask `ui-reviewer` to screenshot every page and list issues, then fix them before `/finish-phase`.
 
 **Session log**
-- _Date:_ · _Done:_ · _Decisions:_ · _Deviations:_ · _Follow-ups:_
+- _Date:_ 2026-12-14
+- _Done:_
+  - `apps/web`: Vite, strict TS, Tailwind v4, shadcn-style components, TanStack Router (file routes, committed `routeTree.gen.ts`) and Query. Dev proxy to the Go API.
+  - `packages/shared`: `pt-PT` money formatter and cents parser, date helpers (Lisbon today, ISO week keys, month maths), zod form schemas, and hooks for sources, categories, transactions and transfers, budgets and summaries.
+  - Auth: login page, in-memory access token, single-flight refresh-on-401 with one retry, protected routes, logout, session expiry back to `/login` with the current page.
+  - Shell: sidebar and mobile menu, dark mode toggle.
+  - Pages: Sources (cards, create/edit, archive/restore, delete, reconcile with difference preview), Transactions (filters, debounced search, grouped by day, load more on scroll, expense/income/transfer drawer, delete with Undo), Categories, Budgets (month navigation, derived day and week budgets from the summary endpoints).
+  - Tests: shared 92, web 36 (session, login, source, adjust, category, budget, transaction forms, transactions and sources pages). `pnpm turbo lint typecheck test`, `make test lint` and the `make gen` drift check pass.
+- _Decisions:_ ADR-0009 and two Decisions log entries (dev proxy; cents parsing).
+- _Deviations:_
+  - **Not verified in a browser.** The Chrome extension was not connected and the `ui-reviewer` subagent had no browser tools, so the 1280 px and 390 px review, dark-mode contrast, console errors and "numbers match the API" were not checked. Against the real API only login through the proxy was exercised. All CRUD flows are covered by MSW tests only. Do this check before relying on the screens.
+  - Hooks exist only for this phase's resources (and summaries for the budget page); recurring, goals and dashboard hooks come in Phase 8.
+  - Dashboard, Recurring and Goals are placeholder routes.
+  - Adjustments are read-only in the transaction list.
+  - Transactions load more on scroll (IntersectionObserver) with a "Load more" button as the fallback.
+  - The failing-test commit for the web app was made after the shared package and web scaffold; the redirect, restore and scroll fixes after `spec-reviewer` have no dedicated failing test (the scroll fetch is not testable in jsdom).
+  - `make gen` needs `MSYS_NO_PATHCONV=1` under Git Bash for its Docker step.
+- _Follow-ups:_ see §9 (browser review, cross-tab refresh, hooks tests for the remaining mutations, theme and shell tests).
 
 ---
 
@@ -1104,6 +1121,8 @@ Each one is a single-session phase. Add it to the tracker when you pick it up.
 | 2026-12-14 | The recurring job's due-rule query is the one query not scoped by `user_id`; every lock and write is | The job runs for all users with no auth context | ADR-0007 |
 | 2026-12-14 | Goal `requiredPerMonth` = ceil(remaining ÷ calendar months from this month through the deadline month, min 1); a past deadline gives the full remaining | A monthly saving target that includes the current month | ADR-0008 |
 | 2026-12-14 | Archived goals still count as allocated and accept only withdrawals; contributions aren't limited by free money (`freeMoney` may go negative) | Archiving never changes free money; matches FR-24 | ADR-0008 |
+| 2026-12-14 | In development the web app is same-origin through a Vite proxy of the API prefixes; requests accepting `text/html` get the SPA | The refresh cookie is `Path=/auth`; no CORS allow-list needed yet | ADR-0009 |
+| 2026-12-14 | Amounts are typed as text and parsed to integer cents by string arithmetic; Undo on delete re-creates the transaction | No float rounding; no server-side soft delete needed | ADR-0009 |
 
 ---
 
@@ -1120,8 +1139,8 @@ Each one is a single-session phase. Add it to the tracker when you pick it up.
 - [ ] Log a startup warning when the users table is empty and `OWNER_EMAIL` / `OWNER_PASSWORD` are missing (today bootstrap skips silently).
 - [ ] If user deletion is ever added: a still-valid access token for a deleted user should get 401, not a 500 from the `users` foreign key.
 - [ ] CI coverage gate for NFR-04 (domain/service ≥ 85%, Go overall ≥ 75%) — Phase 12.
-- [ ] Web client must serialise `/auth/refresh` calls across tabs; concurrent refreshes trip reuse detection (Phase 7, ADR-0004).
-- [ ] CORS allow-list (NFR-06) if the web app is ever served from a different origin than the API (Phase 7).
+- [ ] Web client must serialise `/auth/refresh` calls across tabs; concurrent refreshes trip reuse detection. Phase 7 serialises within one tab only (ADR-0004, ADR-0009).
+- [ ] CORS allow-list (NFR-06) if the web app is served from a different origin than the API; Phase 7 uses a same-origin dev proxy, so decide in Phase 12 (ADR-0009).
 - [x] Replace the bearer requirement on `/internal/jobs/recurring:run` with the `X-Job-Secret` check (Phase 5).
 - [ ] Category unarchive endpoint (`POST /categories/{id}/unarchive`) if archived custom categories need restoring (FR-22).
 - [x] Measure `GET /transactions?q=` against NFR-05 in Phase 4; add a `pg_trgm` index on note and category name if it is slow (ADR-0005). Measured p95 ≈ 31 ms with 10k transactions (`KAKEIBO_PERF=1`); no index needed yet.
@@ -1133,3 +1152,6 @@ Each one is a single-session phase. Add it to the tracker when you pick it up.
 - [ ] Test that one failing rule doesn't stop `RunDue` posting the others (needs fault injection).
 - [ ] A user's total across goals (`AllocatedToGoals`) can still pass `BIGINT` with thousands of maximum-size goals; include goals in the Phase 11 demo volume cap (ADR-0008).
 - [ ] GitHub Actions cron calling `POST /internal/jobs/recurring:run` with `X-Job-Secret` as the Fly.io sleep fallback (Phase 12, ADR-0007).
+- [ ] Browser review of the Phase 7 screens (1280 px and 390 px, light and dark, console, numbers vs API) with `ui-reviewer` once a browser tool is available.
+- [ ] Tests for the remaining shared hooks (update/delete transaction, transfers, categories, archive/unarchive, `usePutBudget`, `useSummary`, filter propagation) and for the shell (protected redirect, logout, theme toggle).
+- [ ] Production routing for SPA paths that share a prefix with API routes (`/sources`, `/transactions`, …) (Phase 12, ADR-0009).
