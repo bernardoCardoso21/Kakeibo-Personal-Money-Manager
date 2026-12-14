@@ -17,11 +17,11 @@ const (
 )
 
 // MaxInterval keeps occurrences within PostgreSQL's date range and the interval within int32.
-const MaxInterval = 0
+const MaxInterval = 1000
 
 var (
 	ErrInvalidFrequency = errors.New("recurrence: unknown frequency")
-	ErrInvalidInterval  = errors.New("recurrence: interval must be at least 1")
+	ErrInvalidInterval  = errors.New("recurrence: interval must be between 1 and 1000")
 	ErrInvalidDay       = errors.New("recurrence: dayOfMonth must be 1-31 and only on monthly or yearly rules")
 	ErrInvalidWeekday   = errors.New("recurrence: weekday must be 1-7 and only on weekly rules")
 	ErrEndBeforeStart   = errors.New("recurrence: endDate is before startDate")
@@ -46,7 +46,7 @@ func (r Rule) Validate() error {
 	default:
 		return ErrInvalidFrequency
 	}
-	if r.Interval < 1 {
+	if r.Interval < 1 || r.Interval > MaxInterval {
 		return ErrInvalidInterval
 	}
 	if r.DayOfMonth != 0 && (r.DayOfMonth < 1 || r.DayOfMonth > 31 || r.Frequency == Daily || r.Frequency == Weekly) {

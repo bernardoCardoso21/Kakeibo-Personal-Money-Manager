@@ -1063,7 +1063,7 @@ func TestRecurringExtendingAnEndedRuleDoesNotBackPost(t *testing.T) {
 func TestRecurringScheduleChangeOntoTodayPostsToday(t *testing.T) {
 	t.Parallel()
 	e := newRecEnvDefault(t)
-	r := e.recCreate(recMonthly(e.bank().ID, e.expenseCat(), 20, "2026-12-20"))
+	r := e.recCreate(recMonthly(e.bank().ID, e.expenseCat(), 20, "2026-12-14"))
 	e.goTo("2026-12-15")
 	e.wantPosted(0)
 

@@ -1495,7 +1495,7 @@ components:
         incomeKind: { $ref: '#/components/schemas/IncomeKind' }
         note: { type: string }
         frequency: { $ref: '#/components/schemas/Frequency' }
-        interval: { type: integer, minimum: 1 }
+        interval: { type: integer, minimum: 1, maximum: 1000 }
         dayOfMonth:
           type: integer
           minimum: 1
@@ -1526,7 +1526,7 @@ components:
           description: Required for income rules.
         note: { type: string, maxLength: 500 }
         frequency: { $ref: '#/components/schemas/Frequency' }
-        interval: { type: integer, minimum: 1, default: 1 }
+        interval: { type: integer, minimum: 1, maximum: 1000, default: 1 }
         dayOfMonth: { type: integer, minimum: 1, maximum: 31 }
         weekday: { type: integer, minimum: 1, maximum: 7 }
         startDate: { type: string, format: date }
@@ -1544,7 +1544,7 @@ components:
           type: [string, 'null']
           maxLength: 500
         frequency: { $ref: '#/components/schemas/Frequency' }
-        interval: { type: integer, minimum: 1 }
+        interval: { type: integer, minimum: 1, maximum: 1000 }
         dayOfMonth:
           type: [integer, 'null']
           minimum: 1

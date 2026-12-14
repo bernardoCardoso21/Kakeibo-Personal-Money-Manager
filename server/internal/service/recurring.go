@@ -150,8 +150,7 @@ func (s *Recurring) Create(ctx context.Context, userID uuid.UUID, in RecurringIn
 
 // Update changes future occurrences only; posted occurrences are ordinary transactions.
 func (s *Recurring) Update(ctx context.Context, userID, id uuid.UUID, p RecurringPatch) (db.RecurringRule, error) {
-	today := s.today()
-	return s.modify(ctx, userID, id, func(q *db.Queries, cur rule) (rule, error) {
+	return s.modify(ctx, userID, id, func(q *db.Queries, cur rule, today time.Time) (rule, error) {
 		next, err := cur.apply(p).validate()
 		if err != nil {
 			return rule{}, err
@@ -160,16 +159,19 @@ func (s *Recurring) Update(ctx context.Context, userID, id uuid.UUID, p Recurrin
 			return rule{}, err
 		}
 		// Occurrences still due (a held rule, or one the job has not reached today) stay due under the new
-		// schedule; otherwise the next post moves to the new schedule's first occurrence after today.
-		if scheduleChanged(cur.Sched, next.Sched) && cur.NextRun.After(today) {
-			next.NextRun, _ = recurrence.NextOccurrence(unbounded(next.Sched), today)
+		// schedule. An ended rule owes nothing, so extending it restarts from today instead of back-posting.
+		switch {
+		case cur.ended(today):
+			next.NextRun = reschedule(cur.Sched, next.Sched, cur.NextRun, today)
+		case scheduleChanged(cur.Sched, next.Sched) && cur.NextRun.After(today):
+			next.NextRun = reschedule(cur.Sched, next.Sched, cur.NextRun, today)
 		}
 		return next, nil
 	})
 }
 
 func (s *Recurring) Pause(ctx context.Context, userID, id uuid.UUID) (db.RecurringRule, error) {
-	return s.modify(ctx, userID, id, func(_ *db.Queries, cur rule) (rule, error) {
+	return s.modify(ctx, userID, id, func(_ *db.Queries, cur rule, _ time.Time) (rule, error) {
 		cur.Sched.Paused = true
 		return cur, nil
 	})
@@ -177,18 +179,17 @@ func (s *Recurring) Pause(ctx context.Context, userID, id uuid.UUID) (db.Recurri
 
 // Resume skips the occurrences that fell while the rule was paused.
 func (s *Recurring) Resume(ctx context.Context, userID, id uuid.UUID) (db.RecurringRule, error) {
-	today := s.today()
-	return s.modify(ctx, userID, id, func(_ *db.Queries, cur rule) (rule, error) {
+	return s.modify(ctx, userID, id, func(_ *db.Queries, cur rule, today time.Time) (rule, error) {
 		if !cur.Sched.Paused {
 			return cur, nil
 		}
 		cur.Sched.Paused = false
-		cur.NextRun = reschedule(cur.Sched, cur.NextRun, today)
+		cur.NextRun = reschedule(cur.Sched, cur.Sched, cur.NextRun, today)
 		return cur, nil
 	})
 }
 
-func (s *Recurring) modify(ctx context.Context, userID, id uuid.UUID, change func(*db.Queries, rule) (rule, error)) (db.RecurringRule, error) {
+func (s *Recurring) modify(ctx context.Context, userID, id uuid.UUID, change func(*db.Queries, rule, time.Time) (rule, error)) (db.RecurringRule, error) {
 	today := s.today()
 	var out db.RecurringRule
 	err := inTx(ctx, s.pool, func(q *db.Queries) error {
@@ -199,7 +200,7 @@ func (s *Recurring) modify(ctx context.Context, userID, id uuid.UUID, change fun
 		if err != nil {
 			return err
 		}
-		next, err := change(q, ruleFromRow(row))
+		next, err := change(q, ruleFromRow(row), today)
 		if err != nil {
 			return err
 		}
@@ -417,7 +418,7 @@ func scheduleError(err error) error {
 	case errors.Is(err, recurrence.ErrInvalidFrequency):
 		return &ValidationError{"frequency", "must be daily, weekly, monthly or yearly"}
 	case errors.Is(err, recurrence.ErrInvalidInterval):
-		return &ValidationError{"interval", "must be at least 1"}
+		return &ValidationError{"interval", "must be between 1 and 1000"}
 	case errors.Is(err, recurrence.ErrInvalidDay):
 		return &ValidationError{"dayOfMonth", "must be 1-31 and only set on monthly or yearly rules"}
 	case errors.Is(err, recurrence.ErrInvalidWeekday):
@@ -467,15 +468,25 @@ func scheduleChanged(a, b recurrence.Rule) bool {
 	return a.Frequency != b.Frequency || a.Interval != b.Interval || a.DayOfMonth != b.DayOfMonth || a.Weekday != b.Weekday
 }
 
-// reschedule returns the first occurrence on or after today, or strictly after today when today was already
-// handled (oldNext is in the future), so an occurrence posted today and then deleted is never posted again.
-func reschedule(s recurrence.Rule, oldNext, today time.Time) time.Time {
+// reschedule returns the new schedule's first occurrence on or after today, or strictly after today when
+// today's occurrence of the old schedule was already handled, so one posted and then deleted is never re-posted.
+func reschedule(old, cur recurrence.Rule, oldNext, today time.Time) time.Time {
 	after := today.AddDate(0, 0, -1)
-	if oldNext.After(today) {
+	if oldNext.After(today) && occursOn(old, today) {
 		after = today
 	}
-	next, _ := recurrence.NextOccurrence(unbounded(s), after)
+	next, _ := recurrence.NextOccurrence(unbounded(cur), after)
 	return next
+}
+
+func occursOn(s recurrence.Rule, d time.Time) bool {
+	next, ok := recurrence.NextOccurrence(unbounded(s), d.AddDate(0, 0, -1))
+	return ok && next.Equal(d)
+}
+
+// ended reports a rule past its end date whose nextRunDate has fallen behind today.
+func (r rule) ended(today time.Time) bool {
+	return r.Sched.End != nil && r.NextRun.After(*r.Sched.End) && !r.NextRun.After(today)
 }
 
 // unbounded drops the end date and pause so a valid schedule always has a next occurrence. nextRunDate is kept
