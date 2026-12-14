@@ -16,6 +16,9 @@ const (
 	Yearly  Frequency = "yearly"
 )
 
+// MaxInterval keeps occurrences within PostgreSQL's date range and the interval within int32.
+const MaxInterval = 0
+
 var (
 	ErrInvalidFrequency = errors.New("recurrence: unknown frequency")
 	ErrInvalidInterval  = errors.New("recurrence: interval must be at least 1")

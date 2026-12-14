@@ -1031,3 +1031,58 @@ func TestRecurringUpcomingHonoursInterval(t *testing.T) {
 		t.Fatalf("upcoming = %v, want %v", got, want)
 	}
 }
+
+func TestRecurringRejectsOversizedInterval(t *testing.T) {
+	t.Parallel()
+	e := newRecEnvDefault(t)
+	src := e.bank().ID
+	for _, interval := range []int64{1001, 2147483648, 4294967297} {
+		body := recMonthly(src, e.expenseCat(), 15, "2026-12-15")
+		body["interval"] = interval
+		wantProblem(t, e.a("POST", "/recurring", body), 400)
+	}
+	r := e.recCreate(recMonthly(src, e.expenseCat(), 15, "2026-12-15"))
+	wantProblem(t, e.a("PATCH", "/recurring/"+r.ID, map[string]any{"interval": 4294967297}), 400)
+}
+
+func TestRecurringExtendingAnEndedRuleDoesNotBackPost(t *testing.T) {
+	t.Parallel()
+	e := newRecEnvDefault(t)
+	body := recMonthly(e.bank().ID, e.expenseCat(), 1, "2026-12-01")
+	body["endDate"] = "2026-12-01"
+	r := e.recCreate(body)
+	recWantDates(t, "backfill", e.ruleTxDates(r.ID), "2026-12-01")
+
+	e.goTo("2027-03-15")
+	e.wantPosted(0)
+	recWantNext(t, e.recPatch(r.ID, map[string]any{"endDate": "2027-12-31"}), "2027-04-01")
+	e.wantPosted(0)
+	recWantDates(t, "dates", e.ruleTxDates(r.ID), "2026-12-01")
+}
+
+func TestRecurringScheduleChangeOntoTodayPostsToday(t *testing.T) {
+	t.Parallel()
+	e := newRecEnvDefault(t)
+	r := e.recCreate(recMonthly(e.bank().ID, e.expenseCat(), 20, "2026-12-20"))
+	e.goTo("2026-12-15")
+	e.wantPosted(0)
+
+	recWantNext(t, e.recPatch(r.ID, map[string]any{"dayOfMonth": 15}), "2027-01-15")
+	recWantDates(t, "dates", e.ruleTxDates(r.ID), "2026-12-15")
+}
+
+func TestRecurringScheduleChangeDoesNotRepostDeletedToday(t *testing.T) {
+	t.Parallel()
+	e := newRecEnvDefault(t)
+	r := e.recCreate(recMonthly(e.bank().ID, e.expenseCat(), 14, "2026-12-14"))
+	txs := e.ruleTxs(r.ID)
+	if len(txs) != 1 {
+		t.Fatalf("posted %d, want today's occurrence", len(txs))
+	}
+	wantStatus(t, e.a("DELETE", "/transactions/"+txs[0].ID, nil), 204)
+
+	recWantNext(t, e.recPatch(r.ID, map[string]any{"interval": 2}), "2027-02-14")
+	if got := e.ruleTxs(r.ID); len(got) != 0 {
+		t.Fatalf("deleted occurrence re-posted: %v", got)
+	}
+}
