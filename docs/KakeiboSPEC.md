@@ -853,7 +853,7 @@ GET    /healthz   GET /readyz   GET /docs   GET /openapi.yaml
   - Tests: shared 92, web 36 (session, login, source, adjust, category, budget, transaction forms, transactions and sources pages). `pnpm turbo lint typecheck test`, `make test lint` and the `make gen` drift check pass.
 - _Decisions:_ ADR-0009 and two Decisions log entries (dev proxy; cents parsing).
 - _Deviations:_
-  - **Not verified in a browser.** The Chrome extension was not connected and the `ui-reviewer` subagent had no browser tools, so the 1280 px and 390 px review, dark-mode contrast, console errors and "numbers match the API" were not checked. Against the real API only login through the proxy was exercised. All CRUD flows are covered by MSW tests only. Do this check before relying on the screens.
+  - **Only partly verified in a browser.** After the phase closed the owner confirmed the app loads and works in their browser; the screenshot review below is still pending. The Chrome extension was not connected and the `ui-reviewer` subagent had no browser tools, so the 1280 px and 390 px review, dark-mode contrast, console errors and "numbers match the API" were not checked. Against the real API only login through the proxy was exercised. All CRUD flows are covered by MSW tests only. Do this check before relying on the screens.
   - Hooks exist only for this phase's resources (and summaries for the budget page); recurring, goals and dashboard hooks come in Phase 8.
   - Dashboard, Recurring and Goals are placeholder routes.
   - Adjustments are read-only in the transaction list.
