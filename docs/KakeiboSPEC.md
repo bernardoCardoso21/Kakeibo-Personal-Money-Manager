@@ -115,7 +115,7 @@ Status legend: `⬜ Not started` · `🟡 In progress` · `✅ Done` · `⛔ Blo
 | 3 | Categories + Transactions (expenses, incomes, transfers) | ✅ Done | 2026-12-14 | ADR-0005 |
 | 4 | Budgets, period summaries & income bar | ✅ Done | 2026-12-14 | ADR-0006 |
 | 5 | Recurring transactions + scheduler | ✅ Done | 2026-12-14 | ADR-0007 |
-| 6 | Savings goals | ⬜ Not started | — | |
+| 6 | Savings goals | 🟡 In progress | 2026-12-14 | |
 | 7 | Web app — foundation & CRUD screens | ⬜ Not started | — | |
 | 8 | Web app — dashboard, reports & charts | ⬜ Not started | — | |
 | 9 | Mobile app — foundation & quick-add | ⬜ Not started | — | |
