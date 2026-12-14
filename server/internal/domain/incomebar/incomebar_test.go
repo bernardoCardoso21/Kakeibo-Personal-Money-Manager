@@ -21,7 +21,7 @@ func TestCompute(t *testing.T) {
 		{"day 1 no income yet, salary expected", 0, 200000, 0, 200000, 200000, 0, budget.StatusOK},
 		{"normal fill", 150000, 50000, 100000, 200000, 100000, 50, budget.StatusOK},
 		{"all received", 200000, 0, 50000, 200000, 150000, 25, budget.StatusOK},
-		{"just under warning", 100000, 0, 79999, 100000, 21001, 79.999, budget.StatusOK},
+		{"just under warning", 100000, 0, 79999, 100000, 20001, 79.999, budget.StatusOK},
 		{"warning boundary", 100000, 0, 80000, 100000, 20000, 80, budget.StatusWarning},
 		{"just under over", 100000, 0, 99999, 100000, 1, 99.999, budget.StatusWarning},
 		{"over boundary", 100000, 0, 100000, 100000, 0, 100, budget.StatusOver},
