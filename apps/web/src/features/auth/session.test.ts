@@ -149,7 +149,10 @@ describe('createSession', () => {
 
   it('keeps the session on a 5xx from refresh', async () => {
     server.use(
-      http.post(`${API}/auth/refresh`, () => new HttpResponse(null, { status: 503 })),
+      http.post(
+        `${API}/auth/refresh`,
+        () => new HttpResponse(null, { status: 503 }),
+      ),
       http.get(`${API}/sources`, () => problem(401, 'expired')),
     );
     const session = createSession({ baseUrl: API });

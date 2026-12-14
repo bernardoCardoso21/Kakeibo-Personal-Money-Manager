@@ -2,14 +2,7 @@ import { createFileRoute, redirect, useRouter } from '@tanstack/react-router';
 import { useEffect } from 'react';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { LoginForm } from '@/features/auth/LoginForm';
-
-function safeRedirect(value: unknown): string {
-  return typeof value === 'string' &&
-    value.startsWith('/') &&
-    !value.startsWith('//')
-    ? value
-    : '/';
-}
+import { safeRedirect } from '@/lib/redirect';
 
 export const Route = createFileRoute('/login')({
   validateSearch: (search: Record<string, unknown>) => ({

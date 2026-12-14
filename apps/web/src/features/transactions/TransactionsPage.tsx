@@ -82,9 +82,11 @@ export function TransactionsPage() {
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = list;
   useEffect(() => {
     const node = sentinel.current;
-    if (!node || !hasNextPage || typeof IntersectionObserver === 'undefined') return;
+    if (!node || !hasNextPage || typeof IntersectionObserver === 'undefined')
+      return;
     const observer = new IntersectionObserver((entries) => {
-      if (entries.some((e) => e.isIntersecting) && !isFetchingNextPage) void fetchNextPage();
+      if (entries.some((e) => e.isIntersecting) && !isFetchingNextPage)
+        void fetchNextPage();
     });
     observer.observe(node);
     return () => observer.disconnect();
@@ -100,7 +102,10 @@ export function TransactionsPage() {
           date: tx.date,
           note: tx.note,
         });
-      } else if ((tx.type === 'expense' || tx.type === 'income') && tx.categoryId) {
+      } else if (
+        (tx.type === 'expense' || tx.type === 'income') &&
+        tx.categoryId
+      ) {
         await createTransaction.mutateAsync({
           type: tx.type,
           amount: tx.amount,

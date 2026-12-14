@@ -54,7 +54,11 @@ export function SourcesPage() {
     <>
       <PageHeader
         title="Sources"
-        description={`Net worth ${formatMoney(netWorth)} across ${items.filter((s) => !s.archivedAt).length} sources`}
+        description={
+          sources.isSuccess
+            ? `Net worth ${formatMoney(netWorth)} across ${items.filter((s) => !s.archivedAt).length} sources`
+            : undefined
+        }
         actions={
           <>
             <label className="flex items-center gap-2 text-sm">

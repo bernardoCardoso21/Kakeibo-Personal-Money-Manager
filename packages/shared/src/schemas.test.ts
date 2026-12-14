@@ -141,10 +141,16 @@ describe('transactionFormSchema', () => {
   });
 
   it('treats a null income kind (an unselected radio group) as missing', () => {
-    const r = transactionFormSchema.safeParse({ ...base, type: 'income', incomeKind: null });
+    const r = transactionFormSchema.safeParse({
+      ...base,
+      type: 'income',
+      incomeKind: null,
+    });
     expect(r.success).toBe(false);
     if (!r.success) {
-      expect(r.error.issues.map((i) => i.message)).toEqual(['Choose regular or extra']);
+      expect(r.error.issues.map((i) => i.message)).toEqual([
+        'Choose regular or extra',
+      ]);
     }
   });
 

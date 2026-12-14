@@ -2,7 +2,7 @@ import type { Schemas } from '@kakeibo/api-client';
 
 export type Money = Schemas['Money'];
 
-const MAX_DIGITS = 15;
+const MAX_DIGITS = 13;
 
 const eur = new Intl.NumberFormat('pt-PT', {
   style: 'currency',

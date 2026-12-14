@@ -25,6 +25,7 @@ export function createSession({
 }): Session {
   let accessToken: string | undefined;
   let refreshing: Promise<string | null> | null = null;
+  let refreshRejected = false;
   let bootstrapping: Promise<User | null> | null = null;
   const expiredListeners = new Set<() => void>();
 
@@ -44,12 +45,17 @@ export function createSession({
             body: JSON.stringify({ client: 'web' }),
           }),
         );
-        if (!response.ok) throw new Error('refresh rejected');
+        if (response.status === 401 || response.status === 403) {
+          refreshRejected = true;
+          accessToken = undefined;
+          return null;
+        }
+        if (!response.ok) return null;
+        refreshRejected = false;
         const data = (await response.json()) as Schemas['TokenResponse'];
         accessToken = data.accessToken;
         return accessToken;
       } catch {
-        accessToken = undefined;
         return null;
       } finally {
         refreshing = null;
@@ -64,7 +70,7 @@ export function createSession({
     if (response.status !== 401 || isAuthRequest(request)) return response;
     const token = await refresh();
     if (!token) {
-      expiredListeners.forEach((listener) => listener());
+      if (refreshRejected) expiredListeners.forEach((listener) => listener());
       return response;
     }
     retry.headers.set('Authorization', `Bearer ${token}`);

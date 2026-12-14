@@ -9,7 +9,8 @@ export const buttonVariants = cva(
     variants: {
       variant: {
         default: 'bg-primary text-primary-foreground hover:bg-primary/90',
-        destructive: 'bg-destructive text-destructive-foreground hover:bg-destructive/90',
+        destructive:
+          'bg-destructive text-destructive-foreground hover:bg-destructive/90',
         outline: 'border bg-card hover:bg-accent hover:text-accent-foreground',
         secondary: 'bg-muted text-foreground hover:bg-muted/70',
         ghost: 'hover:bg-accent hover:text-accent-foreground',
@@ -33,7 +34,8 @@ export function Button({
   asChild = false,
   type,
   ...props
-}: ComponentProps<'button'> & VariantProps<typeof buttonVariants> & { asChild?: boolean }) {
+}: ComponentProps<'button'> &
+  VariantProps<typeof buttonVariants> & { asChild?: boolean }) {
   const Comp = asChild ? Slot.Root : 'button';
   return (
     <Comp

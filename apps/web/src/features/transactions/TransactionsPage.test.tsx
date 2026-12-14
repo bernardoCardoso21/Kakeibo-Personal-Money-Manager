@@ -55,7 +55,9 @@ describe('TransactionsPage', () => {
       ),
     );
     renderPage();
-    expect(await screen.findByRole('button', { name: /^Food/ })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: /^Food/ }),
+    ).toBeInTheDocument();
     expect(screen.getByText(/-12,50\s€/)).toBeInTheDocument();
     expect(screen.getByText('Transfer')).toBeInTheDocument();
     expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(1);

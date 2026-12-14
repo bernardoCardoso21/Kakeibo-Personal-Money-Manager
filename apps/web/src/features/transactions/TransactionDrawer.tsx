@@ -69,7 +69,7 @@ function DrawerBody({
   transaction?: Transaction;
   onDone: () => void;
 }) {
-  const sources = useSources();
+  const sources = useSources({ includeArchived: !!transaction });
   const [tab, setTab] = useState<Kind>('expense');
 
   if (sources.isError)

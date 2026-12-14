@@ -30,14 +30,12 @@ describe('LoginForm', () => {
   });
 
   it('shows the server error', async () => {
-    const onSubmit = vi
-      .fn()
-      .mockRejectedValue(
-        new ApiError(401, {
-          title: 'Unauthorized',
-          detail: 'Invalid email or password',
-        }),
-      );
+    const onSubmit = vi.fn().mockRejectedValue(
+      new ApiError(401, {
+        title: 'Unauthorized',
+        detail: 'Invalid email or password',
+      }),
+    );
     render(<LoginForm onSubmit={onSubmit} />);
     await userEvent.type(screen.getByLabelText('Email'), 'a@b.pt');
     await userEvent.type(screen.getByLabelText('Password'), 'bad');

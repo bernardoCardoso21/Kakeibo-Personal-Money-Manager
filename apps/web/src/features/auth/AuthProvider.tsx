@@ -60,10 +60,13 @@ export function AuthProvider({
   );
 
   const logout = useCallback(async () => {
-    await session.logout();
-    queryClient.clear();
-    setUser(null);
-    setStatus('unauthenticated');
+    try {
+      await session.logout();
+    } finally {
+      queryClient.clear();
+      setUser(null);
+      setStatus('unauthenticated');
+    }
   }, [session, queryClient]);
 
   const value = useMemo(

@@ -198,7 +198,8 @@ describe('TransactionDrawer', () => {
     const archived = { ...bank2, archivedAt: '2026-12-02T00:00:00Z' };
     server.use(
       http.get(`${API}/sources`, ({ request }) => {
-        const all = new URL(request.url).searchParams.get('includeArchived') === 'true';
+        const all =
+          new URL(request.url).searchParams.get('includeArchived') === 'true';
         return HttpResponse.json({ items: all ? [bank1, archived] : [bank1] });
       }),
     );
@@ -213,8 +214,12 @@ describe('TransactionDrawer', () => {
       createdAt: '2026-12-01T00:00:00Z',
       updatedAt: '2026-12-01T00:00:00Z',
     };
-    renderWithApi(<TransactionDrawer open onOpenChange={() => {}} transaction={tx} />);
+    renderWithApi(
+      <TransactionDrawer open onOpenChange={() => {}} transaction={tx} />,
+    );
     await screen.findByRole('option', { name: 'Bank 2' });
-    await waitFor(() => expect(screen.getByLabelText('Source')).toHaveValue(archived.id));
+    await waitFor(() =>
+      expect(screen.getByLabelText('Source')).toHaveValue(archived.id),
+    );
   });
 });

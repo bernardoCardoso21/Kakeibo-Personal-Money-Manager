@@ -860,6 +860,8 @@ GET    /healthz   GET /readyz   GET /docs   GET /openapi.yaml
   - Transactions load more on scroll (IntersectionObserver) with a "Load more" button as the fallback.
   - The failing-test commit for the web app was made after the shared package and web scaffold; the redirect, restore and scroll fixes after `spec-reviewer` have no dedicated failing test (the scroll fetch is not testable in jsdom).
   - `make gen` needs `MSYS_NO_PATHCONV=1` under Git Bash for its Docker step.
+  - `/code-review` after the phase closed found, and this fixed with tests first: an open redirect through a backslash in the post-login `redirect` (now `lib/redirect.ts`); a network error or 5xx during refresh signing the owner out (only a 401/403 from `/auth/refresh` expires the session now); editing a transaction on an archived source showing no source; amounts above 10^15 cents passing the client check (limit is now 13 integer digits); sign-out failing silently offline; a "€0,00 net worth" flash while sources load.
+  - Not changed from that review: Undo still re-creates the transaction and fails if its category or source was archived since (ADR-0009); the budget form is reset by `values` only when the base amount changes.
 - _Follow-ups:_ see §9 (browser review, cross-tab refresh, hooks tests for the remaining mutations, theme and shell tests).
 
 ---
