@@ -3,6 +3,7 @@ package service_test
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -70,5 +71,26 @@ func TestErrorMessages(t *testing.T) {
 	}
 	if got := (&service.ConflictError{Detail: "archive it"}).Error(); got != "conflict: archive it" {
 		t.Errorf("ConflictError = %q", got)
+	}
+}
+
+func TestLoginValidatesInput(t *testing.T) {
+	pool := testdb.New(t)
+	tokens, err := auth.NewTokenIssuer([]byte("0123456789abcdef0123456789abcdef"), time.Minute, time.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := service.NewAuth(pool, tokens, time.Hour, time.Now)
+	for name, in := range map[string][2]string{
+		"empty email":    {"", "pw"},
+		"empty password": {"o@example.com", ""},
+		"long password":  {"o@example.com", strings.Repeat("x", 1025)},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var invalid *service.ValidationError
+			if _, err := a.Login(context.Background(), in[0], in[1]); !errors.As(err, &invalid) {
+				t.Fatalf("err = %v, want ValidationError", err)
+			}
+		})
 	}
 }
