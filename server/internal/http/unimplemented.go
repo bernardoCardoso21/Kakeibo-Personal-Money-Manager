@@ -94,7 +94,3 @@ func (*API) GetMonthSummary(context.Context, gen.GetMonthSummaryRequestObject) (
 func (*API) GetWeekSummary(context.Context, gen.GetWeekSummaryRequestObject) (gen.GetWeekSummaryResponseObject, error) {
 	return nil, errNotImplemented
 }
-
-func (*API) ListTransactions(context.Context, gen.ListTransactionsRequestObject) (gen.ListTransactionsResponseObject, error) {
-	return nil, errNotImplemented
-}

@@ -165,6 +165,96 @@ func (q *Queries) GetTransaction(ctx context.Context, arg GetTransactionParams) 
 	return i, err
 }
 
+const listTransactions = `-- name: ListTransactions :many
+SELECT t.id, t.user_id, t.type, t.amount_cents, t.direction, t.date, t.source_id, t.to_source_id, t.category_id, t.income_kind, t.adds_to_budget, t.note, t.recurring_rule_id, t.occurrence_date, t.created_at, t.updated_at
+FROM transactions t
+LEFT JOIN categories c ON c.user_id = t.user_id AND c.id = t.category_id
+WHERE t.user_id = $1
+  AND ($2::date IS NULL OR t.date >= $2::date)
+  AND ($3::date IS NULL OR t.date <= $3::date)
+  AND ($4::text IS NULL OR t.type = $4::text)
+  AND ($5::uuid IS NULL
+       OR t.source_id = $5::uuid OR t.to_source_id = $5::uuid)
+  AND ($6::uuid IS NULL OR t.category_id = $6::uuid)
+  AND ($7::bigint IS NULL OR t.amount_cents >= $7::bigint)
+  AND ($8::bigint IS NULL OR t.amount_cents <= $8::bigint)
+  AND ($9::text IS NULL
+       OR t.note ILIKE $9::text OR c.name ILIKE $9::text)
+  AND ($10::date IS NULL
+       OR (t.date, t.id) < ($10::date, $11::uuid))
+ORDER BY t.date DESC, t.id DESC
+LIMIT $12
+`
+
+type ListTransactionsParams struct {
+	UserID     uuid.UUID
+	FromDate   pgtype.Date
+	ToDate     pgtype.Date
+	Type       pgtype.Text
+	SourceID   uuid.NullUUID
+	CategoryID uuid.NullUUID
+	MinCents   pgtype.Int8
+	MaxCents   pgtype.Int8
+	Pattern    pgtype.Text
+	CursorDate pgtype.Date
+	CursorID   uuid.NullUUID
+	RowLimit   int32
+}
+
+type ListTransactionsRow struct {
+	Transaction Transaction
+}
+
+func (q *Queries) ListTransactions(ctx context.Context, arg ListTransactionsParams) ([]ListTransactionsRow, error) {
+	rows, err := q.db.Query(ctx, listTransactions,
+		arg.UserID,
+		arg.FromDate,
+		arg.ToDate,
+		arg.Type,
+		arg.SourceID,
+		arg.CategoryID,
+		arg.MinCents,
+		arg.MaxCents,
+		arg.Pattern,
+		arg.CursorDate,
+		arg.CursorID,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListTransactionsRow{}
+	for rows.Next() {
+		var i ListTransactionsRow
+		if err := rows.Scan(
+			&i.Transaction.ID,
+			&i.Transaction.UserID,
+			&i.Transaction.Type,
+			&i.Transaction.AmountCents,
+			&i.Transaction.Direction,
+			&i.Transaction.Date,
+			&i.Transaction.SourceID,
+			&i.Transaction.ToSourceID,
+			&i.Transaction.CategoryID,
+			&i.Transaction.IncomeKind,
+			&i.Transaction.AddsToBudget,
+			&i.Transaction.Note,
+			&i.Transaction.RecurringRuleID,
+			&i.Transaction.OccurrenceDate,
+			&i.Transaction.CreatedAt,
+			&i.Transaction.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockTransaction = `-- name: LockTransaction :one
 SELECT id, user_id, type, amount_cents, direction, date, source_id, to_source_id, category_id, income_kind, adds_to_budget, note, recurring_rule_id, occurrence_date, created_at, updated_at FROM transactions
 WHERE user_id = $1 AND id = $2

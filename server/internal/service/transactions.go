@@ -5,6 +5,8 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -240,4 +242,87 @@ func incomeKind(k *txn.IncomeKind) pgtype.Text {
 		return pgtype.Text{}
 	}
 	return pgtype.Text{String: string(*k), Valid: true}
+}
+
+type ListQuery struct {
+	txn.Filter
+	Type       *string
+	SourceID   *uuid.UUID
+	CategoryID *uuid.UUID
+	Text       *string
+	Cursor     *string
+	Limit      *int
+}
+
+type Page struct {
+	Items      []db.Transaction
+	NextCursor *string
+}
+
+var likeEscaper = strings.NewReplacer(`\`, `\`, `%`, `\%`, `_`, `\_`)
+
+// List returns one page in (date desc, id desc) order, keyed on the last row of the previous page.
+func (s *Transactions) List(ctx context.Context, userID uuid.UUID, lq ListQuery) (Page, error) {
+	if err := lq.Validate(); err != nil {
+		return Page{}, domainError(err)
+	}
+	limit := 50
+	if lq.Limit != nil {
+		if *lq.Limit < 1 || *lq.Limit > 200 {
+			return Page{}, &ValidationError{"limit", "must be between 1 and 200"}
+		}
+		limit = *lq.Limit
+	}
+	if lq.Type != nil && !slices.Contains([]txn.Type{txn.Expense, txn.Income, txn.Transfer, txn.Adjustment}, txn.Type(*lq.Type)) {
+		return Page{}, &ValidationError{"type", "must be expense, income, transfer or adjustment"}
+	}
+	p := db.ListTransactionsParams{
+		UserID: userID, Type: text(lq.Type), SourceID: nullUUID(lq.SourceID), CategoryID: nullUUID(lq.CategoryID),
+		MinCents: pgInt8(lq.MinCents), MaxCents: pgInt8(lq.MaxCents), RowLimit: int32(limit + 1),
+	}
+	if lq.From != nil {
+		p.FromDate = pgtype.Date{Time: *lq.From, Valid: true}
+	}
+	if lq.To != nil {
+		p.ToDate = pgtype.Date{Time: *lq.To, Valid: true}
+	}
+	if lq.Text != nil {
+		t := strings.TrimSpace(*lq.Text)
+		if utf8.RuneCountInString(t) > 200 {
+			return Page{}, &ValidationError{"q", "must be at most 200 characters"}
+		}
+		if t != "" {
+			p.Pattern = pgtype.Text{String: "%" + likeEscaper.Replace(t) + "%", Valid: true}
+		}
+	}
+	if lq.Cursor != nil {
+		c, err := txn.DecodeCursor(*lq.Cursor)
+		if err != nil {
+			return Page{}, domainError(err)
+		}
+		p.CursorDate = pgtype.Date{Time: c.Date, Valid: true}
+		p.CursorID = uuid.NullUUID{UUID: c.ID, Valid: true}
+	}
+	rows, err := db.New(s.pool).ListTransactions(ctx, p)
+	if err != nil {
+		return Page{}, err
+	}
+	page := Page{Items: make([]db.Transaction, 0, min(len(rows), limit))}
+	for i, r := range rows {
+		if i == limit {
+			last := page.Items[limit-1]
+			next := txn.Cursor{Date: last.Date.Time, ID: last.ID}.Encode()
+			page.NextCursor = &next
+			break
+		}
+		page.Items = append(page.Items, r.Transaction)
+	}
+	return page, nil
+}
+
+func pgInt8(v *int64) pgtype.Int8 {
+	if v == nil {
+		return pgtype.Int8{}
+	}
+	return pgtype.Int8{Int64: *v, Valid: true}
 }

@@ -5,6 +5,7 @@ import (
 
 	"github.com/BernardoCardoso/kakeibo/server/internal/domain/txn"
 	"github.com/BernardoCardoso/kakeibo/server/internal/gen"
+	"github.com/BernardoCardoso/kakeibo/server/internal/service"
 )
 
 func (a *API) CreateTransaction(ctx context.Context, req gen.CreateTransactionRequestObject) (gen.CreateTransactionResponseObject, error) {
@@ -75,4 +76,31 @@ func (a *API) CreateTransfer(ctx context.Context, req gen.CreateTransferRequestO
 		return nil, err
 	}
 	return gen.CreateTransfer201JSONResponse(toTransaction(t)), nil
+}
+
+func (a *API) ListTransactions(ctx context.Context, req gen.ListTransactionsRequestObject) (gen.ListTransactionsResponseObject, error) {
+	p := req.Params
+	lq := service.ListQuery{
+		Filter:   txn.Filter{MinCents: p.MinCents, MaxCents: p.MaxCents},
+		SourceID: p.SourceId, CategoryID: p.CategoryId, Text: p.Q, Cursor: p.Cursor, Limit: p.Limit,
+	}
+	if p.From != nil {
+		lq.From = &p.From.Time
+	}
+	if p.To != nil {
+		lq.To = &p.To.Time
+	}
+	if p.Type != nil {
+		t := string(*p.Type)
+		lq.Type = &t
+	}
+	page, err := a.Transactions.List(ctx, userID(ctx), lq)
+	if err != nil {
+		return nil, err
+	}
+	items := make([]gen.Transaction, len(page.Items))
+	for i, t := range page.Items {
+		items[i] = toTransaction(t)
+	}
+	return gen.ListTransactions200JSONResponse{Items: items, NextCursor: page.NextCursor}, nil
 }
