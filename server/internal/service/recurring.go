@@ -75,7 +75,6 @@ type JobResult struct {
 	TransactionsPosted int
 }
 
-// rule is a recurring rule as the service reasons about it; Sched.Paused mirrors the stored flag.
 type rule struct {
 	Type       txn.Type
 	Amount     money.Money
@@ -148,7 +147,6 @@ func (s *Recurring) Create(ctx context.Context, userID uuid.UUID, in RecurringIn
 	return out, err
 }
 
-// Update changes future occurrences only; posted occurrences are ordinary transactions.
 func (s *Recurring) Update(ctx context.Context, userID, id uuid.UUID, p RecurringPatch) (db.RecurringRule, error) {
 	return s.modify(ctx, userID, id, func(q *db.Queries, cur rule, today time.Time) (rule, error) {
 		next, err := cur.apply(p).validate()
@@ -220,7 +218,6 @@ func (s *Recurring) modify(ctx context.Context, userID, id uuid.UUID, change fun
 	return out, err
 }
 
-// Delete removes a rule; its posted occurrences stay as ordinary transactions.
 func (s *Recurring) Delete(ctx context.Context, userID, id uuid.UUID) error {
 	n, err := db.New(s.pool).DeleteRecurringRule(ctx, db.DeleteRecurringRuleParams{UserID: userID, ID: id})
 	if err != nil {
@@ -232,7 +229,6 @@ func (s *Recurring) Delete(ctx context.Context, userID, id uuid.UUID) error {
 	return nil
 }
 
-// Upcoming lists the unposted occurrences of active rules from today through today+days-1.
 func (s *Recurring) Upcoming(ctx context.Context, userID uuid.UUID, days int) ([]Upcoming, error) {
 	if days < 1 || days > 366 {
 		return nil, &ValidationError{"days", "must be between 1 and 366"}
@@ -270,7 +266,6 @@ func pending(row db.RecurringRule, from, to time.Time) []time.Time {
 	return recurrence.OccurrencesBetween(r.Sched, from, to)
 }
 
-// RecurringIncome is the ExpectedIncome of SPEC §4.4: every unposted occurrence of an active income rule in m.
 type RecurringIncome struct{}
 
 func (RecurringIncome) ExpectedIncome(ctx context.Context, q *db.Queries, userID uuid.UUID, m budget.Month, _ time.Time) (int64, error) {
@@ -380,7 +375,6 @@ func refsActive(ctx context.Context, q *db.Queries, row db.RecurringRule) (bool,
 	return !c.ArchivedAt.Valid, nil
 }
 
-// checkRuleRefs validates the referenced source and category: missing is a client error, archived a conflict.
 func checkRuleRefs(ctx context.Context, q *db.Queries, userID uuid.UUID, r rule, source, category bool) error {
 	if source {
 		archivedAt, err := q.LockSource(ctx, db.LockSourceParams{UserID: userID, ID: r.SourceID})
@@ -400,7 +394,6 @@ func checkRuleRefs(ctx context.Context, q *db.Queries, userID uuid.UUID, r rule,
 	return nil
 }
 
-// validate checks the rule like a transaction it would post plus its schedule, and returns it with the note normalised.
 func (r rule) validate() (rule, error) {
 	t, err := txn.NewEntry(txn.EntryInput{
 		Type: r.Type, Amount: r.Amount, Date: r.Sched.Start, SourceID: r.SourceID, CategoryID: r.CategoryID,

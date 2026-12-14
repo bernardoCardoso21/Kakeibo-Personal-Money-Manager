@@ -30,7 +30,6 @@ func NextRun(now time.Time, loc *time.Location) time.Time {
 	return next
 }
 
-// Start runs until ctx is cancelled.
 func (j Recurring) Start(ctx context.Context) {
 	after := j.After
 	if after == nil {
