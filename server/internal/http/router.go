@@ -8,12 +8,15 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 
+	"github.com/BernardoCardoso/kakeibo/server/internal/auth"
 	"github.com/BernardoCardoso/kakeibo/server/internal/gen"
 )
 
 type Deps struct {
-	// API serves the generated routes; nil leaves them unimplemented.
-	API gen.ServerInterface
+	// API serves the generated routes; nil leaves them unimplemented and unauthenticated (docs-only tests).
+	API    *API
+	Tokens *auth.TokenIssuer
+	Login  *auth.Limiter
 	// Ready reports whether dependencies (the database) are reachable; nil means always ready.
 	Ready func(context.Context) error
 }
@@ -22,15 +25,23 @@ func NewRouter(d Deps) nethttp.Handler {
 	r := chi.NewRouter()
 	r.Use(middleware.RequestID)
 	r.Use(middleware.Recoverer)
+	if d.Tokens != nil {
+		r.Use(requireAuth(d.Tokens))
+	}
+	if d.Login != nil {
+		r.Use(limitLogin(d.Login))
+	}
 	r.Get("/healthz", healthz)
 	r.Get("/readyz", readyz(d.Ready))
 	r.Get("/openapi.yaml", openAPIDocument)
 	r.Get("/docs", docs)
-	api := d.API
-	if api == nil {
-		api = gen.Unimplemented{}
+
+	var api gen.ServerInterface = gen.Unimplemented{}
+	if d.API != nil {
+		api = gen.NewStrictHandlerWithOptions(d.API, []gen.StrictMiddlewareFunc{d.API.clearCookieOnLogout},
+			gen.StrictHTTPServerOptions{RequestErrorHandlerFunc: requestError, ResponseErrorHandlerFunc: responseError})
 	}
-	gen.HandlerWithOptions(api, gen.ChiServerOptions{BaseRouter: r})
+	gen.HandlerWithOptions(api, gen.ChiServerOptions{BaseRouter: r, ErrorHandlerFunc: requestError})
 	return r
 }
 

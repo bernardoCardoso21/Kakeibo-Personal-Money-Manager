@@ -9,6 +9,7 @@ import (
 
 	"github.com/BernardoCardoso/kakeibo/server/internal/auth"
 	apphttp "github.com/BernardoCardoso/kakeibo/server/internal/http"
+	"github.com/BernardoCardoso/kakeibo/server/internal/service"
 )
 
 type Options struct {
@@ -52,8 +53,17 @@ func New(pool *pgxpool.Pool, opts Options) (http.Handler, error) {
 	if err := opts.setDefaults(); err != nil {
 		return nil, err
 	}
-	if _, err := auth.NewTokenIssuer(opts.JWTSecret, opts.AccessTTL, opts.Now); err != nil {
+	tokens, err := auth.NewTokenIssuer(opts.JWTSecret, opts.AccessTTL, opts.Now)
+	if err != nil {
 		return nil, err
 	}
-	return apphttp.NewRouter(apphttp.Deps{Ready: pool.Ping}), nil
+	return apphttp.NewRouter(apphttp.Deps{
+		API: &apphttp.API{
+			Auth:         service.NewAuth(pool, tokens, opts.RefreshTTL, opts.Now),
+			CookieSecure: opts.CookieSecure,
+		},
+		Tokens: tokens,
+		Login:  auth.NewLimiter(opts.LoginLimit, opts.LoginWindow, opts.Now),
+		Ready:  pool.Ping,
+	}), nil
 }

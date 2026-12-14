@@ -1,0 +1,84 @@
+package http
+
+import (
+	"context"
+	"net"
+	nethttp "net/http"
+	"strings"
+
+	"github.com/google/uuid"
+
+	"github.com/BernardoCardoso/kakeibo/server/internal/auth"
+)
+
+// publicPaths are reachable without an access token. Everything else, including unknown paths, needs one.
+var publicPaths = map[string]bool{
+	"/healthz":      true,
+	"/readyz":       true,
+	"/docs":         true,
+	"/openapi.yaml": true,
+	"/auth/login":   true,
+	"/auth/refresh": true,
+	"/auth/logout":  true,
+}
+
+type userKey struct{}
+
+func withUserID(ctx context.Context, id uuid.UUID) context.Context {
+	return context.WithValue(ctx, userKey{}, id)
+}
+
+// userID returns the authenticated user. requireAuth guarantees it is set on every protected route.
+func userID(ctx context.Context) uuid.UUID {
+	id, _ := ctx.Value(userKey{}).(uuid.UUID)
+	return id
+}
+
+func requireAuth(tokens *auth.TokenIssuer) func(nethttp.Handler) nethttp.Handler {
+	return func(next nethttp.Handler) nethttp.Handler {
+		return nethttp.HandlerFunc(func(w nethttp.ResponseWriter, r *nethttp.Request) {
+			if publicPaths[r.URL.Path] {
+				next.ServeHTTP(w, r)
+				return
+			}
+			scheme, token, ok := strings.Cut(r.Header.Get("Authorization"), " ")
+			if !ok || !strings.EqualFold(scheme, "Bearer") {
+				writeUnauthorized(w)
+				return
+			}
+			id, err := tokens.Verify(strings.TrimSpace(token))
+			if err != nil {
+				writeUnauthorized(w)
+				return
+			}
+			next.ServeHTTP(w, r.WithContext(withUserID(r.Context(), id)))
+		})
+	}
+}
+
+func limitLogin(l *auth.Limiter) func(nethttp.Handler) nethttp.Handler {
+	return func(next nethttp.Handler) nethttp.Handler {
+		return nethttp.HandlerFunc(func(w nethttp.ResponseWriter, r *nethttp.Request) {
+			if r.Method == nethttp.MethodPost && r.URL.Path == "/auth/login" {
+				if ok, retry := l.Allow(clientIP(r)); !ok {
+					writeTooManyRequests(w, retry)
+					return
+				}
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
+}
+
+// clientIP trusts Fly-Client-IP (set by the Fly.io proxy) and otherwise uses the TCP peer.
+// X-Forwarded-For is ignored because clients can forge it.
+func clientIP(r *nethttp.Request) string {
+	if ip := net.ParseIP(strings.TrimSpace(r.Header.Get("Fly-Client-IP"))); ip != nil {
+		return ip.String()
+	}
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return r.RemoteAddr
+	}
+	return host
+}
