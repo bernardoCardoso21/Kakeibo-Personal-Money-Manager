@@ -1,0 +1,4 @@
+import { createFileRoute } from '@tanstack/react-router';
+import { Placeholder } from '@/components/Placeholder';
+
+export const Route = createFileRoute('/_app/')({ component: () => <Placeholder title="Dashboard" phase={8} /> });

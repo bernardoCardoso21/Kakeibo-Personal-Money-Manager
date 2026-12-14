@@ -1,0 +1,337 @@
+import type { Schemas } from '@kakeibo/api-client';
+import {
+  dayHeading,
+  formatMoney,
+  todayLocal,
+  useCategories,
+  useCreateTransaction,
+  useCreateTransfer,
+  useDeleteTransaction,
+  useSources,
+  useTransactions,
+  type TransactionFilters,
+} from '@kakeibo/shared';
+import { ArrowRight, Plus, Trash2 } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { toast } from 'sonner';
+import { errorMessage, FormError } from '@/components/form';
+import { EmptyState, PageHeader } from '@/components/page';
+import { Button } from '@/components/ui/button';
+import { Input, NativeSelect } from '@/components/ui/input';
+import { TransactionDrawer } from './TransactionDrawer';
+
+type Transaction = Schemas['Transaction'];
+
+function useDebounced<T>(value: T, ms: number): T {
+  const [debounced, setDebounced] = useState(value);
+  useEffect(() => {
+    const id = setTimeout(() => setDebounced(value), ms);
+    return () => clearTimeout(id);
+  }, [value, ms]);
+  return debounced;
+}
+
+function signedAmount(tx: Transaction): { text: string; className: string } {
+  const cents = tx.amount.amountCents;
+  if (tx.type === 'expense')
+    return { text: formatMoney(-cents), className: '' };
+  if (tx.type === 'income')
+    return { text: `+${formatMoney(cents)}`, className: 'text-success' };
+  if (tx.type === 'adjustment') {
+    return tx.direction === 'decrease'
+      ? { text: formatMoney(-cents), className: 'text-muted-foreground' }
+      : { text: `+${formatMoney(cents)}`, className: 'text-muted-foreground' };
+  }
+  return { text: formatMoney(cents), className: 'text-muted-foreground' };
+}
+
+export function TransactionsPage() {
+  const sources = useSources({ includeArchived: true });
+  const categories = useCategories({ includeArchived: true });
+  const [search, setSearch] = useState('');
+  const [filters, setFilters] = useState<Omit<TransactionFilters, 'q'>>({});
+  const q = useDebounced(search.trim(), 300);
+  const list = useTransactions({ ...filters, q: q || undefined });
+  const del = useDeleteTransaction();
+  const createTransaction = useCreateTransaction();
+  const createTransfer = useCreateTransfer();
+  const [editing, setEditing] = useState<Transaction | 'new' | null>(null);
+
+  const sourceName = useMemo(
+    () => new Map((sources.data ?? []).map((s) => [s.id, s.name])),
+    [sources.data],
+  );
+  const categoryById = useMemo(
+    () => new Map((categories.data ?? []).map((c) => [c.id, c])),
+    [categories.data],
+  );
+
+  const items = useMemo(
+    () => list.data?.pages.flatMap((p) => p.items) ?? [],
+    [list.data],
+  );
+  const groups = useMemo(() => {
+    const byDay = new Map<string, Transaction[]>();
+    for (const tx of items)
+      byDay.set(tx.date, [...(byDay.get(tx.date) ?? []), tx]);
+    return [...byDay.entries()];
+  }, [items]);
+  const today = todayLocal();
+
+  async function restore(tx: Transaction) {
+    try {
+      if (tx.type === 'transfer' && tx.toSourceId) {
+        await createTransfer.mutateAsync({
+          fromSourceId: tx.sourceId,
+          toSourceId: tx.toSourceId,
+          amount: tx.amount,
+          date: tx.date,
+          note: tx.note,
+        });
+      } else if (
+        (tx.type === 'expense' || tx.type === 'income') &&
+        tx.categoryId
+      ) {
+        await createTransaction.mutateAsync({
+          type: tx.type,
+          amount: tx.amount,
+          date: tx.date,
+          sourceId: tx.sourceId,
+          categoryId: tx.categoryId,
+          incomeKind: tx.incomeKind,
+          addsToBudget: tx.incomeKind === 'extra' ? tx.addsToBudget : undefined,
+          note: tx.note,
+        });
+      }
+      toast.success('Transaction restored');
+    } catch (error) {
+      toast.error(errorMessage(error));
+    }
+  }
+
+  async function remove(tx: Transaction) {
+    try {
+      await del.mutateAsync(tx.id);
+      toast('Transaction deleted', {
+        duration: 8000,
+        action: { label: 'Undo', onClick: () => void restore(tx) },
+      });
+    } catch (error) {
+      toast.error(errorMessage(error));
+    }
+  }
+
+  const hasFilters =
+    !!q || Object.values(filters).some((v) => v !== undefined && v !== '');
+
+  return (
+    <>
+      <PageHeader
+        title="Transactions"
+        actions={
+          <Button onClick={() => setEditing('new')}>
+            <Plus /> Add transaction
+          </Button>
+        }
+      />
+      <form
+        role="search"
+        aria-label="Filter transactions"
+        className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
+        onSubmit={(e) => e.preventDefault()}
+      >
+        <Input
+          type="search"
+          aria-label="Search notes and categories"
+          placeholder="Search notes and categories"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className="sm:col-span-2"
+        />
+        <NativeSelect
+          aria-label="Type"
+          value={filters.type ?? ''}
+          onChange={(e) =>
+            setFilters({
+              ...filters,
+              type: (e.target.value || undefined) as TransactionFilters['type'],
+            })
+          }
+        >
+          <option value="">All types</option>
+          <option value="expense">Expenses</option>
+          <option value="income">Incomes</option>
+          <option value="transfer">Transfers</option>
+          <option value="adjustment">Adjustments</option>
+        </NativeSelect>
+        <NativeSelect
+          aria-label="Source"
+          value={filters.sourceId ?? ''}
+          onChange={(e) =>
+            setFilters({ ...filters, sourceId: e.target.value || undefined })
+          }
+        >
+          <option value="">All sources</option>
+          {sources.data?.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.name}
+            </option>
+          ))}
+        </NativeSelect>
+        <NativeSelect
+          aria-label="Category"
+          value={filters.categoryId ?? ''}
+          onChange={(e) =>
+            setFilters({ ...filters, categoryId: e.target.value || undefined })
+          }
+        >
+          <option value="">All categories</option>
+          {categories.data?.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
+        </NativeSelect>
+        <Input
+          type="date"
+          aria-label="From"
+          value={filters.from ?? ''}
+          onChange={(e) =>
+            setFilters({ ...filters, from: e.target.value || undefined })
+          }
+        />
+        <Input
+          type="date"
+          aria-label="To"
+          value={filters.to ?? ''}
+          onChange={(e) =>
+            setFilters({ ...filters, to: e.target.value || undefined })
+          }
+        />
+        {hasFilters ? (
+          <Button
+            variant="ghost"
+            onClick={() => {
+              setSearch('');
+              setFilters({});
+            }}
+          >
+            Clear filters
+          </Button>
+        ) : null}
+      </form>
+
+      {list.isError ? <FormError message={errorMessage(list.error)} /> : null}
+      {list.isSuccess && items.length === 0 ? (
+        <EmptyState
+          title={hasFilters ? 'No transactions match' : 'No transactions yet'}
+        >
+          {hasFilters
+            ? 'Try different filters.'
+            : 'Add your first expense or income.'}
+        </EmptyState>
+      ) : null}
+
+      <div className="grid gap-6">
+        {groups.map(([date, txs]) => (
+          <section key={date} aria-label={dayHeading(date, today)}>
+            <h2 className="mb-2 text-sm font-medium text-muted-foreground">
+              {dayHeading(date, today)}
+            </h2>
+            <ul className="divide-y rounded-xl border bg-card">
+              {txs.map((tx) => {
+                const category = tx.categoryId
+                  ? categoryById.get(tx.categoryId)
+                  : undefined;
+                const amount = signedAmount(tx);
+                const editable = tx.type !== 'adjustment';
+                const title =
+                  tx.type === 'transfer'
+                    ? 'Transfer'
+                    : tx.type === 'adjustment'
+                      ? 'Balance adjustment'
+                      : (category?.name ?? 'Uncategorised');
+                return (
+                  <li key={tx.id} className="flex items-center gap-2 px-4 py-3">
+                    <button
+                      type="button"
+                      disabled={!editable}
+                      onClick={() => setEditing(tx)}
+                      className="flex min-w-0 flex-1 items-center gap-3 text-left disabled:cursor-default"
+                    >
+                      <span
+                        aria-hidden
+                        className="size-3 shrink-0 rounded-full bg-muted-foreground/40"
+                        style={
+                          category
+                            ? { backgroundColor: category.color }
+                            : undefined
+                        }
+                      />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-medium">
+                          {title}
+                        </span>
+                        <span className="flex flex-wrap items-center gap-x-1 text-xs text-muted-foreground">
+                          {tx.type === 'transfer' ? (
+                            <>
+                              {sourceName.get(tx.sourceId)}{' '}
+                              <ArrowRight className="size-3" />{' '}
+                              {tx.toSourceId
+                                ? sourceName.get(tx.toSourceId)
+                                : ''}
+                            </>
+                          ) : (
+                            sourceName.get(tx.sourceId)
+                          )}
+                          {tx.note ? (
+                            <span className="truncate">· {tx.note}</span>
+                          ) : null}
+                        </span>
+                      </span>
+                      <span
+                        className={`tabular shrink-0 font-medium ${amount.className}`}
+                      >
+                        {amount.text}
+                      </span>
+                    </button>
+                    {editable ? (
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label={`Delete ${title} ${amount.text}`}
+                        onClick={() => void remove(tx)}
+                      >
+                        <Trash2 />
+                      </Button>
+                    ) : null}
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ))}
+      </div>
+
+      {list.hasNextPage ? (
+        <div className="mt-6 flex justify-center">
+          <Button
+            variant="outline"
+            disabled={list.isFetchingNextPage}
+            onClick={() => void list.fetchNextPage()}
+          >
+            {list.isFetchingNextPage ? 'Loading…' : 'Load more'}
+          </Button>
+        </div>
+      ) : null}
+
+      {editing ? (
+        <TransactionDrawer
+          open
+          onOpenChange={(open) => !open && setEditing(null)}
+          transaction={editing === 'new' ? undefined : editing}
+        />
+      ) : null}
+    </>
+  );
+}
