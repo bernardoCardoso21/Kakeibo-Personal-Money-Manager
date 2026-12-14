@@ -18,6 +18,7 @@ type Config struct {
 	OwnerPassword string
 	Location      *time.Location
 	CookieSecure  bool
+	JobSecret     []byte
 }
 
 func Load() (Config, error) {

@@ -17,6 +17,7 @@ func setBase(t *testing.T) {
 	t.Setenv("COOKIE_SECURE", "")
 	t.Setenv("OWNER_EMAIL", "")
 	t.Setenv("OWNER_PASSWORD", "")
+	t.Setenv("JOB_SECRET", "")
 }
 
 func TestLoadDefaults(t *testing.T) {
@@ -62,6 +63,7 @@ func TestLoadErrors(t *testing.T) {
 		"short jwt secret":     {"JWT_SECRET", "short", "JWT_SECRET"},
 		"bad timezone":         {"APP_TIMEZONE", "Mars/Olympus", "APP_TIMEZONE"},
 		"bad cookie flag":      {"COOKIE_SECURE", "maybe", "COOKIE_SECURE"},
+		"short job secret":     {"JOB_SECRET", "short", "JOB_SECRET"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			setBase(t)
@@ -71,5 +73,23 @@ func TestLoadErrors(t *testing.T) {
 				t.Fatalf("err = %v, want mention of %s", err, tc.want)
 			}
 		})
+	}
+}
+
+func TestLoadJobSecret(t *testing.T) {
+	setBase(t)
+	cfg, err := config.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cfg.JobSecret) != 0 {
+		t.Errorf("JobSecret = %q, want empty when unset", cfg.JobSecret)
+	}
+	t.Setenv("JOB_SECRET", goodSecret)
+	if cfg, err = config.Load(); err != nil {
+		t.Fatal(err)
+	}
+	if string(cfg.JobSecret) != goodSecret {
+		t.Errorf("JobSecret = %q", cfg.JobSecret)
 	}
 }
