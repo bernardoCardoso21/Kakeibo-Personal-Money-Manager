@@ -776,7 +776,7 @@ GET    /healthz   GET /readyz   GET /docs   GET /openapi.yaml
 **Tasks**
 - [x] Goals CRUD + archive. Contributions add/delete (negative = withdrawal). Total allocated to a goal can never go below 0.
 - [x] Goal response: `savedCents`, `targetCents`, `percent`, `remainingCents`, and if a deadline is set, `requiredPerMonthCents` to reach it on time.
-- [x] Dashboard: `allocatedCents` and `freeCents = netWorth − allocated` (can be negative → flagged as a warning).
+- [x] Dashboard: `allocatedToGoals` and `freeMoney = netWorth − allocated` (can be negative → flagged as a warning).
 - [x] Tests: progress maths, required-per-month calculation, the withdrawal guard.
 
 **Acceptance criteria**
@@ -803,11 +803,12 @@ GET    /healthz   GET /readyz   GET /docs   GET /openapi.yaml
   - 26 integration tests (`internal/app/goals_test.go`): the Japan move case, the guard, archived goals, validation, isolation, 401 sweep, concurrent withdrawals and negative free money. Go overall 91.7%.
 - _Decisions:_ owner answers at plan time: calendar months inclusive of the current one for `requiredPerMonth`; archived goals still count as allocated; contributions aren't limited by free money. See ADR-0008 and §8.
 - _Deviations:_
+  - The dashboard fields are `allocatedToGoals` and `freeMoney` (the contract's names), not `allocatedCents` / `freeCents` as the task text first said; the task text is corrected.
   - Negative free money has no separate flag: the sign of `freeMoney` is the warning.
   - The goal handlers were removed from `unimplemented.go`, which was then empty and deleted.
   - The integration tests passed on the first implementation run.
   - `spec-reviewer` found no functional gaps. These API-level cases are covered only in the domain tests: ceil rounding, funded or past-deadline `requiredPerMonth`, unarchive then contribute, and re-archive keeping `archivedAt`.
-  - `/code-review` has not been run yet.
+  - Fixes from `/code-review` (a `test:` commit, then a `fix:` commit): contribution dates and goal deadlines outside years 1–9999 return 400; a goal's saved total is capped at 10^15 cents (409), so per-goal sums can't overflow; `GET /goals/{id}` reads the goal and its contributions in one repeatable-read snapshot (no test: it needs a concurrent write); comments that only restated the code were removed.
 - _Follow-ups:_ the API-level tests listed above, if wanted.
 
 ---
@@ -1130,4 +1131,5 @@ Each one is a single-session phase. Add it to the tracker when you pick it up.
 - [x] Add `JOB_SECRET` to `.env.example` (blocked for Claude by the `Read(./.env*)` deny rule in Phase 5; added by the owner in 9795061).
 - [ ] Test that the dashboard reads expected income in its snapshot (needs a concurrent post; deferred from Phase 4 and 5).
 - [ ] Test that one failing rule doesn't stop `RunDue` posting the others (needs fault injection).
+- [ ] A user's total across goals (`AllocatedToGoals`) can still pass `BIGINT` with thousands of maximum-size goals; include goals in the Phase 11 demo volume cap (ADR-0008).
 - [ ] GitHub Actions cron calling `POST /internal/jobs/recurring:run` with `X-Job-Secret` as the Fly.io sleep fallback (Phase 12, ADR-0007).

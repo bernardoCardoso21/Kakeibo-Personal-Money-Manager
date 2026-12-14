@@ -15,7 +15,7 @@ Phase 6 adds savings goals (FR-05, FR-24). Contributions earmark money without m
 - **Archived goals** (owner decision): they keep counting towards `allocatedToGoals` until emptied, so archiving never changes free money. They reject positive contributions (and deleting a withdrawal) with 409 and allow withdrawals.
 - **Over-allocation** (owner decision): contributions are not limited by free money. `freeMoney = netWorth − allocatedToGoals` can be negative; clients derive the warning from the sign, and the contract has no separate flag.
 - **Delete:** deleting a goal removes its contributions (`ON DELETE CASCADE`) and releases the money.
-- Amounts use the existing ±10^15 cent bound. A contribution's date defaults to today in `APP_TIMEZONE`.
+- Amounts use the existing ±10^15 cent bound, and a goal's saved total is capped at the same 10^15 (409), so per-goal sums fit in `int64`. The sum across all of a user's goals is not capped yet (§9). Contribution dates and goal deadlines must be in years 1–9999. A contribution's date defaults to today in `APP_TIMEZONE`.
 
 ## Consequences
 
