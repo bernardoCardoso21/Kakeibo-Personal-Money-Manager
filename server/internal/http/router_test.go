@@ -10,7 +10,7 @@ import (
 )
 
 func TestHealthz(t *testing.T) {
-	srv := httptest.NewServer(apphttp.NewRouter())
+	srv := httptest.NewServer(apphttp.NewRouter(apphttp.Deps{}))
 	defer srv.Close()
 
 	resp, err := nethttp.Get(srv.URL + "/healthz")

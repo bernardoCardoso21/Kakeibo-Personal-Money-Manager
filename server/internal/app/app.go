@@ -1,0 +1,59 @@
+// Package app wires the HTTP router, services and auth from a database pool and options.
+package app
+
+import (
+	"net/http"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/BernardoCardoso/kakeibo/server/internal/auth"
+	apphttp "github.com/BernardoCardoso/kakeibo/server/internal/http"
+)
+
+type Options struct {
+	JWTSecret    []byte
+	CookieSecure bool
+	Location     *time.Location // default Europe/Lisbon
+	Now          func() time.Time
+	AccessTTL    time.Duration // default 15 minutes
+	RefreshTTL   time.Duration // default 30 days
+	LoginLimit   int           // attempts per LoginWindow per client IP; default 5
+	LoginWindow  time.Duration // default 1 minute
+}
+
+func (o *Options) setDefaults() error {
+	if o.Location == nil {
+		loc, err := time.LoadLocation("Europe/Lisbon")
+		if err != nil {
+			return err
+		}
+		o.Location = loc
+	}
+	if o.Now == nil {
+		o.Now = time.Now
+	}
+	if o.AccessTTL == 0 {
+		o.AccessTTL = 15 * time.Minute
+	}
+	if o.RefreshTTL == 0 {
+		o.RefreshTTL = 30 * 24 * time.Hour
+	}
+	if o.LoginLimit == 0 {
+		o.LoginLimit = 5
+	}
+	if o.LoginWindow == 0 {
+		o.LoginWindow = time.Minute
+	}
+	return nil
+}
+
+func New(pool *pgxpool.Pool, opts Options) (http.Handler, error) {
+	if err := opts.setDefaults(); err != nil {
+		return nil, err
+	}
+	if _, err := auth.NewTokenIssuer(opts.JWTSecret, opts.AccessTTL, opts.Now); err != nil {
+		return nil, err
+	}
+	return apphttp.NewRouter(apphttp.Deps{Ready: pool.Ping}), nil
+}

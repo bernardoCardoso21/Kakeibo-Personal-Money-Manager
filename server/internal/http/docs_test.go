@@ -12,7 +12,7 @@ import (
 
 func get(t *testing.T, path string) (int, nethttp.Header, string) {
 	t.Helper()
-	srv := httptest.NewServer(apphttp.NewRouter())
+	srv := httptest.NewServer(apphttp.NewRouter(apphttp.Deps{}))
 	t.Cleanup(srv.Close)
 	resp, err := nethttp.Get(srv.URL + path)
 	if err != nil {

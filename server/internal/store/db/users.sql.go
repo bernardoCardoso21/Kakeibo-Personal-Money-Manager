@@ -11,6 +11,36 @@ import (
 	"github.com/google/uuid"
 )
 
+const countUsers = `-- name: CountUsers :one
+SELECT count(*) FROM users
+`
+
+func (q *Queries) CountUsers(ctx context.Context) (int64, error) {
+	row := q.db.QueryRow(ctx, countUsers)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const createFirstUser = `-- name: CreateFirstUser :one
+INSERT INTO users (email, password_hash)
+SELECT $1, $2
+WHERE NOT EXISTS (SELECT 1 FROM users)
+RETURNING id
+`
+
+type CreateFirstUserParams struct {
+	Email        string
+	PasswordHash string
+}
+
+func (q *Queries) CreateFirstUser(ctx context.Context, arg CreateFirstUserParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, createFirstUser, arg.Email, arg.PasswordHash)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const createUser = `-- name: CreateUser :one
 INSERT INTO users (email, password_hash)
 VALUES ($1, $2)

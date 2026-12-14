@@ -1,17 +1,51 @@
 package config
 
-import "os"
+import (
+	"errors"
+	"fmt"
+	"os"
+	"strconv"
+	"time"
+
+	"github.com/BernardoCardoso/kakeibo/server/internal/auth"
+)
 
 type Config struct {
-	Port        string
-	DatabaseURL string
+	Port          string
+	DatabaseURL   string
+	JWTSecret     []byte
+	OwnerEmail    string
+	OwnerPassword string
+	Location      *time.Location
+	CookieSecure  bool
 }
 
-func Load() Config {
-	return Config{
-		Port:        getenv("PORT", "8080"),
-		DatabaseURL: os.Getenv("DATABASE_URL"),
+func Load() (Config, error) {
+	cfg := Config{
+		Port:          getenv("PORT", "8080"),
+		DatabaseURL:   os.Getenv("DATABASE_URL"),
+		JWTSecret:     []byte(os.Getenv("JWT_SECRET")),
+		OwnerEmail:    os.Getenv("OWNER_EMAIL"),
+		OwnerPassword: os.Getenv("OWNER_PASSWORD"),
 	}
+	var errs []error
+	if cfg.DatabaseURL == "" {
+		errs = append(errs, errors.New("DATABASE_URL is not set"))
+	}
+	if len(cfg.JWTSecret) < auth.MinSecretLen {
+		errs = append(errs, fmt.Errorf("JWT_SECRET must be at least %d bytes", auth.MinSecretLen))
+	}
+	tz := getenv("APP_TIMEZONE", "Europe/Lisbon")
+	loc, err := time.LoadLocation(tz)
+	if err != nil {
+		errs = append(errs, fmt.Errorf("APP_TIMEZONE %q: %w", tz, err))
+	}
+	cfg.Location = loc
+	cfg.CookieSecure, err = strconv.ParseBool(getenv("COOKIE_SECURE", "true"))
+	if err != nil {
+		errs = append(errs, fmt.Errorf("COOKIE_SECURE: %w", err))
+	}
+	return cfg, errors.Join(errs...)
 }
 
 func getenv(key, fallback string) string {

@@ -1,28 +1,73 @@
 package main
 
 import (
+	"context"
 	"log/slog"
 	"net/http"
 	"os"
 	"time"
+	_ "time/tzdata"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/jackc/pgx/v5/stdlib"
+
+	"github.com/BernardoCardoso/kakeibo/server/internal/app"
 	"github.com/BernardoCardoso/kakeibo/server/internal/config"
-	apphttp "github.com/BernardoCardoso/kakeibo/server/internal/http"
+	"github.com/BernardoCardoso/kakeibo/server/internal/service"
+	"github.com/BernardoCardoso/kakeibo/server/migrations"
 )
 
 func main() {
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
-	cfg := config.Load()
-
-	srv := &http.Server{
-		Addr:              ":" + cfg.Port,
-		Handler:           apphttp.NewRouter(),
-		ReadHeaderTimeout: 5 * time.Second,
-	}
-
-	logger.Info("listening", "addr", srv.Addr)
-	if err := srv.ListenAndServe(); err != nil {
+	if err := run(logger); err != nil {
 		logger.Error("server stopped", "err", err)
 		os.Exit(1)
 	}
+}
+
+func run(logger *slog.Logger) error {
+	cfg, err := config.Load()
+	if err != nil {
+		return err
+	}
+	ctx := context.Background()
+	pool, err := pgxpool.New(ctx, cfg.DatabaseURL)
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+
+	sqlDB := stdlib.OpenDBFromPool(pool)
+	provider, err := migrations.NewProvider(sqlDB)
+	if err != nil {
+		return err
+	}
+	if _, err := provider.Up(ctx); err != nil {
+		return err
+	}
+	_ = sqlDB.Close()
+
+	created, err := service.BootstrapOwner(ctx, pool, cfg.OwnerEmail, cfg.OwnerPassword)
+	if err != nil {
+		return err
+	}
+	if created {
+		logger.Info("owner account created", "email", cfg.OwnerEmail)
+	}
+
+	handler, err := app.New(pool, app.Options{
+		JWTSecret:    cfg.JWTSecret,
+		CookieSecure: cfg.CookieSecure,
+		Location:     cfg.Location,
+	})
+	if err != nil {
+		return err
+	}
+	srv := &http.Server{
+		Addr:              ":" + cfg.Port,
+		Handler:           handler,
+		ReadHeaderTimeout: 5 * time.Second,
+	}
+	logger.Info("listening", "addr", srv.Addr)
+	return srv.ListenAndServe()
 }
