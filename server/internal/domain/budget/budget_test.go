@@ -341,6 +341,13 @@ func TestStatusOf(t *testing.T) {
 		{"zero budget spent", 1, 0, budget.StatusOver},
 		{"negative budget spent", 100, -50, budget.StatusOver},
 		{"negative budget nothing spent", 0, -50, budget.StatusOK},
+		{"huge warning does not overflow", 2_000_000_000_000_000_000, 2_400_000_000_000_000_000, budget.StatusWarning},
+		{"huge ok does not overflow", 1_900_000_000_000_000_000, 2_400_000_000_000_000_000, budget.StatusOK},
+		{"max budget just under", math.MaxInt64 - 1, math.MaxInt64, budget.StatusWarning},
+		{"huge budget only, a third spent", 1_000_000_000_000_000_000, 3_000_000_000_000_000_000, budget.StatusOK},
+		{"3 of 4 is ok", 3, 4, budget.StatusOK},
+		{"6 of 7 is warning", 6, 7, budget.StatusWarning},
+		{"5 of 7 is ok", 5, 7, budget.StatusOK},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

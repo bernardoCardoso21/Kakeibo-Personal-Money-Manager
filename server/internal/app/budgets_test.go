@@ -1065,7 +1065,7 @@ func TestBudgetsDashboardFutureDatedExpense(t *testing.T) {
 	d := e.budDashboard()
 	budWantMoney(t, "month spent", d.MonthBudget.Spent, 9000)
 	budWantMoney(t, "income bar spent", d.IncomeBar.Spent, 9000)
-	budWantMoney(t, "safe ignores later days", d.SafeToSpendToday, 150000/18)
+	budWantMoney(t, "safe counts later days", d.SafeToSpendToday, (150000-9000)/18)
 }
 
 func TestBudgetsDashboardNoBudgetWithSpending(t *testing.T) {
