@@ -47,6 +47,11 @@ func writeTooManyRequests(w nethttp.ResponseWriter, retryAfter time.Duration) {
 
 // requestError handles undecodable bodies and parameters.
 func requestError(w nethttp.ResponseWriter, _ *nethttp.Request, err error) {
+	var tooLarge *nethttp.MaxBytesError
+	if errors.As(err, &tooLarge) {
+		writeProblem(w, nethttp.StatusRequestEntityTooLarge, "The request body is too large.")
+		return
+	}
 	writeProblem(w, nethttp.StatusBadRequest, err.Error())
 }
 

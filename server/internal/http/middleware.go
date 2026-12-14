@@ -2,8 +2,10 @@ package http
 
 import (
 	"context"
+	"log/slog"
 	"net"
 	nethttp "net/http"
+	"runtime/debug"
 	"strings"
 
 	"github.com/google/uuid"
@@ -81,4 +83,40 @@ func clientIP(r *nethttp.Request) string {
 		return r.RemoteAddr
 	}
 	return host
+}
+
+const maxBodyBytes = 64 << 10
+
+func limitBody(next nethttp.Handler) nethttp.Handler {
+	return nethttp.HandlerFunc(func(w nethttp.ResponseWriter, r *nethttp.Request) {
+		r.Body = nethttp.MaxBytesReader(w, r.Body, maxBodyBytes)
+		next.ServeHTTP(w, r)
+	})
+}
+
+// clearCookieOnLogout expires the web refresh cookie on every logout response, whatever its outcome.
+func clearCookieOnLogout(secure bool) func(nethttp.Handler) nethttp.Handler {
+	return func(next nethttp.Handler) nethttp.Handler {
+		return nethttp.HandlerFunc(func(w nethttp.ResponseWriter, r *nethttp.Request) {
+			if r.Method == nethttp.MethodPost && r.URL.Path == "/auth/logout" {
+				w.Header().Add("Set-Cookie", refreshCookieHeader("", -1, secure))
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
+}
+
+func recoverer(next nethttp.Handler) nethttp.Handler {
+	return nethttp.HandlerFunc(func(w nethttp.ResponseWriter, r *nethttp.Request) {
+		defer func() {
+			if rec := recover(); rec != nil {
+				if rec == nethttp.ErrAbortHandler {
+					panic(rec)
+				}
+				slog.ErrorContext(r.Context(), "panic", "method", r.Method, "path", r.URL.Path, "panic", rec, "stack", string(debug.Stack()))
+				writeProblem(w, nethttp.StatusInternalServerError, "")
+			}
+		}()
+		next.ServeHTTP(w, r)
+	})
 }

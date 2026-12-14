@@ -22,12 +22,6 @@ type API struct {
 
 func (a *API) Login(ctx context.Context, req gen.LoginRequestObject) (gen.LoginResponseObject, error) {
 	b := req.Body
-	if b.Email == "" {
-		return nil, &service.ValidationError{Field: "email", Message: "is required"}
-	}
-	if b.Password == "" || len(b.Password) > 1024 {
-		return nil, &service.ValidationError{Field: "password", Message: "must be 1 to 1024 characters"}
-	}
 	mobile, err := isMobile(b.Client)
 	if err != nil {
 		return nil, err
@@ -80,28 +74,33 @@ func (a *API) tokenResponse(s service.Session, mobile bool) (gen.TokenResponse, 
 		body.RefreshToken = &s.RefreshToken
 		return body, nil
 	}
-	c := a.cookie(s.RefreshToken, int(s.RefreshExpiresIn/time.Second))
+	c := refreshCookieHeader(s.RefreshToken, int(s.RefreshExpiresIn/time.Second), a.CookieSecure)
 	return body, &c
 }
 
-func (a *API) cookie(value string, maxAge int) string {
+func refreshCookieHeader(value string, maxAge int, secure bool) string {
 	return (&nethttp.Cookie{
 		Name:     refreshCookie,
 		Value:    value,
 		Path:     "/auth",
 		MaxAge:   maxAge,
 		HttpOnly: true,
-		Secure:   a.CookieSecure,
+		Secure:   secure,
 		SameSite: nethttp.SameSiteStrictMode,
 	}).String()
 }
 
 // presentedToken prefers the body token (mobile) over the cookie (web).
+// A token sent in the body implies a mobile client unless the client says otherwise.
 func presentedToken(cookie *string, body *gen.RefreshRequest) (string, *gen.ClientKind) {
 	var client *gen.ClientKind
 	if body != nil {
 		client = body.Client
 		if body.RefreshToken != nil && *body.RefreshToken != "" {
+			if client == nil {
+				m := gen.Mobile
+				client = &m
+			}
 			return *body.RefreshToken, client
 		}
 	}
@@ -119,18 +118,4 @@ func isMobile(c *gen.ClientKind) (bool, error) {
 		return false, &service.ValidationError{Field: "client", Message: "must be web or mobile"}
 	}
 	return *c == gen.Mobile, nil
-}
-
-// clearCookieOnLogout expires the web refresh cookie after a logout.
-func (a *API) clearCookieOnLogout(f gen.StrictHandlerFunc, operationID string) gen.StrictHandlerFunc {
-	if operationID != "Logout" {
-		return f
-	}
-	return func(ctx context.Context, w nethttp.ResponseWriter, r *nethttp.Request, req any) (any, error) {
-		resp, err := f(ctx, w, r, req)
-		if err == nil {
-			w.Header().Set("Set-Cookie", a.cookie("", -1))
-		}
-		return resp, err
-	}
 }

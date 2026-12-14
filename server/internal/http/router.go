@@ -24,12 +24,22 @@ type Deps struct {
 func NewRouter(d Deps) nethttp.Handler {
 	r := chi.NewRouter()
 	r.Use(middleware.RequestID)
-	r.Use(middleware.Recoverer)
+	r.Use(recoverer)
+	r.Use(limitBody)
+	r.NotFound(func(w nethttp.ResponseWriter, _ *nethttp.Request) {
+		writeProblem(w, nethttp.StatusNotFound, "No such endpoint.")
+	})
+	r.MethodNotAllowed(func(w nethttp.ResponseWriter, _ *nethttp.Request) {
+		writeProblem(w, nethttp.StatusMethodNotAllowed, "Method not allowed on this endpoint.")
+	})
 	if d.Tokens != nil {
 		r.Use(requireAuth(d.Tokens))
 	}
 	if d.Login != nil {
 		r.Use(limitLogin(d.Login))
+	}
+	if d.API != nil {
+		r.Use(clearCookieOnLogout(d.API.CookieSecure))
 	}
 	r.Get("/healthz", healthz)
 	r.Get("/readyz", readyz(d.Ready))
@@ -38,7 +48,7 @@ func NewRouter(d Deps) nethttp.Handler {
 
 	var api gen.ServerInterface = gen.Unimplemented{}
 	if d.API != nil {
-		api = gen.NewStrictHandlerWithOptions(d.API, []gen.StrictMiddlewareFunc{d.API.clearCookieOnLogout},
+		api = gen.NewStrictHandlerWithOptions(d.API, nil,
 			gen.StrictHTTPServerOptions{RequestErrorHandlerFunc: requestError, ResponseErrorHandlerFunc: responseError})
 	}
 	gen.HandlerWithOptions(api, gen.ChiServerOptions{BaseRouter: r, ErrorHandlerFunc: requestError})

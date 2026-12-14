@@ -38,6 +38,23 @@ type SourceFields struct {
 	Icon           *string
 }
 
+// MaxAbsCents bounds stored amounts (±€10 trillion) so balance sums cannot overflow int64.
+const MaxAbsCents = 1_000_000_000_000_000
+
+func validAmount(field string, m money.Money) error {
+	if m.Currency() != money.EUR {
+		return &ValidationError{field + ".currency", "must be EUR"}
+	}
+	if c := m.Cents(); c > MaxAbsCents || c < -MaxAbsCents {
+		return &ValidationError{field + ".amountCents", "must be within ±1000000000000000"}
+	}
+	return nil
+}
+
+func (f *SourceFields) empty() bool {
+	return f.Name == nil && f.Kind == nil && f.OpeningBalance == nil && f.Color == nil && f.Icon == nil
+}
+
 var sourceKinds = map[string]bool{"bank": true, "marketplace": true, "platform": true, "cash": true, "savings": true}
 
 func (f *SourceFields) validate() error {
@@ -51,8 +68,10 @@ func (f *SourceFields) validate() error {
 	if f.Kind != nil && !sourceKinds[*f.Kind] {
 		return &ValidationError{"kind", "must be one of bank, marketplace, platform, cash, savings"}
 	}
-	if f.OpeningBalance != nil && f.OpeningBalance.Currency() != money.EUR {
-		return &ValidationError{"openingBalance.currency", "must be EUR"}
+	if f.OpeningBalance != nil {
+		if err := validAmount("openingBalance", *f.OpeningBalance); err != nil {
+			return err
+		}
 	}
 	if f.Color != nil && (*f.Color == "" || utf8.RuneCountInString(*f.Color) > 32) {
 		return &ValidationError{"color", "must be 1 to 32 characters"}
@@ -96,7 +115,11 @@ func (s *Sources) Create(ctx context.Context, userID uuid.UUID, f SourceFields) 
 	return getSource(ctx, q, userID, id)
 }
 
+// Update edits a source. Archived sources are read-only history and return a conflict.
 func (s *Sources) Update(ctx context.Context, userID, id uuid.UUID, f SourceFields) (db.GetSourceRow, error) {
+	if f.empty() {
+		return db.GetSourceRow{}, &ValidationError{"body", "must set at least one field"}
+	}
 	if err := f.validate(); err != nil {
 		return db.GetSourceRow{}, err
 	}
@@ -107,15 +130,37 @@ func (s *Sources) Update(ctx context.Context, userID, id uuid.UUID, f SourceFiel
 	if f.OpeningBalance != nil {
 		p.OpeningBalanceCents = pgtype.Int8{Int64: f.OpeningBalance.Cents(), Valid: true}
 	}
-	q := db.New(s.pool)
-	n, err := q.UpdateSource(ctx, p)
+	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return db.GetSourceRow{}, err
 	}
-	if n == 0 {
-		return db.GetSourceRow{}, ErrNotFound
+	defer func() { _ = tx.Rollback(ctx) }()
+	q := db.New(tx)
+	if err := lockActiveSource(ctx, q, userID, id, "The source is archived; unarchive it before editing."); err != nil {
+		return db.GetSourceRow{}, err
 	}
-	return getSource(ctx, q, userID, id)
+	if _, err := q.UpdateSource(ctx, p); err != nil {
+		return db.GetSourceRow{}, err
+	}
+	row, err := getSource(ctx, q, userID, id)
+	if err != nil {
+		return db.GetSourceRow{}, err
+	}
+	return row, tx.Commit(ctx)
+}
+
+func lockActiveSource(ctx context.Context, q *db.Queries, userID, id uuid.UUID, archivedDetail string) error {
+	archivedAt, err := q.LockSource(ctx, db.LockSourceParams{UserID: userID, ID: id})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrNotFound
+	}
+	if err != nil {
+		return err
+	}
+	if archivedAt.Valid {
+		return &ConflictError{archivedDetail}
+	}
+	return nil
 }
 
 func (s *Sources) SetArchived(ctx context.Context, userID, id uuid.UUID, archived bool) (db.GetSourceRow, error) {
@@ -135,6 +180,9 @@ func (s *Sources) Delete(ctx context.Context, userID, id uuid.UUID) error {
 	n, err := db.New(s.pool).DeleteSource(ctx, db.DeleteSourceParams{UserID: userID, ID: id})
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == "23503" {
+		if pgErr.TableName == "recurring_rules" {
+			return &ConflictError{"The source is used by recurring rules; delete them or archive the source instead."}
+		}
 		return &ConflictError{"The source has transactions; archive it instead."}
 	}
 	if err != nil {
@@ -154,8 +202,8 @@ type AdjustInput struct {
 
 // Adjust reconciles a source to its actual balance with one adjustment transaction, or none when it already matches.
 func (s *Sources) Adjust(ctx context.Context, userID, id uuid.UUID, in AdjustInput) (db.GetSourceRow, *db.Transaction, error) {
-	if in.Actual.Currency() != money.EUR {
-		return db.GetSourceRow{}, nil, &ValidationError{"actualBalance.currency", "must be EUR"}
+	if err := validAmount("actualBalance", in.Actual); err != nil {
+		return db.GetSourceRow{}, nil, err
 	}
 	if in.Note != nil && utf8.RuneCountInString(*in.Note) > 500 {
 		return db.GetSourceRow{}, nil, &ValidationError{"note", "must be at most 500 characters"}
@@ -167,15 +215,8 @@ func (s *Sources) Adjust(ctx context.Context, userID, id uuid.UUID, in AdjustInp
 	defer func() { _ = tx.Rollback(ctx) }()
 	q := db.New(tx)
 
-	archivedAt, err := q.LockSource(ctx, db.LockSourceParams{UserID: userID, ID: id})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return db.GetSourceRow{}, nil, ErrNotFound
-	}
-	if err != nil {
+	if err := lockActiveSource(ctx, q, userID, id, "The source is archived; unarchive it before adjusting."); err != nil {
 		return db.GetSourceRow{}, nil, err
-	}
-	if archivedAt.Valid {
-		return db.GetSourceRow{}, nil, &ConflictError{"The source is archived; unarchive it before adjusting."}
 	}
 	current, err := q.SourceBalance(ctx, db.SourceBalanceParams{UserID: userID, ID: id})
 	if err != nil {

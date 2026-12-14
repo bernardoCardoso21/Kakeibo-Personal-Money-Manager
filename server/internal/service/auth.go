@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -33,6 +34,12 @@ type Session struct {
 }
 
 func (a *Auth) Login(ctx context.Context, email, password string) (Session, error) {
+	if strings.TrimSpace(email) == "" {
+		return Session{}, &ValidationError{"email", "is required"}
+	}
+	if password == "" || len(password) > 1024 {
+		return Session{}, &ValidationError{"password", "must be 1 to 1024 bytes"}
+	}
 	u, err := db.New(a.pool).GetUserByEmail(ctx, normalizeEmail(email))
 	if errors.Is(err, pgx.ErrNoRows) {
 		auth.DummyVerify(password)
