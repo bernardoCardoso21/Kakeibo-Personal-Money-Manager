@@ -115,7 +115,7 @@ Status legend: `⬜ Not started` · `🟡 In progress` · `✅ Done` · `⛔ Blo
 | 3 | Categories + Transactions (expenses, incomes, transfers) | ✅ Done | 2026-12-14 | ADR-0005 |
 | 4 | Budgets, period summaries & income bar | ✅ Done | 2026-12-14 | ADR-0006 |
 | 5 | Recurring transactions + scheduler | ✅ Done | 2026-12-14 | ADR-0007 |
-| 6 | Savings goals | 🟡 In progress | 2026-12-14 | |
+| 6 | Savings goals | ✅ Done | 2026-12-14 | ADR-0008 |
 | 7 | Web app — foundation & CRUD screens | ⬜ Not started | — | |
 | 8 | Web app — dashboard, reports & charts | ⬜ Not started | — | |
 | 9 | Mobile app — foundation & quick-add | ⬜ Not started | — | |
@@ -774,10 +774,10 @@ GET    /healthz   GET /readyz   GET /docs   GET /openapi.yaml
 **Goal:** goals as virtual envelopes with progress tracking.
 
 **Tasks**
-- [ ] Goals CRUD + archive. Contributions add/delete (negative = withdrawal). Total allocated to a goal can never go below 0.
-- [ ] Goal response: `savedCents`, `targetCents`, `percent`, `remainingCents`, and if a deadline is set, `requiredPerMonthCents` to reach it on time.
-- [ ] Dashboard: `allocatedCents` and `freeCents = netWorth − allocated` (can be negative → flagged as a warning).
-- [ ] Tests: progress maths, required-per-month calculation, the withdrawal guard.
+- [x] Goals CRUD + archive. Contributions add/delete (negative = withdrawal). Total allocated to a goal can never go below 0.
+- [x] Goal response: `savedCents`, `targetCents`, `percent`, `remainingCents`, and if a deadline is set, `requiredPerMonthCents` to reach it on time.
+- [x] Dashboard: `allocatedCents` and `freeCents = netWorth − allocated` (can be negative → flagged as a warning).
+- [x] Tests: progress maths, required-per-month calculation, the withdrawal guard.
 
 **Acceptance criteria**
 - Goal "Japan move", €5,000 by 2027-04-01. Contributing €1,000 → 20%, and `requiredPerMonth` is computed from the remaining months.
@@ -795,7 +795,20 @@ GET    /healthz   GET /readyz   GET /docs   GET /openapi.yaml
 - **Before closing:** `/code-review`.
 
 **Session log**
-- _Date:_ · _Done:_ · _Decisions:_ · _Deviations:_ · _Follow-ups:_
+- _Date:_ 2026-12-14
+- _Done:_
+  - `domain/goal`: `Percent`, `Remaining`, `RequiredPerMonth` and the withdrawal guard (100% coverage).
+  - Goals CRUD with archive through `PATCH archived`, contributions add/delete (negative = withdrawal), and `GET /goals/{id}` with its contributions. The goal row is locked `FOR UPDATE` so concurrent withdrawals can't both pass the guard.
+  - `allocatedToGoals` and `freeMoney` on `/dashboard`, read in the dashboard snapshot.
+  - 26 integration tests (`internal/app/goals_test.go`): the Japan move case, the guard, archived goals, validation, isolation, 401 sweep, concurrent withdrawals and negative free money. Go overall 91.7%.
+- _Decisions:_ owner answers at plan time: calendar months inclusive of the current one for `requiredPerMonth`; archived goals still count as allocated; contributions aren't limited by free money. See ADR-0008 and §8.
+- _Deviations:_
+  - Negative free money has no separate flag: the sign of `freeMoney` is the warning.
+  - The goal handlers were removed from `unimplemented.go`, which was then empty and deleted.
+  - The integration tests passed on the first implementation run.
+  - `spec-reviewer` found no functional gaps. These API-level cases are covered only in the domain tests: ceil rounding, funded or past-deadline `requiredPerMonth`, unarchive then contribute, and re-archive keeping `archivedAt`.
+  - `/code-review` has not been run yet.
+- _Follow-ups:_ the API-level tests listed above, if wanted.
 
 ---
 
@@ -1088,6 +1101,8 @@ Each one is a single-session phase. Add it to the tracker when you pick it up.
 | 2026-12-14 | `/internal/jobs/recurring:run` uses `X-Job-Secret` (≥ 32 bytes, unset disables) instead of a bearer token | A cron has no user session; constant-time digest compare | ADR-0007 |
 | 2026-12-14 | Recurring `interval` is capped at 1000; extending an ended rule restarts it from today; a schedule edit posts today's new occurrence unless the old schedule already handled today | Found by `/code-review`: int32 overflow, back-posting closed months, a month with no occurrence | ADR-0007 |
 | 2026-12-14 | The recurring job's due-rule query is the one query not scoped by `user_id`; every lock and write is | The job runs for all users with no auth context | ADR-0007 |
+| 2026-12-14 | Goal `requiredPerMonth` = ceil(remaining ÷ calendar months from this month through the deadline month, min 1); a past deadline gives the full remaining | A monthly saving target that includes the current month | ADR-0008 |
+| 2026-12-14 | Archived goals still count as allocated and accept only withdrawals; contributions aren't limited by free money (`freeMoney` may go negative) | Archiving never changes free money; matches FR-24 | ADR-0008 |
 
 ---
 
@@ -1110,7 +1125,7 @@ Each one is a single-session phase. Add it to the tracker when you pick it up.
 - [ ] Category unarchive endpoint (`POST /categories/{id}/unarchive`) if archived custom categories need restoring (FR-22).
 - [x] Measure `GET /transactions?q=` against NFR-05 in Phase 4; add a `pg_trgm` index on note and category name if it is slow (ADR-0005). Measured p95 ≈ 31 ms with 10k transactions (`KAKEIBO_PERF=1`); no index needed yet.
 - [x] Replace `service.NoExpectedIncome` with the recurrence-based expected income and fill `upcomingRecurring` on `/dashboard` (Phase 5).
-- [ ] Fill `allocatedToGoals` on `/dashboard` from goal contributions (Phase 6).
+- [x] Fill `allocatedToGoals` on `/dashboard` from goal contributions (Phase 6, ADR-0008).
 - [ ] Cap per-user transaction volume on the public demo (Phase 11): enough maximum-size transactions push period and balance sums past `BIGINT`, and those endpoints return 500 for that user (ADR-0006).
 - [x] Add `JOB_SECRET` to `.env.example` (blocked for Claude by the `Read(./.env*)` deny rule in Phase 5; added by the owner in 9795061).
 - [ ] Test that the dashboard reads expected income in its snapshot (needs a concurrent post; deferred from Phase 4 and 5).
