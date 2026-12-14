@@ -22,6 +22,7 @@ type Options struct {
 	LoginLimit     int           // attempts per LoginWindow per client IP; default 5
 	LoginWindow    time.Duration // default 1 minute
 	ExpectedIncome service.ExpectedIncome
+	JobSecret      []byte // X-Job-Secret for POST /internal/jobs/recurring:run; empty disables the endpoint
 }
 
 func (o *Options) setDefaults() error {
