@@ -44,7 +44,7 @@ type GoalFields struct {
 	Name        *string
 	Target      *money.Money
 	SetDeadline bool
-	Deadline    *time.Time // with SetDeadline, nil removes the deadline
+	Deadline    *time.Time
 	Color       *string
 	Icon        *string
 	Archived    *bool
@@ -64,6 +64,11 @@ func (f *GoalFields) validate() error {
 		}
 		if !f.Target.IsPositive() {
 			return &ValidationError{"target.amountCents", "must be greater than zero"}
+		}
+	}
+	if f.Deadline != nil {
+		if err := validYear("deadline", *f.Deadline); err != nil {
+			return err
 		}
 	}
 	if f.Color != nil && (*f.Color == "" || utf8.RuneCountInString(*f.Color) > 32) {
@@ -107,19 +112,32 @@ func (s *Goals) List(ctx context.Context, userID uuid.UUID, includeArchived bool
 }
 
 func (s *Goals) Get(ctx context.Context, userID, id uuid.UUID) (GoalDetail, error) {
-	q := db.New(s.pool)
+	var out GoalDetail
+	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
+	if err != nil {
+		return out, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	q := db.New(tx)
 	row, err := q.GetGoal(ctx, db.GetGoalParams{UserID: userID, ID: id})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return GoalDetail{}, ErrNotFound
+		return out, ErrNotFound
 	}
 	if err != nil {
-		return GoalDetail{}, err
+		return out, err
 	}
 	cs, err := q.ListContributions(ctx, id)
 	if err != nil {
-		return GoalDetail{}, err
+		return out, err
 	}
-	return GoalDetail{GoalView: s.view(row.SavingsGoal, row.SavedCents), Contributions: cs}, nil
+	return GoalDetail{GoalView: s.view(row.SavingsGoal, row.SavedCents), Contributions: cs}, tx.Commit(ctx)
+}
+
+func validYear(field string, d time.Time) error {
+	if y := d.Year(); y < 1 || y > 9999 {
+		return &ValidationError{field, "year must be 0001 to 9999"}
+	}
+	return nil
 }
 
 func (s *Goals) Create(ctx context.Context, userID uuid.UUID, f GoalFields) (GoalView, error) {
@@ -184,7 +202,7 @@ func (s *Goals) Delete(ctx context.Context, userID, id uuid.UUID) error {
 
 type ContributionInput struct {
 	Amount money.Money
-	Date   *time.Time // local calendar date; nil means today in APP_TIMEZONE
+	Date   *time.Time
 	Note   *string
 }
 
@@ -198,11 +216,17 @@ func (s *Goals) Contribute(ctx context.Context, userID, id uuid.UUID, in Contrib
 	d := s.today()
 	if in.Date != nil {
 		d = *in.Date
+		if err := validYear("date", d); err != nil {
+			return db.GoalContribution{}, err
+		}
 	}
 	var out db.GoalContribution
 	err := s.withLockedGoal(ctx, userID, id, func(q *db.Queries, g db.SavingsGoal, saved int64) error {
 		if err := checkContribution(saved, in.Amount.Cents(), g.ArchivedAt.Valid); err != nil {
 			return err
+		}
+		if saved+in.Amount.Cents() > MaxAbsCents {
+			return &ConflictError{"The goal's saved total cannot exceed 1000000000000000 cents."}
 		}
 		c, err := q.CreateContribution(ctx, db.CreateContributionParams{
 			GoalID: id, AmountCents: in.Amount.Cents(), Date: optDate(&d), Note: text(in.Note),
