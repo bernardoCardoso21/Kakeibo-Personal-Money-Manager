@@ -15,14 +15,18 @@ Phase 5 adds recurring expenses and incomes that post themselves (FR-06, FR-15).
 - When anchors are left unset they come from `startDate`: monthly and yearly rules use its day, weekly rules its weekday, and yearly rules always its month.
 - **Interval counts from the first occurrence on or after `startDate`** (owner decision). For example, monthly on the 15th every 2 months from 2026-12-20 gives 2027-01-15, 2027-03-15 and so on.
 - **Clamping:** a day that a month doesn't have becomes that month's last day. Each occurrence is computed from the stored day, so the clamp never sticks: 31 gives Jan 31, Feb 28, Mar 31. A yearly Feb 29 rule posts Feb 28 in common years.
-- Validation: `dayOfMonth` only on monthly and yearly rules, `weekday` only on weekly rules, `interval ≥ 1`, and `endDate ≥ startDate`.
+- Validation: `dayOfMonth` only on monthly and yearly rules, `weekday` only on weekly rules, `1 ≤ interval ≤ 1000`, and `endDate ≥ startDate`. The interval cap keeps it within `int32` and keeps occurrences within PostgreSQL's date range.
 
 ### `nextRunDate`
 
 - `nextRunDate` is the first occurrence not posted yet. It is computed on the schedule **without** the end date or pause, so a valid rule always has one. The end date only limits what gets posted, and a due rule must also have `nextRunDate ≤ endDate`.
 - **Create:** `nextRunDate` is set to the first occurrence. **A `startDate` in the past is backfilled** (owner decision): every occurrence up to today is posted in the same DB transaction. `startDate` can be at most 366 days before today, which bounds a backfill to 367 rows per rule.
-- **Edit:** amount, note, source, category and income kind only change what gets posted from now on, because posted occurrences are ordinary transactions. Changing frequency, interval, day or weekday moves `nextRunDate` to the new schedule's first occurrence after today, but only when `nextRunDate` was already in the future (today handled). If occurrences are still due, as for a held rule or before the day's run, `nextRunDate` stays put. The new schedule's dates in that window are then posted, so a held rule keeps what it owes.
-- **Resume skips the paused period** (owner decision). It sets `nextRunDate` to the first occurrence on or after today, or after today if today was already handled, so a posted occurrence that was deleted is never posted again. If today is an occurrence and hasn't been handled yet, it is posted when the rule resumes.
+- **Edit:** amount, note, source, category and income kind only change what gets posted from now on, because posted occurrences are ordinary transactions.
+- **Schedule changes** (frequency, interval, day or weekday): if nothing is due (`nextRunDate` is in the future), `nextRunDate` moves to the new schedule's first occurrence on or after today. If occurrences are still due, as for a held rule or before the day's run, `nextRunDate` stays put and the new schedule's dates in that window are posted, so a held rule keeps what it owes.
+- **"Today was handled"** means `nextRunDate` is in the future *and* the old schedule had an occurrence today. Then the new schedule starts after today, so an occurrence posted today and then deleted is never posted again. Otherwise today's occurrence under the new schedule is posted at once.
+- **An ended rule** (`nextRunDate` past `endDate` and not after today) owes nothing. Extending its end date restarts it from today instead of back-posting the gap.
+- **Resume skips the paused period** (owner decision). It sets `nextRunDate` with the same today-handled rule, and an unhandled occurrence today is posted when the rule resumes.
+- Update and Resume read the clock once per request, so the rescheduling and the posting agree on today.
 - **Archived source or category: the rule is held** (owner decision). The poster posts nothing and leaves `nextRunDate` alone, so the next run after unarchiving posts the missed occurrences with their own dates. Creating or editing a rule onto an archived source or category returns 409, as manual transactions do (ADR-0005).
 - Posted extra income gets `adds_to_budget = true`, the §4.1 default.
 
@@ -42,6 +46,7 @@ Phase 5 adds recurring expenses and incomes that post themselves (FR-06, FR-15).
 - `POST /internal/jobs/recurring:run` is authenticated by `X-Job-Secret` instead of a bearer token. The check compares SHA-256 digests in constant time.
 - If `JOB_SECRET` is unset the endpoint always returns 401. If it is set it must be at least 32 bytes.
 - The endpoint returns `rulesProcessed` (rules whose `nextRunDate` moved forward; held rules are not counted) and `transactionsPosted`.
+- **Exception to user scoping:** `ListDueRecurringRules` reads every user's due rules, because the job runs for everyone with no auth context. Each rule is then locked and posted with its own `user_id`, so every write stays scoped.
 
 ### Reads
 

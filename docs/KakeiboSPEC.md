@@ -760,6 +760,12 @@ GET    /healthz   GET /readyz   GET /docs   GET /openapi.yaml
   - `spec-reviewer` found that a schedule edit dropped a held rule's due occurrences. Fixed: they stay due (ac073f4).
   - The test-writer got 3 expectations wrong (two daily interval-3 dates, one upcoming window that included the user's own rule); they were corrected in the feat commits.
   - `.env.example` could not get `JOB_SECRET` because the `Read(./.env*)` deny rule also blocks it.
+  - Fixes from `/code-review`, run by the owner after the phase closed (d9f2614 tests, d7fcaba fix):
+    - `interval` capped at 1000 in the domain and `openapi.yaml`; oversized values used to wrap in `int32` or overflow PostgreSQL dates.
+    - Extending an ended rule restarts it from today instead of back-posting the missed months.
+    - A schedule edit no longer skips today's occurrence when the old schedule had nothing due today.
+    - Update and Resume read the clock once; the unscoped due-rule query is recorded as an exception; comments that only restated the code were removed.
+    - One of the new tests was wrong at first: its rule started after the date under test. It was corrected in the fix commit.
 - _Follow-ups:_ see §9: `JOB_SECRET` in `.env.example`, the dashboard snapshot race test and a RunDue error-isolation test, plus the cron workflow in Phase 12.
 
 ---
@@ -1080,6 +1086,8 @@ Each one is a single-session phase. Add it to the tracker when you pick it up.
 | 2026-12-14 | Resuming a paused rule skips the occurrences that fell during the pause | Paused means "don't post", not "post later" | ADR-0007 |
 | 2026-12-14 | A rule whose source or category is archived is held: nothing posts and `nextRunDate` stays until both are active; creating or editing onto archived ones → 409 | Matches ADR-0005's frozen archived sources without losing occurrences | ADR-0007 |
 | 2026-12-14 | `/internal/jobs/recurring:run` uses `X-Job-Secret` (≥ 32 bytes, unset disables) instead of a bearer token | A cron has no user session; constant-time digest compare | ADR-0007 |
+| 2026-12-14 | Recurring `interval` is capped at 1000; extending an ended rule restarts it from today; a schedule edit posts today's new occurrence unless the old schedule already handled today | Found by `/code-review`: int32 overflow, back-posting closed months, a month with no occurrence | ADR-0007 |
+| 2026-12-14 | The recurring job's due-rule query is the one query not scoped by `user_id`; every lock and write is | The job runs for all users with no auth context | ADR-0007 |
 
 ---
 
