@@ -21,6 +21,8 @@ type Options struct {
 	RefreshTTL   time.Duration // default 30 days
 	LoginLimit   int           // attempts per LoginWindow per client IP; default 5
 	LoginWindow  time.Duration // default 1 minute
+	// ExpectedIncome feeds the income bar's projected segment; default none until Phase 5.
+	ExpectedIncome service.ExpectedIncome
 }
 
 func (o *Options) setDefaults() error {
@@ -45,6 +47,9 @@ func (o *Options) setDefaults() error {
 	}
 	if o.LoginWindow == 0 {
 		o.LoginWindow = time.Minute
+	}
+	if o.ExpectedIncome == nil {
+		o.ExpectedIncome = service.NoExpectedIncome{}
 	}
 	return nil
 }
