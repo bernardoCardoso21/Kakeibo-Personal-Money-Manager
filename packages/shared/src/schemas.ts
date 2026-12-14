@@ -79,7 +79,10 @@ export const transactionFormSchema = z
     date,
     sourceId: required(),
     categoryId: required(),
-    incomeKind: z.enum(['regular', 'extra']).optional(),
+    incomeKind: z.preprocess(
+      (v) => (v === null || v === '' ? undefined : v),
+      z.enum(['regular', 'extra']).optional(),
+    ),
     addsToBudget: z.boolean().optional(),
     note: optionalText,
   })
