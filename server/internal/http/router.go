@@ -17,6 +17,8 @@ type Deps struct {
 	API    *API
 	Tokens *auth.TokenIssuer
 	Login  *auth.Limiter
+	// JobSecret authenticates POST /internal/jobs/recurring:run; empty disables it.
+	JobSecret []byte
 	// Ready reports whether dependencies (the database) are reachable; nil means always ready.
 	Ready func(context.Context) error
 }
@@ -33,7 +35,7 @@ func NewRouter(d Deps) nethttp.Handler {
 		writeProblem(w, nethttp.StatusMethodNotAllowed, "Method not allowed on this endpoint.")
 	})
 	if d.Tokens != nil {
-		r.Use(requireAuth(d.Tokens))
+		r.Use(requireAuth(d.Tokens, d.JobSecret))
 	}
 	if d.Login != nil {
 		r.Use(limitLogin(d.Login))

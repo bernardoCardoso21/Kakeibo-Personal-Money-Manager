@@ -34,39 +34,3 @@ func (*API) CreateContribution(context.Context, gen.CreateContributionRequestObj
 func (*API) DeleteContribution(context.Context, gen.DeleteContributionRequestObject) (gen.DeleteContributionResponseObject, error) {
 	return nil, errNotImplemented
 }
-
-func (*API) RunRecurringJob(context.Context, gen.RunRecurringJobRequestObject) (gen.RunRecurringJobResponseObject, error) {
-	return nil, errNotImplemented
-}
-
-func (*API) ListRecurringRules(context.Context, gen.ListRecurringRulesRequestObject) (gen.ListRecurringRulesResponseObject, error) {
-	return nil, errNotImplemented
-}
-
-func (*API) CreateRecurringRule(context.Context, gen.CreateRecurringRuleRequestObject) (gen.CreateRecurringRuleResponseObject, error) {
-	return nil, errNotImplemented
-}
-
-func (*API) ListUpcomingRecurring(context.Context, gen.ListUpcomingRecurringRequestObject) (gen.ListUpcomingRecurringResponseObject, error) {
-	return nil, errNotImplemented
-}
-
-func (*API) DeleteRecurringRule(context.Context, gen.DeleteRecurringRuleRequestObject) (gen.DeleteRecurringRuleResponseObject, error) {
-	return nil, errNotImplemented
-}
-
-func (*API) GetRecurringRule(context.Context, gen.GetRecurringRuleRequestObject) (gen.GetRecurringRuleResponseObject, error) {
-	return nil, errNotImplemented
-}
-
-func (*API) UpdateRecurringRule(context.Context, gen.UpdateRecurringRuleRequestObject) (gen.UpdateRecurringRuleResponseObject, error) {
-	return nil, errNotImplemented
-}
-
-func (*API) PauseRecurringRule(context.Context, gen.PauseRecurringRuleRequestObject) (gen.PauseRecurringRuleResponseObject, error) {
-	return nil, errNotImplemented
-}
-
-func (*API) ResumeRecurringRule(context.Context, gen.ResumeRecurringRuleRequestObject) (gen.ResumeRecurringRuleResponseObject, error) {
-	return nil, errNotImplemented
-}

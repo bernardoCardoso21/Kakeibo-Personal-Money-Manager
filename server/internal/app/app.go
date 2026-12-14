@@ -49,7 +49,7 @@ func (o *Options) setDefaults() error {
 		o.LoginWindow = time.Minute
 	}
 	if o.ExpectedIncome == nil {
-		o.ExpectedIncome = service.NoExpectedIncome{}
+		o.ExpectedIncome = service.RecurringIncome{}
 	}
 	return nil
 }
@@ -69,10 +69,12 @@ func New(pool *pgxpool.Pool, opts Options) (http.Handler, error) {
 			Categories:   service.NewCategories(pool),
 			Transactions: service.NewTransactions(pool),
 			Summaries:    service.NewSummaries(pool, opts.Now, opts.Location, opts.ExpectedIncome),
+			Recurring:    service.NewRecurring(pool, opts.Now, opts.Location),
 			CookieSecure: opts.CookieSecure,
 		},
-		Tokens: tokens,
-		Login:  auth.NewLimiter(opts.LoginLimit, opts.LoginWindow, opts.Now),
-		Ready:  pool.Ping,
+		Tokens:    tokens,
+		Login:     auth.NewLimiter(opts.LoginLimit, opts.LoginWindow, opts.Now),
+		JobSecret: opts.JobSecret,
+		Ready:     pool.Ping,
 	}), nil
 }

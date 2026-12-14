@@ -89,6 +89,7 @@ type Dashboard struct {
 	AllocatedCents   int64
 	FreeCents        int64
 	MonthBudget      MonthBudgetStatus
+	Upcoming         []Upcoming // today through today+6
 }
 
 func (s *Summaries) today() time.Time {
@@ -211,6 +212,9 @@ func (s *Summaries) Dashboard(ctx context.Context, userID uuid.UUID) (Dashboard,
 		received, spent := l.months[m].income, l.months[m].expense
 		spentToday := l.days[dayKey(today)].ExpenseCents
 		effective := l.effective(m)
+		if out.Upcoming, err = upcoming(ctx, q, userID, today, today.AddDate(0, 0, 6)); err != nil {
+			return err
+		}
 		out.IncomeBar = incomebar.Compute(m, received, expected, spent)
 		out.SafeToSpendCents = budget.SafeToSpendToday(today, effective, spent-spentToday, spentToday)
 		out.MonthBudget = MonthBudgetStatus{

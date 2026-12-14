@@ -2,6 +2,8 @@ package http
 
 import (
 	"context"
+	"crypto/sha256"
+	"crypto/subtle"
 	"errors"
 	"log/slog"
 	"net"
@@ -37,10 +39,21 @@ func userID(ctx context.Context) uuid.UUID {
 	return id
 }
 
-func requireAuth(tokens *auth.TokenIssuer) func(nethttp.Handler) nethttp.Handler {
+// jobPath is authenticated by the X-Job-Secret header instead of an access token.
+const jobPath = "/internal/jobs/recurring:run"
+
+func requireAuth(tokens *auth.TokenIssuer, jobSecret []byte) func(nethttp.Handler) nethttp.Handler {
 	return func(next nethttp.Handler) nethttp.Handler {
 		return nethttp.HandlerFunc(func(w nethttp.ResponseWriter, r *nethttp.Request) {
 			if publicPaths[r.URL.Path] {
+				next.ServeHTTP(w, r)
+				return
+			}
+			if r.URL.Path == jobPath {
+				if !validJobSecret(jobSecret, r.Header.Get("X-Job-Secret")) {
+					writeUnauthorized(w)
+					return
+				}
 				next.ServeHTTP(w, r)
 				return
 			}
@@ -57,6 +70,17 @@ func requireAuth(tokens *auth.TokenIssuer) func(nethttp.Handler) nethttp.Handler
 			next.ServeHTTP(w, r.WithContext(withUserID(r.Context(), id)))
 		})
 	}
+}
+
+// validJobSecret compares SHA-256 digests in constant time so neither the content nor the length leaks.
+// An empty configured secret disables the endpoint.
+func validJobSecret(secret []byte, got string) bool {
+	if len(secret) == 0 {
+		return false
+	}
+	want := sha256.Sum256(secret)
+	have := sha256.Sum256([]byte(got))
+	return subtle.ConstantTimeCompare(want[:], have[:]) == 1
 }
 
 func limitLogin(l *auth.Limiter) func(nethttp.Handler) nethttp.Handler {

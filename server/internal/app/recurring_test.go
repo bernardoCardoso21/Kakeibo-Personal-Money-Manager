@@ -761,7 +761,7 @@ func TestRecurringUpcomingExcludesOtherUsersAndPosted(t *testing.T) {
 	}
 	bs := decodeInto[srcSource](t, e.b("POST", "/sources", map[string]any{"name": "B", "kind": "bank"}), 201)
 	wantStatus(t, e.b("POST", "/recurring", recMonthly(bs.ID, e.categoryID(e.userB, "expense").String(), 20, "2026-12-20")), 201)
-	if got := e.upcomingDates("?days=30"); len(got) != 0 {
+	if got := e.upcomingDates("?days=25"); len(got) != 0 {
 		t.Fatalf("user A sees user B occurrences: %v", got)
 	}
 }

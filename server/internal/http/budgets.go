@@ -97,7 +97,7 @@ func (a *API) GetDashboard(ctx context.Context, _ gen.GetDashboardRequestObject)
 			Percent:   float32(d.MonthBudget.Percent),
 			Status:    gen.BudgetStatus(d.MonthBudget.Status),
 		},
-		UpcomingRecurring: []gen.UpcomingOccurrence{},
+		UpcomingRecurring: toUpcoming(d.Upcoming),
 	}, nil
 }
 
