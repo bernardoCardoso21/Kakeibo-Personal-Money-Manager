@@ -148,7 +148,7 @@ func (s *Recurring) Create(ctx context.Context, userID uuid.UUID, in RecurringIn
 	return out, err
 }
 
-// Update changes future occurrences only. A schedule change moves nextRunDate to the new schedule's next occurrence.
+// Update changes future occurrences only; posted occurrences are ordinary transactions.
 func (s *Recurring) Update(ctx context.Context, userID, id uuid.UUID, p RecurringPatch) (db.RecurringRule, error) {
 	today := s.today()
 	return s.modify(ctx, userID, id, func(q *db.Queries, cur rule) (rule, error) {
@@ -159,8 +159,10 @@ func (s *Recurring) Update(ctx context.Context, userID, id uuid.UUID, p Recurrin
 		if err := checkRuleRefs(ctx, q, userID, next, next.SourceID != cur.SourceID, next.CategoryID != cur.CategoryID); err != nil {
 			return rule{}, err
 		}
-		if scheduleChanged(cur.Sched, next.Sched) {
-			next.NextRun = reschedule(next.Sched, cur.NextRun, today)
+		// Occurrences still due (a held rule, or one the job has not reached today) stay due under the new
+		// schedule; otherwise the next post moves to the new schedule's first occurrence after today.
+		if scheduleChanged(cur.Sched, next.Sched) && cur.NextRun.After(today) {
+			next.NextRun, _ = recurrence.NextOccurrence(unbounded(next.Sched), today)
 		}
 		return next, nil
 	})

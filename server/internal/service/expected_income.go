@@ -10,8 +10,7 @@ import (
 	"github.com/BernardoCardoso/kakeibo/server/internal/store/db"
 )
 
-// ExpectedIncome sums the active recurring income rules with an occurrence in m after today
-// that has not been posted yet (SPEC §4.4). It reads through q, the dashboard's snapshot, so an
+// ExpectedIncome sums every unposted occurrence of the active recurring income rules in m (SPEC §4.4). It reads through q, the dashboard's snapshot, so an
 // occurrence posted mid-request is counted once.
 type ExpectedIncome interface {
 	ExpectedIncome(ctx context.Context, q *db.Queries, userID uuid.UUID, m budget.Month, today time.Time) (int64, error)
