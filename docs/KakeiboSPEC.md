@@ -708,8 +708,8 @@ GET    /healthz   GET /readyz   GET /docs   GET /openapi.yaml
     - Periods are limited to years 0001–9999.
     - `PUT /budgets` writes and reads back in one transaction.
     - Comments that only restated the code were removed.
-    - The PUT race has no test, because it depends on timing.
-  - `make` is not installed locally, so sqlc ran in Docker and golangci-lint ran in Docker.
+    - The PUT race has no test, because it depends on timing. Nor does reading expected income in the dashboard snapshot (it needs a concurrent write); Phase 5 should cover it once the real implementation exists.
+  - During the phase, sqlc and golangci-lint were run by hand in Docker. `make` is in fact installed (GnuWin32), and `make test lint` plus the `make gen` drift check passed at close.
 - _Follow-ups:_ see §9:
   - real expected income and `upcomingRecurring` (Phase 5)
   - `allocatedToGoals` (Phase 6)
