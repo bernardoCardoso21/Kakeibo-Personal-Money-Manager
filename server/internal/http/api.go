@@ -21,6 +21,7 @@ type API struct {
 	Transactions *service.Transactions
 	Summaries    *service.Summaries
 	Recurring    *service.Recurring
+	Goals        *service.Goals
 	CookieSecure bool
 }
 

@@ -205,6 +205,9 @@ func (s *Summaries) Dashboard(ctx context.Context, userID uuid.UUID) (Dashboard,
 		if out.NetWorthCents, err = q.NetWorth(ctx, userID); err != nil {
 			return err
 		}
+		if out.AllocatedCents, err = q.AllocatedToGoals(ctx, userID); err != nil {
+			return err
+		}
 		expected, err := s.expected.ExpectedIncome(ctx, q, userID, m, today)
 		if err != nil {
 			return err
