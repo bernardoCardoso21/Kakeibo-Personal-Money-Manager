@@ -114,7 +114,7 @@ Status legend: `⬜ Not started` · `🟡 In progress` · `✅ Done` · `⛔ Blo
 | 2 | Auth + Money Sources | ✅ Done | 2026-12-14 | ADR-0004 |
 | 3 | Categories + Transactions (expenses, incomes, transfers) | ✅ Done | 2026-12-14 | ADR-0005 |
 | 4 | Budgets, period summaries & income bar | ✅ Done | 2026-12-14 | ADR-0006 |
-| 5 | Recurring transactions + scheduler | 🟡 In progress | 2026-12-14 | |
+| 5 | Recurring transactions + scheduler | ✅ Done | 2026-12-14 | ADR-0007 |
 | 6 | Savings goals | ⬜ Not started | — | |
 | 7 | Web app — foundation & CRUD screens | ⬜ Not started | — | |
 | 8 | Web app — dashboard, reports & charts | ⬜ Not started | — | |
@@ -721,12 +721,12 @@ GET    /healthz   GET /readyz   GET /docs   GET /openapi.yaml
 **Goal:** reliable, idempotent automatic posting of recurring expenses and incomes.
 
 **Tasks**
-- [ ] `domain/recurrence`: `NextOccurrence(rule, after)` and `OccurrencesBetween(rule, from, to)`, covering daily/weekly/monthly/yearly, interval, day-of-month clamping, end date and pause. Exhaustive table tests.
-- [ ] Recurring CRUD + pause/resume + `GET /recurring/upcoming?days=30`.
-- [ ] `jobs/recurring`: daily ticker at 00:05 `APP_TIMEZONE` plus catch-up on startup. Each rule is posted in its own DB transaction, and conflicts on `(rule_id, occurrence_date)` are skipped.
-- [ ] `POST /internal/jobs/recurring:run`, protected by the `JOB_SECRET` header.
-- [ ] Connect expected recurring income into the income bar (replace the Phase 4 stub).
-- [ ] Integration tests: running the job twice posts once; a 3-day downtime catch-up posts 3 daily occurrences; a rule set for the 31st posts on Feb 28.
+- [x] `domain/recurrence`: `NextOccurrence(rule, after)` and `OccurrencesBetween(rule, from, to)`, covering daily/weekly/monthly/yearly, interval, day-of-month clamping, end date and pause. Exhaustive table tests.
+- [x] Recurring CRUD + pause/resume + `GET /recurring/upcoming?days=30`.
+- [x] `jobs/recurring`: daily ticker at 00:05 `APP_TIMEZONE` plus catch-up on startup. Each rule is posted in its own DB transaction, and conflicts on `(rule_id, occurrence_date)` are skipped.
+- [x] `POST /internal/jobs/recurring:run`, protected by the `JOB_SECRET` header.
+- [x] Connect expected recurring income into the income bar (replace the Phase 4 stub).
+- [x] Integration tests: running the job twice posts once; a 3-day downtime catch-up posts 3 daily occurrences; a rule set for the 31st posts on Feb 28.
 
 **Acceptance criteria**
 - Netflix €13.99 monthly on the 15th from Bank 1 / Subscriptions posts exactly once per month and appears in `upcoming`.
@@ -745,7 +745,22 @@ GET    /healthz   GET /readyz   GET /docs   GET /openapi.yaml
 - **Before closing:** `/code-review` focused on concurrency and idempotency of the job.
 
 **Session log**
-- _Date:_ · _Done:_ · _Decisions:_ · _Deviations:_ · _Follow-ups:_
+- _Date:_ 2026-12-14
+- _Done:_
+  - `domain/recurrence`: `NextOccurrence` / `OccurrencesBetween` / `Validate`, with table tests that include a chained-NextOccurrence property test.
+  - Recurring CRUD, pause/resume, `GET /recurring/upcoming`, and `upcomingRecurring` on `/dashboard` (next 7 days).
+  - A single poster in `service/recurring.go`, used by create/edit/resume, the 00:05 ticker with startup catch-up (`jobs/recurring.go`) and `POST /internal/jobs/recurring:run`.
+  - The job endpoint uses `X-Job-Secret` (`JOB_SECRET`, at least 32 bytes; unset disables it) instead of a bearer token.
+  - `service.RecurringIncome` replaces the Phase 4 stub for expected income.
+  - 38 integration tests (`internal/app/recurring_test.go`) cover: idempotent reruns, 5 concurrent runs, 3-day catch-up, day-31 clamping, the Netflix acceptance case, amount edits, pause/resume, holding on an archived source or category, backfill and job auth.
+- _Decisions:_ owner answers at plan time: interval counts from the first occurrence; past start dates are backfilled (at most 366 days); resume skips the paused period; archived source or category holds the rule. See ADR-0007 and §8.
+- _Deviations:_
+  - Concurrent runs block on the rule lock (`FOR NO KEY UPDATE`) instead of `SKIP LOCKED`, so an edit in progress delays a run instead of making it miss a day.
+  - `nextRunDate` is kept on the schedule without the end date; the end date only limits posting.
+  - `spec-reviewer` found that a schedule edit dropped a held rule's due occurrences. Fixed: they stay due (ac073f4).
+  - The test-writer got 3 expectations wrong (two daily interval-3 dates, one upcoming window that included the user's own rule); they were corrected in the feat commits.
+  - `.env.example` could not get `JOB_SECRET` because the `Read(./.env*)` deny rule also blocks it.
+- _Follow-ups:_ see §9: `JOB_SECRET` in `.env.example`, the dashboard snapshot race test and a RunDue error-isolation test, plus the cron workflow in Phase 12.
 
 ---
 
@@ -1060,6 +1075,11 @@ Each one is a single-session phase. Add it to the tracker when you pick it up.
 | 2026-12-14 | Safe-to-spend today = max(0, max(0, effective − spent on the month's other days) ÷ days left including today − spent today), floor division; expenses entered for later in the month count | §4.3 structure over FR-17: the day's allowance is fixed for the day and falls as you spend; bills entered ahead lower it now; never negative | ADR-0006 |
 | 2026-12-14 | With no budget (or an empty income bar) `percent` is 0 and `status` is `over` once anything is spent, else `ok` | Spending against nothing shows red instead of a silent 0% | ADR-0006 |
 | 2026-12-14 | Putting a budget of 0 sets the month to 0 (`baseSource=set`); later months inherit 0 | One meaning for a stored row; the schema already allows 0 | ADR-0006 |
+| 2026-12-14 | A recurring rule's interval counts from its first occurrence on or after `startDate` | "Every 2 months" means from the first real post | ADR-0007 |
+| 2026-12-14 | A new rule with a past `startDate` posts its past occurrences at once; `startDate` at most 366 days back | Lets a history be entered in one go; bounds the backfill | ADR-0007 |
+| 2026-12-14 | Resuming a paused rule skips the occurrences that fell during the pause | Paused means "don't post", not "post later" | ADR-0007 |
+| 2026-12-14 | A rule whose source or category is archived is held: nothing posts and `nextRunDate` stays until both are active; creating or editing onto archived ones → 409 | Matches ADR-0005's frozen archived sources without losing occurrences | ADR-0007 |
+| 2026-12-14 | `/internal/jobs/recurring:run` uses `X-Job-Secret` (≥ 32 bytes, unset disables) instead of a bearer token | A cron has no user session; constant-time digest compare | ADR-0007 |
 
 ---
 
@@ -1078,9 +1098,13 @@ Each one is a single-session phase. Add it to the tracker when you pick it up.
 - [ ] CI coverage gate for NFR-04 (domain/service ≥ 85%, Go overall ≥ 75%) — Phase 12.
 - [ ] Web client must serialise `/auth/refresh` calls across tabs; concurrent refreshes trip reuse detection (Phase 7, ADR-0004).
 - [ ] CORS allow-list (NFR-06) if the web app is ever served from a different origin than the API (Phase 7).
-- [ ] Replace the bearer requirement on `/internal/jobs/recurring:run` with the `X-Job-Secret` check (Phase 5).
+- [x] Replace the bearer requirement on `/internal/jobs/recurring:run` with the `X-Job-Secret` check (Phase 5).
 - [ ] Category unarchive endpoint (`POST /categories/{id}/unarchive`) if archived custom categories need restoring (FR-22).
 - [x] Measure `GET /transactions?q=` against NFR-05 in Phase 4; add a `pg_trgm` index on note and category name if it is slow (ADR-0005). Measured p95 ≈ 31 ms with 10k transactions (`KAKEIBO_PERF=1`); no index needed yet.
-- [ ] Replace `service.NoExpectedIncome` with the recurrence-based expected income and fill `upcomingRecurring` on `/dashboard` (Phase 5).
+- [x] Replace `service.NoExpectedIncome` with the recurrence-based expected income and fill `upcomingRecurring` on `/dashboard` (Phase 5).
 - [ ] Fill `allocatedToGoals` on `/dashboard` from goal contributions (Phase 6).
 - [ ] Cap per-user transaction volume on the public demo (Phase 11): enough maximum-size transactions push period and balance sums past `BIGINT`, and those endpoints return 500 for that user (ADR-0006).
+- [ ] Add `JOB_SECRET` to `.env.example` (blocked for Claude by the `Read(./.env*)` deny rule in Phase 5).
+- [ ] Test that the dashboard reads expected income in its snapshot (needs a concurrent post; deferred from Phase 4 and 5).
+- [ ] Test that one failing rule doesn't stop `RunDue` posting the others (needs fault injection).
+- [ ] GitHub Actions cron calling `POST /internal/jobs/recurring:run` with `X-Job-Secret` as the Fly.io sleep fallback (Phase 12, ADR-0007).
