@@ -112,7 +112,7 @@ Status legend: `⬜ Not started` · `🟡 In progress` · `✅ Done` · `⛔ Blo
 | 0 | Repo bootstrap & conventions | ✅ Done | 2026-12-13 | |
 | 1 | API contract, DB schema & codegen | ✅ Done | 2026-12-13 | ADR-0003 |
 | 2 | Auth + Money Sources | ✅ Done | 2026-12-14 | ADR-0004 |
-| 3 | Categories + Transactions (expenses, incomes, transfers) | 🟡 In progress | 2026-12-14 | |
+| 3 | Categories + Transactions (expenses, incomes, transfers) | ✅ Done | 2026-12-14 | ADR-0005 |
 | 4 | Budgets, period summaries & income bar | ⬜ Not started | — | |
 | 5 | Recurring transactions + scheduler | ⬜ Not started | — | |
 | 6 | Savings goals | ⬜ Not started | — | |
@@ -609,7 +609,48 @@ GET    /healthz   GET /readyz   GET /docs   GET /openapi.yaml
 - **Before closing:** `/code-review`.
 
 **Session log**
-- _Date:_ · _Done:_ · _Decisions:_ · _Deviations:_ · _Follow-ups:_
+- _Date:_ 2026-12-14
+- _Done:_
+  - Domain package `internal/domain/txn`:
+    - validation for expenses and incomes, transfers and edits (an edit is merged onto the stored transaction and checked again)
+    - the adjustment edit rules
+    - the opaque `(date, id)` cursor and the list filter checks
+  - Categories: list (by kind, with or without archived), create, update and archive.
+    - Two active categories of the same kind can't share a name, ignoring case (migration `00004`).
+    - System categories can't be archived.
+    - A new category goes before "Other" unless told otherwise.
+  - Transactions: create, get, edit and delete.
+    - Every source involved is locked in a fixed order, and categories are locked `FOR SHARE`.
+    - A missing or another user's source or category → 400. Another user's transaction → 404. An archived source or category → 409.
+  - `POST /transfers`. Transfers can be edited (amount, either source, swapping) and deleted.
+  - `GET /transactions`:
+    - every §5.4 filter, with `sourceId` matching either side of a transfer
+    - text search on the note and the category name, treated literally
+    - keyset pagination on (date desc, id desc), page size 50 by default and 200 at most
+  - OpenAPI: 409s for category create, update and archive and for transaction delete, plus 400s for a bad `kind` filter and malformed transaction ids. All generated code was rebuilt.
+  - Tests:
+    - domain table tests
+    - testcontainers HTTP tests for the three acceptance criteria and the balance effects of create, edit (amount, source) and delete
+    - archived sources and categories, adjustments, isolation between users
+    - pagination stability while rows are being written
+    - the code-review and spec-review regressions
+  - Coverage (generated code excluded): domain 97.7%, service 90.7%, Go overall 91.9%.
+- _Decisions:_ ADR-0005. Five entries were added to the Decisions log on 2026-12-14:
+  - an archived source makes its transactions read-only
+  - adjustments can only have their date and note edited
+  - category names are unique per kind
+  - system categories can't be archived
+  - new categories go before "Other"
+- _Deviations:_
+  - The `test-writer` ran while the transactions implementation was already in the working tree. Its tests were re-run against the stubs (the implementation was stashed) before the `test:` commit. The required-date check and its tests were added to the domain after that run.
+  - `/code-review` found a real bug: the backslash escape in text search did nothing. It was first dismissed by mistake, then confirmed by a failing test and fixed.
+  - Two code-review fixes and one spec-review test passed on their first run, because they pin behaviour that already existed:
+    - the `FOR SHARE` category lock (not tested: it needs a timing-dependent race)
+    - the adjustment-on-archived-source test
+  - "Month income and expense totals unchanged" (acceptance criterion 2) is checked through SQL sums and through `GET /transactions?type=…`. The summary endpoints arrive in Phase 4.
+  - Archived categories can still be renamed and recoloured. Only sources are read-only once archived.
+  - `make` is not installed locally, so the `make test`, `make lint` and `make gen` steps were run by hand. golangci-lint ran in Docker.
+- _Follow-ups:_ see §9 (category unarchive endpoint, `pg_trgm` index if Phase 4 measures slow text search).
 
 ---
 
@@ -1006,3 +1047,5 @@ Each one is a single-session phase. Add it to the tracker when you pick it up.
 - [ ] Web client must serialise `/auth/refresh` calls across tabs; concurrent refreshes trip reuse detection (Phase 7, ADR-0004).
 - [ ] CORS allow-list (NFR-06) if the web app is ever served from a different origin than the API (Phase 7).
 - [ ] Replace the bearer requirement on `/internal/jobs/recurring:run` with the `X-Job-Secret` check (Phase 5).
+- [ ] Category unarchive endpoint (`POST /categories/{id}/unarchive`) if archived custom categories need restoring (FR-22).
+- [ ] Measure `GET /transactions?q=` against NFR-05 in Phase 4; add a `pg_trgm` index on note and category name if it is slow (ADR-0005).
