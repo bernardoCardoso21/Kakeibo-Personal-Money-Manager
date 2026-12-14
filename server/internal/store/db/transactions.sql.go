@@ -58,3 +58,207 @@ func (q *Queries) CreateAdjustment(ctx context.Context, arg CreateAdjustmentPara
 	)
 	return i, err
 }
+
+const createTransaction = `-- name: CreateTransaction :one
+INSERT INTO transactions (user_id, type, amount_cents, date, source_id, to_source_id, category_id,
+                          income_kind, adds_to_budget, note)
+VALUES ($1, $2, $3, $4, $5,
+        $6, $7, $8, $9,
+        $10)
+RETURNING id, user_id, type, amount_cents, direction, date, source_id, to_source_id, category_id, income_kind, adds_to_budget, note, recurring_rule_id, occurrence_date, created_at, updated_at
+`
+
+type CreateTransactionParams struct {
+	UserID       uuid.UUID
+	Type         string
+	AmountCents  int64
+	Date         pgtype.Date
+	SourceID     uuid.UUID
+	ToSourceID   uuid.NullUUID
+	CategoryID   uuid.NullUUID
+	IncomeKind   pgtype.Text
+	AddsToBudget bool
+	Note         pgtype.Text
+}
+
+func (q *Queries) CreateTransaction(ctx context.Context, arg CreateTransactionParams) (Transaction, error) {
+	row := q.db.QueryRow(ctx, createTransaction,
+		arg.UserID,
+		arg.Type,
+		arg.AmountCents,
+		arg.Date,
+		arg.SourceID,
+		arg.ToSourceID,
+		arg.CategoryID,
+		arg.IncomeKind,
+		arg.AddsToBudget,
+		arg.Note,
+	)
+	var i Transaction
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Type,
+		&i.AmountCents,
+		&i.Direction,
+		&i.Date,
+		&i.SourceID,
+		&i.ToSourceID,
+		&i.CategoryID,
+		&i.IncomeKind,
+		&i.AddsToBudget,
+		&i.Note,
+		&i.RecurringRuleID,
+		&i.OccurrenceDate,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const deleteTransaction = `-- name: DeleteTransaction :exec
+DELETE FROM transactions
+WHERE user_id = $1 AND id = $2
+`
+
+type DeleteTransactionParams struct {
+	UserID uuid.UUID
+	ID     uuid.UUID
+}
+
+func (q *Queries) DeleteTransaction(ctx context.Context, arg DeleteTransactionParams) error {
+	_, err := q.db.Exec(ctx, deleteTransaction, arg.UserID, arg.ID)
+	return err
+}
+
+const getTransaction = `-- name: GetTransaction :one
+SELECT id, user_id, type, amount_cents, direction, date, source_id, to_source_id, category_id, income_kind, adds_to_budget, note, recurring_rule_id, occurrence_date, created_at, updated_at FROM transactions
+WHERE user_id = $1 AND id = $2
+`
+
+type GetTransactionParams struct {
+	UserID uuid.UUID
+	ID     uuid.UUID
+}
+
+func (q *Queries) GetTransaction(ctx context.Context, arg GetTransactionParams) (Transaction, error) {
+	row := q.db.QueryRow(ctx, getTransaction, arg.UserID, arg.ID)
+	var i Transaction
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Type,
+		&i.AmountCents,
+		&i.Direction,
+		&i.Date,
+		&i.SourceID,
+		&i.ToSourceID,
+		&i.CategoryID,
+		&i.IncomeKind,
+		&i.AddsToBudget,
+		&i.Note,
+		&i.RecurringRuleID,
+		&i.OccurrenceDate,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const lockTransaction = `-- name: LockTransaction :one
+SELECT id, user_id, type, amount_cents, direction, date, source_id, to_source_id, category_id, income_kind, adds_to_budget, note, recurring_rule_id, occurrence_date, created_at, updated_at FROM transactions
+WHERE user_id = $1 AND id = $2
+FOR UPDATE
+`
+
+type LockTransactionParams struct {
+	UserID uuid.UUID
+	ID     uuid.UUID
+}
+
+func (q *Queries) LockTransaction(ctx context.Context, arg LockTransactionParams) (Transaction, error) {
+	row := q.db.QueryRow(ctx, lockTransaction, arg.UserID, arg.ID)
+	var i Transaction
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Type,
+		&i.AmountCents,
+		&i.Direction,
+		&i.Date,
+		&i.SourceID,
+		&i.ToSourceID,
+		&i.CategoryID,
+		&i.IncomeKind,
+		&i.AddsToBudget,
+		&i.Note,
+		&i.RecurringRuleID,
+		&i.OccurrenceDate,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const updateTransaction = `-- name: UpdateTransaction :one
+UPDATE transactions
+SET amount_cents   = $1,
+    date           = $2,
+    source_id      = $3,
+    to_source_id   = $4,
+    category_id    = $5,
+    income_kind    = $6,
+    adds_to_budget = $7,
+    note           = $8,
+    updated_at     = now()
+WHERE user_id = $9 AND id = $10
+RETURNING id, user_id, type, amount_cents, direction, date, source_id, to_source_id, category_id, income_kind, adds_to_budget, note, recurring_rule_id, occurrence_date, created_at, updated_at
+`
+
+type UpdateTransactionParams struct {
+	AmountCents  int64
+	Date         pgtype.Date
+	SourceID     uuid.UUID
+	ToSourceID   uuid.NullUUID
+	CategoryID   uuid.NullUUID
+	IncomeKind   pgtype.Text
+	AddsToBudget bool
+	Note         pgtype.Text
+	UserID       uuid.UUID
+	ID           uuid.UUID
+}
+
+func (q *Queries) UpdateTransaction(ctx context.Context, arg UpdateTransactionParams) (Transaction, error) {
+	row := q.db.QueryRow(ctx, updateTransaction,
+		arg.AmountCents,
+		arg.Date,
+		arg.SourceID,
+		arg.ToSourceID,
+		arg.CategoryID,
+		arg.IncomeKind,
+		arg.AddsToBudget,
+		arg.Note,
+		arg.UserID,
+		arg.ID,
+	)
+	var i Transaction
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Type,
+		&i.AmountCents,
+		&i.Direction,
+		&i.Date,
+		&i.SourceID,
+		&i.ToSourceID,
+		&i.CategoryID,
+		&i.IncomeKind,
+		&i.AddsToBudget,
+		&i.Note,
+		&i.RecurringRuleID,
+		&i.OccurrenceDate,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}

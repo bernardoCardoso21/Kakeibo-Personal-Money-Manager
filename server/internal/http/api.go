@@ -18,6 +18,7 @@ type API struct {
 	Auth         *service.Auth
 	Sources      *service.Sources
 	Categories   *service.Categories
+	Transactions *service.Transactions
 	CookieSecure bool
 }
 

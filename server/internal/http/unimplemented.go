@@ -99,22 +99,6 @@ func (*API) ListTransactions(context.Context, gen.ListTransactionsRequestObject)
 	return nil, errNotImplemented
 }
 
-func (*API) CreateTransaction(context.Context, gen.CreateTransactionRequestObject) (gen.CreateTransactionResponseObject, error) {
-	return nil, errNotImplemented
-}
-
-func (*API) DeleteTransaction(context.Context, gen.DeleteTransactionRequestObject) (gen.DeleteTransactionResponseObject, error) {
-	return nil, errNotImplemented
-}
-
-func (*API) GetTransaction(context.Context, gen.GetTransactionRequestObject) (gen.GetTransactionResponseObject, error) {
-	return nil, errNotImplemented
-}
-
-func (*API) UpdateTransaction(context.Context, gen.UpdateTransactionRequestObject) (gen.UpdateTransactionResponseObject, error) {
-	return nil, errNotImplemented
-}
-
 func (*API) CreateTransfer(context.Context, gen.CreateTransferRequestObject) (gen.CreateTransferResponseObject, error) {
 	return nil, errNotImplemented
 }

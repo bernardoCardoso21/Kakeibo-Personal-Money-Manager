@@ -74,6 +74,9 @@ func NewEntry(in EntryInput) (Txn, error) {
 	if in.Type != Expense && in.Type != Income {
 		return Txn{}, invalid("type", "must be expense or income")
 	}
+	if in.Date.IsZero() {
+		return Txn{}, invalid("date", "is required")
+	}
 	if err := checkAmount(in.Amount); err != nil {
 		return Txn{}, err
 	}
@@ -117,6 +120,9 @@ type TransferInput struct {
 func NewTransfer(in TransferInput) (Txn, error) {
 	if in.From == in.To {
 		return Txn{}, invalid("toSourceId", "must differ from the source")
+	}
+	if in.Date.IsZero() {
+		return Txn{}, invalid("date", "is required")
 	}
 	if err := checkAmount(in.Amount); err != nil {
 		return Txn{}, err
