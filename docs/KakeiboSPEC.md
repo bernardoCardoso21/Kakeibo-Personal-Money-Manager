@@ -1112,7 +1112,7 @@ Each one is a single-session phase. Add it to the tracker when you pick it up.
 - [x] Replace `service.NoExpectedIncome` with the recurrence-based expected income and fill `upcomingRecurring` on `/dashboard` (Phase 5).
 - [ ] Fill `allocatedToGoals` on `/dashboard` from goal contributions (Phase 6).
 - [ ] Cap per-user transaction volume on the public demo (Phase 11): enough maximum-size transactions push period and balance sums past `BIGINT`, and those endpoints return 500 for that user (ADR-0006).
-- [ ] Add `JOB_SECRET` to `.env.example` (blocked for Claude by the `Read(./.env*)` deny rule in Phase 5).
+- [x] Add `JOB_SECRET` to `.env.example` (blocked for Claude by the `Read(./.env*)` deny rule in Phase 5; added by the owner in 9795061).
 - [ ] Test that the dashboard reads expected income in its snapshot (needs a concurrent post; deferred from Phase 4 and 5).
 - [ ] Test that one failing rule doesn't stop `RunDue` posting the others (needs fault injection).
 - [ ] GitHub Actions cron calling `POST /internal/jobs/recurring:run` with `X-Job-Secret` as the Fly.io sleep fallback (Phase 12, ADR-0007).
