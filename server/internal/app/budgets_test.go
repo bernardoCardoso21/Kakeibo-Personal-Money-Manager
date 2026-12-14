@@ -1082,3 +1082,33 @@ func TestBudgetsDashboardNoBudgetWithSpending(t *testing.T) {
 		t.Fatalf("status = %q, want over", mb.Status)
 	}
 }
+
+func TestBudgetsPeriodsOutsideYears1To9999Are400(t *testing.T) {
+	t.Parallel()
+	e := newBudEnvDefault(t)
+	wantProblem(t, e.a("GET", "/summary/day/0000-06-01", nil), 400)
+	wantProblem(t, e.a("GET", "/summary/week/9999-W52", nil), 400)
+	wantProblem(t, e.a("GET", "/summary/month/0000-12", nil), 400)
+	wantStatus(t, e.a("GET", "/summary/week/9999-W51", nil), 200)
+	wantStatus(t, e.a("GET", "/summary/day/9999-12-31", nil), 200)
+}
+
+func TestBudgetsTotalsTooLargeFailInsteadOfWrapping(t *testing.T) {
+	t.Parallel()
+	e := newBudEnvDefault(t)
+	src := e.create("Bank", "bank", cents(0))
+	cat := e.txCat("expense")
+	// Each day's sum fits in int64, the month's does not. Inserted directly: the API caps single amounts.
+	for _, d := range []string{"2026-12-02", "2026-12-03"} {
+		e.exec(`INSERT INTO transactions (user_id, type, amount_cents, date, source_id, category_id)
+		        VALUES ($1, 'expense', 5000000000000000000, $2, $3, $4)`, e.userA, d, src.ID, cat)
+		e.exec(`INSERT INTO transactions (user_id, type, amount_cents, date, source_id, category_id, income_kind, adds_to_budget)
+		        VALUES ($1, 'income', 5000000000000000000, $2, $3, $4, 'extra', true)`, e.userA, d, src.ID, e.txCat("income"))
+	}
+	for _, path := range []string{"/summary/month/2026-12", "/summary/week/2026-W49", "/dashboard", "/budgets/2026-12"} {
+		r := e.a("GET", path, nil)
+		if r.StatusCode == 200 {
+			t.Errorf("%s: status 200 with wrapped totals: %s", path, r.body)
+		}
+	}
+}
