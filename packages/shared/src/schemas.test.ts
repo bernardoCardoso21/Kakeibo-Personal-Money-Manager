@@ -140,6 +140,14 @@ describe('transactionFormSchema', () => {
     expect(regular.addsToBudget).toBe(false);
   });
 
+  it('treats a null income kind (an unselected radio group) as missing', () => {
+    const r = transactionFormSchema.safeParse({ ...base, type: 'income', incomeKind: null });
+    expect(r.success).toBe(false);
+    if (!r.success) {
+      expect(r.error.issues.map((i) => i.message)).toEqual(['Choose regular or extra']);
+    }
+  });
+
   it('never lets a regular income add to the budget', () => {
     const r = transactionFormSchema.parse({
       ...base,
