@@ -112,8 +112,8 @@ func TestNextOccurrence(t *testing.T) {
 		{"daily after leap day", daily(1, "2028-01-01"), "2028-02-29", "2028-03-01", true},
 		{"daily interval 3", daily(3, "2026-01-01"), "2026-01-01", "2026-01-04", true},
 		{"daily interval 3 between occurrences", daily(3, "2026-01-01"), "2026-01-02", "2026-01-04", true},
-		{"daily interval 3 across month end", daily(3, "2026-01-01"), "2026-01-31", "2026-02-02", true},
-		{"daily interval 3 across year end", daily(3, "2026-01-01"), "2026-12-30", "2027-01-01", true},
+		{"daily interval 3 across month end", daily(3, "2026-01-01"), "2026-01-31", "2026-02-03", true},
+		{"daily interval 3 across year end", daily(3, "2026-01-01"), "2026-12-30", "2027-01-02", true},
 
 		{"weekly default weekday from start", weekly(1, 0, "2026-12-16"), "2026-12-16", "2026-12-23", true},
 		{"weekly explicit weekday after start", weekly(2, 1, "2026-12-16"), "2026-12-01", "2026-12-21", true},
