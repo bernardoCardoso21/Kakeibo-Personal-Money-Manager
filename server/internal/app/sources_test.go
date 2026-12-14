@@ -314,7 +314,6 @@ func TestSourcesAdjustDateDefaultsToLocalToday(t *testing.T) {
 	}
 }
 
-
 func TestSourcesAdjustExplicitDateAndNote(t *testing.T) {
 	t.Parallel()
 	e := newSrcEnvDefault(t)
@@ -473,7 +472,7 @@ func TestSourcesUpdate(t *testing.T) {
 	t.Parallel()
 	e := newSrcEnvDefault(t)
 	s := e.create("Old", "bank", cents(1000))
-	e.clock.Advance(time.Hour)
+	e.clock.Advance(time.Minute)
 
 	u := decodeInto[srcSource](t, e.a("PATCH", "/sources/"+s.ID, map[string]any{"name": "New", "color": "#abcdef"}), 200)
 	if u.Name != "New" || u.Color != "#abcdef" || u.Kind != "bank" || u.Balance.AmountCents != 1000 {
@@ -566,7 +565,7 @@ func TestSourcesArchiveUnarchive(t *testing.T) {
 	if ar.Balance.AmountCents != 700 {
 		t.Fatalf("balance = %+v", ar.Balance)
 	}
-	e.clock.Advance(time.Hour)
+	e.clock.Advance(time.Minute)
 	again := decodeInto[srcSource](t, e.a("POST", "/sources/"+s.ID+"/archive", nil), 200)
 	if again.ArchivedAt == nil || !again.ArchivedAt.Equal(*ar.ArchivedAt) {
 		t.Fatalf("archive not idempotent: %v -> %v", ar.ArchivedAt, again.ArchivedAt)
