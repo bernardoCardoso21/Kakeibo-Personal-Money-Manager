@@ -12,7 +12,7 @@ import {
   type TransactionFilters,
 } from '@kakeibo/shared';
 import { ArrowRight, Plus, Trash2 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { errorMessage, FormError } from '@/components/form';
 import { EmptyState, PageHeader } from '@/components/page';
@@ -78,6 +78,18 @@ export function TransactionsPage() {
   }, [items]);
   const today = todayLocal();
 
+  const sentinel = useRef<HTMLDivElement>(null);
+  const { hasNextPage, isFetchingNextPage, fetchNextPage } = list;
+  useEffect(() => {
+    const node = sentinel.current;
+    if (!node || !hasNextPage || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting) && !isFetchingNextPage) void fetchNextPage();
+    });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
+
   async function restore(tx: Transaction) {
     try {
       if (tx.type === 'transfer' && tx.toSourceId) {
@@ -88,10 +100,7 @@ export function TransactionsPage() {
           date: tx.date,
           note: tx.note,
         });
-      } else if (
-        (tx.type === 'expense' || tx.type === 'income') &&
-        tx.categoryId
-      ) {
+      } else if ((tx.type === 'expense' || tx.type === 'income') && tx.categoryId) {
         await createTransaction.mutateAsync({
           type: tx.type,
           amount: tx.amount,
@@ -102,6 +111,9 @@ export function TransactionsPage() {
           addsToBudget: tx.incomeKind === 'extra' ? tx.addsToBudget : undefined,
           note: tx.note,
         });
+      } else {
+        toast.error('This transaction cannot be restored');
+        return;
       }
       toast.success('Transaction restored');
     } catch (error) {
@@ -314,7 +326,7 @@ export function TransactionsPage() {
       </div>
 
       {list.hasNextPage ? (
-        <div className="mt-6 flex justify-center">
+        <div ref={sentinel} className="mt-6 flex justify-center">
           <Button
             variant="outline"
             disabled={list.isFetchingNextPage}

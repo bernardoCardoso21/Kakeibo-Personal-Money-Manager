@@ -1,4 +1,4 @@
-import { Link, Outlet, useNavigate } from '@tanstack/react-router';
+import { Link, Outlet, useLocation, useNavigate } from '@tanstack/react-router';
 import {
   ArrowLeftRight,
   Banknote,
@@ -74,12 +74,13 @@ function SidebarFooter() {
 export function AppShell() {
   const auth = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
     if (auth.status === 'unauthenticated')
-      void navigate({ to: '/login', search: { redirect: '/' } });
-  }, [auth.status, navigate]);
+      void navigate({ to: '/login', search: { redirect: location.href } });
+  }, [auth.status, navigate, location.href]);
 
   return (
     <div className="min-h-dvh md:grid md:grid-cols-[15rem_1fr]">
