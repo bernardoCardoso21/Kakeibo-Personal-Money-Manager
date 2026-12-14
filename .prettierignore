@@ -8,3 +8,4 @@ packages/api-client/src/generated
 docs/KakeiboSPEC.md
 server/internal/http/apispec/openapi.yaml
 server/internal/store/db
+apps/web/src/routeTree.gen.ts
