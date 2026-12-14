@@ -77,14 +77,13 @@ func WeekOf(d time.Time) Week {
 
 func (w Week) String() string { return fmt.Sprintf("%04d-W%02d", w.Year, w.Week) }
 
-// Start is the Monday of the week. January 4 is always in ISO week 1.
+// Start is the Monday of the week; January 4 is always in ISO week 1.
 func (w Week) Start() time.Time {
 	jan4 := time.Date(w.Year, time.January, 4, 0, 0, 0, 0, time.UTC)
 	offset := (int(jan4.Weekday()) + 6) % 7
 	return jan4.AddDate(0, 0, -offset+7*(w.Week-1))
 }
 
-// End is the Sunday of the week (inclusive).
 func (w Week) End() time.Time { return w.Start().AddDate(0, 0, 6) }
 
 func digits(s string) (int, bool) {

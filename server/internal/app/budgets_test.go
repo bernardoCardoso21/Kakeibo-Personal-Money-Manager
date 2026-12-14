@@ -33,7 +33,7 @@ type budExpected struct {
 	calls  []budCall
 }
 
-func (f *budExpected) ExpectedIncome(_ context.Context, userID uuid.UUID, m budget.Month, today time.Time) (int64, error) {
+func (f *budExpected) ExpectedIncome(_ context.Context, _ *db.Queries, userID uuid.UUID, m budget.Month, today time.Time) (int64, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.calls = append(f.calls, budCall{User: userID, Month: m.String(), Today: today.Format("2006-01-02")})

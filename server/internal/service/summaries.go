@@ -59,16 +59,26 @@ const (
 )
 
 type PeriodSummary struct {
-	Kind         PeriodKind
-	Key          string
-	Start, End   time.Time
-	IncomeCents  int64
-	ExpenseCents int64
-	BudgetCents  int64
-	Percent      float64
-	Status       budget.Status
-	ByCategory   []CategoryAmount
-	ByDay        []DayPoint
+	Kind           PeriodKind
+	Key            string
+	Start, End     time.Time
+	IncomeCents    int64
+	ExpenseCents   int64
+	NetCents       int64
+	BudgetCents    int64
+	RemainingCents int64
+	Percent        float64
+	Status         budget.Status
+	ByCategory     []CategoryAmount
+	ByDay          []DayPoint
+}
+
+type MonthBudgetStatus struct {
+	EffectiveCents int64
+	SpentCents     int64
+	RemainingCents int64
+	Percent        float64
+	Status         budget.Status
 }
 
 type Dashboard struct {
@@ -77,8 +87,8 @@ type Dashboard struct {
 	SafeToSpendCents int64
 	NetWorthCents    int64
 	AllocatedCents   int64
-	MonthEffective   int64
-	MonthSpent       int64
+	FreeCents        int64
+	MonthBudget      MonthBudgetStatus
 }
 
 func (s *Summaries) today() time.Time {
@@ -159,6 +169,8 @@ func (s *Summaries) period(ctx context.Context, userID uuid.UUID, kind PeriodKin
 		}
 		return nil
 	})
+	out.NetCents = out.IncomeCents - out.ExpenseCents
+	out.RemainingCents = out.BudgetCents - out.ExpenseCents
 	out.Percent = budget.Percent(out.ExpenseCents, out.BudgetCents)
 	out.Status = budget.StatusOf(out.ExpenseCents, out.BudgetCents)
 	return out, err
@@ -168,11 +180,7 @@ func (s *Summaries) Dashboard(ctx context.Context, userID uuid.UUID) (Dashboard,
 	today := s.today()
 	m := budget.MonthOf(today)
 	out := Dashboard{Today: today}
-	expected, err := s.expected.ExpectedIncome(ctx, userID, m, today)
-	if err != nil {
-		return Dashboard{}, err
-	}
-	err = s.read(ctx, func(q *db.Queries) error {
+	err := s.read(ctx, func(q *db.Queries) error {
 		l, err := loadLedger(ctx, q, userID, m.First(), m.Last())
 		if err != nil {
 			return err
@@ -180,17 +188,29 @@ func (s *Summaries) Dashboard(ctx context.Context, userID uuid.UUID) (Dashboard,
 		if out.NetWorthCents, err = q.NetWorth(ctx, userID); err != nil {
 			return err
 		}
-		var received int64
+		expected, err := s.expected.ExpectedIncome(ctx, q, userID, m, today)
+		if err != nil {
+			return err
+		}
+		var received, spent int64
 		for _, t := range l.days {
 			received += t.IncomeCents
-			out.MonthSpent += t.ExpenseCents
+			spent += t.ExpenseCents
 		}
 		spentToday := l.days[dayKey(today)].ExpenseCents
-		out.MonthEffective = l.effective(m)
-		out.IncomeBar = incomebar.Compute(m, received, expected, out.MonthSpent)
-		out.SafeToSpendCents = budget.SafeToSpendToday(today, out.MonthEffective, out.MonthSpent-spentToday, spentToday)
+		effective := l.effective(m)
+		out.IncomeBar = incomebar.Compute(m, received, expected, spent)
+		out.SafeToSpendCents = budget.SafeToSpendToday(today, effective, spent-spentToday, spentToday)
+		out.MonthBudget = MonthBudgetStatus{
+			EffectiveCents: effective,
+			SpentCents:     spent,
+			RemainingCents: effective - spent,
+			Percent:        budget.Percent(spent, effective),
+			Status:         budget.StatusOf(spent, effective),
+		}
 		return nil
 	})
+	out.FreeCents = out.NetWorthCents - out.AllocatedCents
 	return out, err
 }
 
