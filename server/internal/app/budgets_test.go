@@ -1106,9 +1106,14 @@ func TestBudgetsTotalsTooLargeFailInsteadOfWrapping(t *testing.T) {
 		        VALUES ($1, 'income', 5000000000000000000, $2, $3, $4, 'extra', true)`, e.userA, d, src.ID, e.txCat("income"))
 	}
 	for _, path := range []string{"/summary/month/2026-12", "/summary/week/2026-W49", "/dashboard", "/budgets/2026-12"} {
-		r := e.a("GET", path, nil)
-		if r.StatusCode == 200 {
-			t.Errorf("%s: status 200 with wrapped totals: %s", path, r.body)
-		}
+		wantProblem(t, e.a("GET", path, nil), 500)
+	}
+	wantProblem(t, e.budPut("a", "2026-12", 150000), 500)
+	var n int
+	if err := e.pool.QueryRow(context.Background(), `SELECT count(*) FROM monthly_budgets WHERE user_id = $1`, e.userA).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	if n != 0 {
+		t.Fatalf("failed PUT stored %d budget rows", n)
 	}
 }
