@@ -961,3 +961,73 @@ func TestRecurringCreateRequiresAuth(t *testing.T) {
 		t.Fatalf("status = %d, want 401", resp.StatusCode)
 	}
 }
+
+func TestRecurringArchivedCategoryHoldsPostingUntilRestored(t *testing.T) {
+	t.Parallel()
+	e := newRecEnvDefault(t)
+	custom := e.createCategory("Gym", "expense")
+	r := e.recCreate(recMonthly(e.bank().ID, custom.ID, 15, "2026-12-15"))
+	e.txArchiveCategory(custom.ID)
+
+	e.goTo("2026-12-16")
+	e.wantPosted(0)
+	recWantNext(t, e.recGet(r.ID), "2026-12-15")
+	if len(e.ruleTxs(r.ID)) != 0 {
+		t.Fatal("posted onto an archived category")
+	}
+}
+
+func TestRecurringUpdateOntoArchivedReferencesIsConflict(t *testing.T) {
+	t.Parallel()
+	e := newRecEnvDefault(t)
+	r := e.recCreate(recMonthly(e.bank().ID, e.expenseCat(), 20, "2026-12-20"))
+	closed := e.create("Old", "bank", nil)
+	e.txArchiveSource(closed.ID)
+	wantProblem(t, e.a("PATCH", "/recurring/"+r.ID, map[string]any{"sourceId": closed.ID}), 409)
+
+	custom := e.createCategory("Gym", "expense")
+	e.txArchiveCategory(custom.ID)
+	wantProblem(t, e.a("PATCH", "/recurring/"+r.ID, map[string]any{"categoryId": custom.ID}), 409)
+}
+
+func TestRecurringScheduleChangeKeepsHeldOccurrencesDue(t *testing.T) {
+	t.Parallel()
+	e := newRecEnvDefault(t)
+	src := e.bank()
+	r := e.recCreate(recMonthly(src.ID, e.expenseCat(), 15, "2026-12-15"))
+	e.txArchiveSource(src.ID)
+	e.goTo("2027-01-16")
+	e.wantPosted(0)
+
+	recWantNext(t, e.recPatch(r.ID, map[string]any{"dayOfMonth": 20}), "2026-12-15")
+	wantStatus(t, e.a("POST", "/sources/"+src.ID+"/unarchive", nil), 200)
+	e.wantPosted(1)
+	recWantDates(t, "dates", e.ruleTxDates(r.ID), "2026-12-20")
+	recWantNext(t, e.recGet(r.ID), "2027-01-20")
+}
+
+func TestRecurringExpectedIncomeIncludesHeldOccurrences(t *testing.T) {
+	t.Parallel()
+	e := newRecEnvDefault(t)
+	src := e.bank()
+	e.incomeRule(src.ID, 10000, "2026-12-14")
+	e.txArchiveSource(src.ID)
+	e.goTo("2026-12-22")
+	e.wantPosted(0)
+
+	bar := e.dashboard().IncomeBar
+	budWantMoney(t, "received", bar.Received, 10000)
+	budWantMoney(t, "expected", bar.Expected, 20000)
+}
+
+func TestRecurringUpcomingHonoursInterval(t *testing.T) {
+	t.Parallel()
+	e := newRecEnvDefault(t)
+	e.recCreate(map[string]any{
+		"type": "expense", "amount": eur(500), "sourceId": e.bank().ID, "categoryId": e.expenseCat(),
+		"frequency": "weekly", "interval": 2, "weekday": 1, "startDate": "2026-12-14",
+	})
+	if got, want := e.upcomingDates("?days=30"), []string{"2026-12-28", "2027-01-11"}; !slices.Equal(got, want) {
+		t.Fatalf("upcoming = %v, want %v", got, want)
+	}
+}
