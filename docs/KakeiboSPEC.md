@@ -113,7 +113,7 @@ Status legend: `⬜ Not started` · `🟡 In progress` · `✅ Done` · `⛔ Blo
 | 1 | API contract, DB schema & codegen | ✅ Done | 2026-12-13 | ADR-0003 |
 | 2 | Auth + Money Sources | ✅ Done | 2026-12-14 | ADR-0004 |
 | 3 | Categories + Transactions (expenses, incomes, transfers) | ✅ Done | 2026-12-14 | ADR-0005 |
-| 4 | Budgets, period summaries & income bar | ⬜ Not started | — | |
+| 4 | Budgets, period summaries & income bar | 🟡 In progress | 2026-12-14 | |
 | 5 | Recurring transactions + scheduler | ⬜ Not started | — | |
 | 6 | Savings goals | ⬜ Not started | — | |
 | 7 | Web app — foundation & CRUD screens | ⬜ Not started | — | |
