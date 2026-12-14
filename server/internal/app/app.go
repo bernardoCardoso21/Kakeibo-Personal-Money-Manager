@@ -13,15 +13,14 @@ import (
 )
 
 type Options struct {
-	JWTSecret    []byte
-	CookieSecure bool
-	Location     *time.Location // default Europe/Lisbon
-	Now          func() time.Time
-	AccessTTL    time.Duration // default 15 minutes
-	RefreshTTL   time.Duration // default 30 days
-	LoginLimit   int           // attempts per LoginWindow per client IP; default 5
-	LoginWindow  time.Duration // default 1 minute
-	// ExpectedIncome feeds the income bar's projected segment; default none until Phase 5.
+	JWTSecret      []byte
+	CookieSecure   bool
+	Location       *time.Location // default Europe/Lisbon
+	Now            func() time.Time
+	AccessTTL      time.Duration // default 15 minutes
+	RefreshTTL     time.Duration // default 30 days
+	LoginLimit     int           // attempts per LoginWindow per client IP; default 5
+	LoginWindow    time.Duration // default 1 minute
 	ExpectedIncome service.ExpectedIncome
 }
 

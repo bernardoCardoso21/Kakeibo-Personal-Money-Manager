@@ -1,4 +1,3 @@
-// Package budget implements the budget formulas of SPEC §4.3. Amounts are int64 cents.
 package budget
 
 import "time"
@@ -60,16 +59,6 @@ func DailyBudgets(m Month, effectiveCents int64) []int64 {
 	}
 	out[n-1] += effectiveCents - each*int64(n)
 	return out
-}
-
-func DailyBudget(d time.Time, effectiveCents int64) int64 {
-	m := MonthOf(d)
-	n := int64(m.Days())
-	each := effectiveCents / n
-	if d.Day() == int(n) {
-		return effectiveCents - each*(n-1)
-	}
-	return each
 }
 
 // RangeBudget sums daily_budget(d) for every d in [from, to] inclusive, using each day's own month.

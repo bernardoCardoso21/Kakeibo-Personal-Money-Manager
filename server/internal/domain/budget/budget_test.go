@@ -204,33 +204,6 @@ func TestDailyBudgetsExtraIncomeRecomputed(t *testing.T) {
 	}
 }
 
-func TestDailyBudget(t *testing.T) {
-	tests := []struct {
-		name      string
-		d         time.Time
-		effective int64
-		want      int64
-	}{
-		{"first day", date(2026, 12, 1), 150000, 4838},
-		{"mid month", date(2026, 12, 15), 150000, 4838},
-		{"last day includes remainder", date(2026, 12, 31), 150000, 4860},
-		{"100 over 31 first", date(2026, 1, 1), 100, 3},
-		{"100 over 31 last", date(2026, 1, 31), 100, 10},
-		{"feb last day", date(2026, 2, 28), 100000, 100000 - 3571*27},
-		{"leap feb 28th not last", date(2024, 2, 28), 100000, 3448},
-		{"leap feb last day", date(2024, 2, 29), 100000, 100000 - 3448*28},
-		{"30-day month last", date(2026, 4, 30), 10001, 333 + 10001 - 333*30},
-		{"zero", date(2026, 4, 30), 0, 0},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := budget.DailyBudget(tt.d, tt.effective); got != tt.want {
-				t.Fatalf("got %d, want %d", got, tt.want)
-			}
-		})
-	}
-}
-
 func TestRangeBudget(t *testing.T) {
 	dec := mo(2026, time.December)
 	jan := mo(2027, time.January)

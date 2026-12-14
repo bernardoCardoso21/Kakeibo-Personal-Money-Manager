@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/google/uuid"
@@ -15,7 +16,6 @@ import (
 	"github.com/BernardoCardoso/kakeibo/server/internal/store/db"
 )
 
-// Summaries serves budgets, period summaries and the dashboard (SPEC §4.3, §4.4).
 type Summaries struct {
 	pool     *pgxpool.Pool
 	now      func() time.Time
@@ -103,12 +103,22 @@ func (s *Summaries) PutBudget(ctx context.Context, userID uuid.UUID, m budget.Mo
 	if amount.IsNegative() {
 		return MonthBudget{}, &ValidationError{"amount.amountCents", "must not be negative"}
 	}
-	if _, err := db.New(s.pool).UpsertMonthlyBudget(ctx, db.UpsertMonthlyBudgetParams{
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return MonthBudget{}, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	q := db.New(tx)
+	if _, err := q.UpsertMonthlyBudget(ctx, db.UpsertMonthlyBudgetParams{
 		UserID: userID, Month: pgDate(m.First()), AmountCents: amount.Cents(),
 	}); err != nil {
 		return MonthBudget{}, err
 	}
-	return s.GetBudget(ctx, userID, m)
+	l, err := loadLedger(ctx, q, userID, m.First(), m.Last())
+	if err != nil {
+		return MonthBudget{}, err
+	}
+	return l.monthBudget(m), tx.Commit(ctx)
 }
 
 func (s *Summaries) GetBudget(ctx context.Context, userID uuid.UUID, m budget.Month) (MonthBudget, error) {
@@ -125,6 +135,9 @@ func (s *Summaries) GetBudget(ctx context.Context, userID uuid.UUID, m budget.Mo
 }
 
 func (s *Summaries) Day(ctx context.Context, userID uuid.UUID, d time.Time) (PeriodSummary, error) {
+	if y := d.Year(); y < 1 || y > 9999 {
+		return PeriodSummary{}, &ValidationError{"date", "year must be 0001 to 9999"}
+	}
 	return s.period(ctx, userID, PeriodDay, d.Format(time.DateOnly), d, d)
 }
 
@@ -149,17 +162,20 @@ func (s *Summaries) period(ctx context.Context, userID uuid.UUID, kind PeriodKin
 		if err != nil {
 			return err
 		}
+		daily := map[budget.Month][]int64{}
 		for d := from; !d.After(to); d = d.AddDate(0, 0, 1) {
-			t := l.days[dayKey(d)]
-			p := DayPoint{
-				Date: d, IncomeCents: t.IncomeCents, ExpenseCents: t.ExpenseCents,
-				BudgetCents: budget.DailyBudget(d, l.effective(budget.MonthOf(d))),
+			m := budget.MonthOf(d)
+			if daily[m] == nil {
+				daily[m] = budget.DailyBudgets(m, l.effective(m))
 			}
-			out.IncomeCents += p.IncomeCents
-			out.ExpenseCents += p.ExpenseCents
-			out.BudgetCents += p.BudgetCents
-			out.ByDay = append(out.ByDay, p)
+			t := l.days[dayKey(d)]
+			out.IncomeCents += t.IncomeCents
+			out.ExpenseCents += t.ExpenseCents
+			out.ByDay = append(out.ByDay, DayPoint{
+				Date: d, IncomeCents: t.IncomeCents, ExpenseCents: t.ExpenseCents, BudgetCents: daily[m][d.Day()-1],
+			})
 		}
+		out.BudgetCents = budget.RangeBudget(from, to, l.effective)
 		out.ByCategory = make([]CategoryAmount, len(cats))
 		for i, c := range cats {
 			out.ByCategory[i] = CategoryAmount{
@@ -192,11 +208,7 @@ func (s *Summaries) Dashboard(ctx context.Context, userID uuid.UUID) (Dashboard,
 		if err != nil {
 			return err
 		}
-		var received, spent int64
-		for _, t := range l.days {
-			received += t.IncomeCents
-			spent += t.ExpenseCents
-		}
+		received, spent := l.months[m].income, l.months[m].expense
 		spentToday := l.days[dayKey(today)].ExpenseCents
 		effective := l.effective(m)
 		out.IncomeBar = incomebar.Compute(m, received, expected, spent)
@@ -227,12 +239,21 @@ func (s *Summaries) read(ctx context.Context, fn func(*db.Queries) error) error 
 	return tx.Commit(ctx)
 }
 
-// ledger holds the set budgets and the daily totals of every whole month touching a period,
+// errTotalsTooLarge stops a month whose totals pass 10^18 cents. Single amounts are capped at 10^15,
+// but their sums are not; below this bound every sum and difference over a period (at most two
+// months) fits in int64, so figures fail loudly instead of wrapping.
+var errTotalsTooLarge = errors.New("summaries: a month's totals exceed 10^18 cents")
+
+const maxMonthTotalCents = 1_000_000_000_000_000_000
+
+type monthTotals struct{ income, expense, extra int64 }
+
+// ledger holds the totals of every whole month touching a period,
 // because a month's effective budget depends on all of that month's extra income.
 type ledger struct {
-	set   []budget.SetBudget
-	days  map[string]db.DailyTotalsRow
-	extra map[budget.Month]int64
+	set    []budget.SetBudget
+	days   map[string]db.DailyTotalsRow
+	months map[budget.Month]monthTotals
 }
 
 func loadLedger(ctx context.Context, q *db.Queries, userID uuid.UUID, from, to time.Time) (ledger, error) {
@@ -242,9 +263,9 @@ func loadLedger(ctx context.Context, q *db.Queries, userID uuid.UUID, from, to t
 		return ledger{}, err
 	}
 	l := ledger{
-		set:   make([]budget.SetBudget, len(rows)),
-		days:  map[string]db.DailyTotalsRow{},
-		extra: map[budget.Month]int64{},
+		set:    make([]budget.SetBudget, len(rows)),
+		days:   map[string]db.DailyTotalsRow{},
+		months: map[budget.Month]monthTotals{},
 	}
 	for i, r := range rows {
 		l.set[i] = budget.SetBudget{Month: budget.MonthOf(r.Month.Time), Cents: r.AmountCents}
@@ -254,7 +275,16 @@ func loadLedger(ctx context.Context, q *db.Queries, userID uuid.UUID, from, to t
 		return ledger{}, err
 	}
 	for _, t := range totals {
-		l.extra[budget.MonthOf(t.Date.Time)] += t.ExtraBudgetCents
+		m := budget.MonthOf(t.Date.Time)
+		mt := l.months[m]
+		var ok1, ok2, ok3 bool
+		mt.income, ok1 = addBounded(mt.income, t.IncomeCents)
+		mt.expense, ok2 = addBounded(mt.expense, t.ExpenseCents)
+		mt.extra, ok3 = addBounded(mt.extra, t.ExtraBudgetCents)
+		if !ok1 || !ok2 || !ok3 {
+			return ledger{}, errTotalsTooLarge
+		}
+		l.months[m] = mt
 		if !t.Date.Time.Before(from) && !t.Date.Time.After(to) {
 			l.days[dayKey(t.Date.Time)] = t
 		}
@@ -264,7 +294,15 @@ func loadLedger(ctx context.Context, q *db.Queries, userID uuid.UUID, from, to t
 
 func (l ledger) monthBudget(m budget.Month) MonthBudget {
 	base := budget.BaseBudget(m, l.set)
-	return MonthBudget{Month: m, Base: base, ExtraCents: l.extra[m], EffectiveCents: budget.Effective(base.Cents, l.extra[m])}
+	extra := l.months[m].extra
+	return MonthBudget{Month: m, Base: base, ExtraCents: extra, EffectiveCents: budget.Effective(base.Cents, extra)}
+}
+
+func addBounded(a, b int64) (int64, bool) {
+	if b > maxMonthTotalCents-a {
+		return 0, false
+	}
+	return a + b, true
 }
 
 func (l ledger) effective(m budget.Month) int64 { return l.monthBudget(m).EffectiveCents }

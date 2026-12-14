@@ -1,4 +1,3 @@
-// Package incomebar implements the income bar of SPEC §4.4. Amounts are int64 cents.
 package incomebar
 
 import "github.com/BernardoCardoso/kakeibo/server/internal/domain/budget"

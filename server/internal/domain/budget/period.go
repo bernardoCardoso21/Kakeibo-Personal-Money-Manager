@@ -24,7 +24,7 @@ func ParseMonth(s string) (Month, error) {
 	}
 	y, okY := digits(s[:4])
 	m, okM := digits(s[5:])
-	if !okY || !okM || m < 1 || m > 12 {
+	if !okY || !okM || y < 1 || m < 1 || m > 12 {
 		return Month{}, ErrInvalidMonth
 	}
 	return Month{Year: y, Month: time.Month(m)}, nil
@@ -48,7 +48,6 @@ func (m Month) Before(o Month) bool {
 	return m.Year < o.Year || (m.Year == o.Year && m.Month < o.Month)
 }
 
-// Week is an ISO 8601 week (Monday start).
 type Week struct {
 	Year int
 	Week int
@@ -64,7 +63,7 @@ func ParseWeek(s string) (Week, error) {
 		return Week{}, ErrInvalidWeek
 	}
 	w := Week{Year: y, Week: n}
-	if WeekOf(w.Start()) != w {
+	if WeekOf(w.Start()) != w || w.Start().Year() < 1 || w.End().Year() > 9999 {
 		return Week{}, ErrInvalidWeek
 	}
 	return w, nil
