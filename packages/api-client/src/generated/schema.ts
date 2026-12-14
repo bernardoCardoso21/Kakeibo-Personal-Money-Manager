@@ -235,7 +235,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Archive a category */
+        /**
+         * Archive a category
+         * @description System categories cannot be archived (409).
+         */
         post: operations["archiveCategory"];
         delete?: never;
         options?: never;
@@ -1690,6 +1693,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     listTransactions: {

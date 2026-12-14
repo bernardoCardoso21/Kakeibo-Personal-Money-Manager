@@ -16,7 +16,7 @@ const archiveCategory = `-- name: ArchiveCategory :one
 UPDATE categories
 SET archived_at = COALESCE(archived_at, now()),
     updated_at  = now()
-WHERE user_id = $1 AND id = $2
+WHERE user_id = $1 AND id = $2 AND NOT is_system
 RETURNING id, user_id, name, kind, color, icon, is_system, archived_at, sort_order, created_at, updated_at
 `
 
@@ -49,7 +49,7 @@ INSERT INTO categories (user_id, name, kind, color, icon, sort_order)
 VALUES ($1, $2, $3,
         COALESCE($4::text, '#64748b'), COALESCE($5::text, 'tag'),
         COALESCE($6::integer,
-                 (SELECT COALESCE(MAX(sort_order), 0) + 10 FROM categories
+                 (SELECT COALESCE(MAX(sort_order) FILTER (WHERE sort_order < 999), 0) + 10 FROM categories
                   WHERE user_id = $1 AND kind = $3)))
 RETURNING id, user_id, name, kind, color, icon, is_system, archived_at, sort_order, created_at, updated_at
 `
@@ -162,6 +162,36 @@ func (q *Queries) ListCategories(ctx context.Context, arg ListCategoriesParams) 
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockCategoryShare = `-- name: LockCategoryShare :one
+SELECT id, user_id, name, kind, color, icon, is_system, archived_at, sort_order, created_at, updated_at FROM categories
+WHERE user_id = $1 AND id = $2
+FOR SHARE
+`
+
+type LockCategoryShareParams struct {
+	UserID uuid.UUID
+	ID     uuid.UUID
+}
+
+func (q *Queries) LockCategoryShare(ctx context.Context, arg LockCategoryShareParams) (Category, error) {
+	row := q.db.QueryRow(ctx, lockCategoryShare, arg.UserID, arg.ID)
+	var i Category
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Name,
+		&i.Kind,
+		&i.Color,
+		&i.Icon,
+		&i.IsSystem,
+		&i.ArchivedAt,
+		&i.SortOrder,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
 }
 
 const updateCategory = `-- name: UpdateCategory :one

@@ -14,7 +14,7 @@ INSERT INTO categories (user_id, name, kind, color, icon, sort_order)
 VALUES (sqlc.arg(user_id), sqlc.arg(name), sqlc.arg(kind),
         COALESCE(sqlc.narg(color)::text, '#64748b'), COALESCE(sqlc.narg(icon)::text, 'tag'),
         COALESCE(sqlc.narg(sort_order)::integer,
-                 (SELECT COALESCE(MAX(sort_order), 0) + 10 FROM categories
+                 (SELECT COALESCE(MAX(sort_order) FILTER (WHERE sort_order < 999), 0) + 10 FROM categories
                   WHERE user_id = sqlc.arg(user_id) AND kind = sqlc.arg(kind))))
 RETURNING *;
 
@@ -32,5 +32,10 @@ RETURNING *;
 UPDATE categories
 SET archived_at = COALESCE(archived_at, now()),
     updated_at  = now()
-WHERE user_id = sqlc.arg(user_id) AND id = sqlc.arg(id)
+WHERE user_id = sqlc.arg(user_id) AND id = sqlc.arg(id) AND NOT is_system
 RETURNING *;
+
+-- name: LockCategoryShare :one
+SELECT * FROM categories
+WHERE user_id = sqlc.arg(user_id) AND id = sqlc.arg(id)
+FOR SHARE;

@@ -94,7 +94,14 @@ func (s *Categories) Update(ctx context.Context, userID, id uuid.UUID, f Categor
 }
 
 func (s *Categories) Archive(ctx context.Context, userID, id uuid.UUID) (db.Category, error) {
-	c, err := db.New(s.pool).ArchiveCategory(ctx, db.ArchiveCategoryParams{UserID: userID, ID: id})
+	q := db.New(s.pool)
+	c, err := q.ArchiveCategory(ctx, db.ArchiveCategoryParams{UserID: userID, ID: id})
+	if errors.Is(err, pgx.ErrNoRows) {
+		if _, err := q.GetCategory(ctx, db.GetCategoryParams{UserID: userID, ID: id}); err != nil {
+			return db.Category{}, categoryError(err)
+		}
+		return db.Category{}, &ConflictError{"System categories cannot be archived."}
+	}
 	return c, categoryError(err)
 }
 

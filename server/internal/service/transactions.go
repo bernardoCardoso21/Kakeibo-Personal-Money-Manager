@@ -96,7 +96,7 @@ func (s *Transactions) Update(ctx context.Context, userID, id uuid.UUID, p txn.P
 		if err := lockSources(ctx, q, userID, sourcesOf(cur), sourcesOf(next)); err != nil {
 			return err
 		}
-		if p.CategoryID != nil {
+		if p.CategoryID != nil && (cur.CategoryID == nil || *cur.CategoryID != *p.CategoryID) {
 			if err := checkCategory(ctx, q, userID, next); err != nil {
 				return err
 			}
@@ -183,7 +183,7 @@ func checkCategory(ctx context.Context, q *db.Queries, userID uuid.UUID, t txn.T
 	if t.CategoryID == nil {
 		return nil
 	}
-	c, err := q.GetCategory(ctx, db.GetCategoryParams{UserID: userID, ID: *t.CategoryID})
+	c, err := q.LockCategoryShare(ctx, db.LockCategoryShareParams{UserID: userID, ID: *t.CategoryID})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return &ValidationError{"categoryId", "does not exist"}
 	}
@@ -259,7 +259,7 @@ type Page struct {
 	NextCursor *string
 }
 
-var likeEscaper = strings.NewReplacer(`\`, `\`, `%`, `\%`, `_`, `\_`)
+var likeEscaper = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
 
 // List returns one page in (date desc, id desc) order, keyed on the last row of the previous page.
 func (s *Transactions) List(ctx context.Context, userID uuid.UUID, lq ListQuery) (Page, error) {
