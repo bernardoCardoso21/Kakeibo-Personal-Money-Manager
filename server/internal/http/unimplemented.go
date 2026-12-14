@@ -99,38 +99,6 @@ func (*API) ResumeRecurringRule(context.Context, gen.ResumeRecurringRuleRequestO
 	return nil, errNotImplemented
 }
 
-func (*API) ListSources(context.Context, gen.ListSourcesRequestObject) (gen.ListSourcesResponseObject, error) {
-	return nil, errNotImplemented
-}
-
-func (*API) CreateSource(context.Context, gen.CreateSourceRequestObject) (gen.CreateSourceResponseObject, error) {
-	return nil, errNotImplemented
-}
-
-func (*API) DeleteSource(context.Context, gen.DeleteSourceRequestObject) (gen.DeleteSourceResponseObject, error) {
-	return nil, errNotImplemented
-}
-
-func (*API) GetSource(context.Context, gen.GetSourceRequestObject) (gen.GetSourceResponseObject, error) {
-	return nil, errNotImplemented
-}
-
-func (*API) UpdateSource(context.Context, gen.UpdateSourceRequestObject) (gen.UpdateSourceResponseObject, error) {
-	return nil, errNotImplemented
-}
-
-func (*API) AdjustSource(context.Context, gen.AdjustSourceRequestObject) (gen.AdjustSourceResponseObject, error) {
-	return nil, errNotImplemented
-}
-
-func (*API) ArchiveSource(context.Context, gen.ArchiveSourceRequestObject) (gen.ArchiveSourceResponseObject, error) {
-	return nil, errNotImplemented
-}
-
-func (*API) UnarchiveSource(context.Context, gen.UnarchiveSourceRequestObject) (gen.UnarchiveSourceResponseObject, error) {
-	return nil, errNotImplemented
-}
-
 func (*API) GetDaySummary(context.Context, gen.GetDaySummaryRequestObject) (gen.GetDaySummaryResponseObject, error) {
 	return nil, errNotImplemented
 }

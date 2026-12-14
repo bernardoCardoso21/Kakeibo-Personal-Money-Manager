@@ -16,6 +16,7 @@ const refreshCookie = "kakeibo_refresh"
 // API implements the generated strict server. Handlers decode, call a service and map the result.
 type API struct {
 	Auth         *service.Auth
+	Sources      *service.Sources
 	CookieSecure bool
 }
 

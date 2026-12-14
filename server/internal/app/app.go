@@ -60,6 +60,7 @@ func New(pool *pgxpool.Pool, opts Options) (http.Handler, error) {
 	return apphttp.NewRouter(apphttp.Deps{
 		API: &apphttp.API{
 			Auth:         service.NewAuth(pool, tokens, opts.RefreshTTL, opts.Now),
+			Sources:      service.NewSources(pool, opts.Now, opts.Location),
 			CookieSecure: opts.CookieSecure,
 		},
 		Tokens: tokens,

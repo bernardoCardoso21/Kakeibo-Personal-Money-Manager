@@ -9,7 +9,56 @@ import (
 	"context"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
+
+const createSource = `-- name: CreateSource :one
+INSERT INTO sources (user_id, name, kind, opening_balance_cents, color, icon)
+VALUES ($1, $2, $3, $4,
+        COALESCE($5::text, '#64748b'), COALESCE($6::text, 'wallet'))
+RETURNING id
+`
+
+type CreateSourceParams struct {
+	UserID              uuid.UUID
+	Name                string
+	Kind                string
+	OpeningBalanceCents int64
+	Color               pgtype.Text
+	Icon                pgtype.Text
+}
+
+func (q *Queries) CreateSource(ctx context.Context, arg CreateSourceParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, createSource,
+		arg.UserID,
+		arg.Name,
+		arg.Kind,
+		arg.OpeningBalanceCents,
+		arg.Color,
+		arg.Icon,
+	)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
+const deleteSource = `-- name: DeleteSource :execrows
+DELETE FROM sources
+WHERE user_id = $1 AND id = $2
+`
+
+type DeleteSourceParams struct {
+	UserID uuid.UUID
+	ID     uuid.UUID
+}
+
+func (q *Queries) DeleteSource(ctx context.Context, arg DeleteSourceParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteSource, arg.UserID, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
 
 const getSource = `-- name: GetSource :one
 SELECT s.id, s.user_id, s.name, s.kind, s.opening_balance_cents, s.currency, s.color, s.icon, s.archived_at, s.created_at, s.updated_at, b.balance_cents
@@ -98,4 +147,97 @@ func (q *Queries) ListSources(ctx context.Context, arg ListSourcesParams) ([]Lis
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockSource = `-- name: LockSource :one
+SELECT archived_at FROM sources
+WHERE user_id = $1 AND id = $2
+FOR UPDATE
+`
+
+type LockSourceParams struct {
+	UserID uuid.UUID
+	ID     uuid.UUID
+}
+
+func (q *Queries) LockSource(ctx context.Context, arg LockSourceParams) (pgtype.Timestamptz, error) {
+	row := q.db.QueryRow(ctx, lockSource, arg.UserID, arg.ID)
+	var archived_at pgtype.Timestamptz
+	err := row.Scan(&archived_at)
+	return archived_at, err
+}
+
+const setSourceArchived = `-- name: SetSourceArchived :execrows
+UPDATE sources
+SET archived_at = CASE WHEN $1::boolean THEN COALESCE(archived_at, now()) END,
+    updated_at  = now()
+WHERE user_id = $2 AND id = $3
+`
+
+type SetSourceArchivedParams struct {
+	Archived bool
+	UserID   uuid.UUID
+	ID       uuid.UUID
+}
+
+func (q *Queries) SetSourceArchived(ctx context.Context, arg SetSourceArchivedParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setSourceArchived, arg.Archived, arg.UserID, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const sourceBalance = `-- name: SourceBalance :one
+SELECT balance_cents FROM source_balances
+WHERE user_id = $1 AND source_id = $2
+`
+
+type SourceBalanceParams struct {
+	UserID uuid.UUID
+	ID     uuid.UUID
+}
+
+func (q *Queries) SourceBalance(ctx context.Context, arg SourceBalanceParams) (int64, error) {
+	row := q.db.QueryRow(ctx, sourceBalance, arg.UserID, arg.ID)
+	var balance_cents int64
+	err := row.Scan(&balance_cents)
+	return balance_cents, err
+}
+
+const updateSource = `-- name: UpdateSource :execrows
+UPDATE sources
+SET name                  = COALESCE($1::text, name),
+    kind                  = COALESCE($2::text, kind),
+    opening_balance_cents = COALESCE($3::bigint, opening_balance_cents),
+    color                 = COALESCE($4::text, color),
+    icon                  = COALESCE($5::text, icon),
+    updated_at            = now()
+WHERE user_id = $6 AND id = $7
+`
+
+type UpdateSourceParams struct {
+	Name                pgtype.Text
+	Kind                pgtype.Text
+	OpeningBalanceCents pgtype.Int8
+	Color               pgtype.Text
+	Icon                pgtype.Text
+	UserID              uuid.UUID
+	ID                  uuid.UUID
+}
+
+func (q *Queries) UpdateSource(ctx context.Context, arg UpdateSourceParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateSource,
+		arg.Name,
+		arg.Kind,
+		arg.OpeningBalanceCents,
+		arg.Color,
+		arg.Icon,
+		arg.UserID,
+		arg.ID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
