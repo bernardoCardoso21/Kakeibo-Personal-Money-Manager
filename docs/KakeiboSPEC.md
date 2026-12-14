@@ -948,6 +948,9 @@ Each one is a single-session phase. Add it to the tracker when you pick it up.
 | 2026-12-11 | Only the month budget is set; week and day are derived | One number to maintain | — |
 | 2026-12-11 | Hosting: Fly.io + Neon, Terraform + GitHub Actions | ~€0–5/month, IaC for the portfolio | — |
 | 2026-12-13 | Adjustments: positive amount + `direction`; UUID keys; system categories seeded by trigger | One sign rule for every sum; IDs can't be guessed; every user gets the §4.6 set | ADR-0003 |
+| 2026-12-14 | Access tokens: `golang-jwt/jwt/v5`, HS256 only | De-facto standard; algorithm pinned to block `alg` confusion | ADR-0004 |
+| 2026-12-14 | Login rate limit keys on `Fly-Client-IP`, else `RemoteAddr`; `X-Forwarded-For` ignored | Fly.io sets that header; XFF is client-spoofable | ADR-0004 |
+| 2026-12-14 | Adjusting an archived source returns 409 | Archived sources are read-only history | ADR-0004 |
 
 ---
 
