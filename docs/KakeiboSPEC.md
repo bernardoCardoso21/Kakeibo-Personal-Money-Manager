@@ -585,11 +585,11 @@ GET    /healthz   GET /readyz   GET /docs   GET /openapi.yaml
 **Goal:** full transaction management with correct effects on balances.
 
 **Tasks**
-- [ ] Categories: list (filter by kind, include archived?), create, rename/recolour, archive. System categories can be renamed but not deleted.
-- [ ] Transactions CRUD (expense, income with `income_kind`, `adds_to_budget`), validated against §4.1.
-- [ ] `POST /transfers` (validates that the two sources differ and that neither is archived).
-- [ ] List endpoint with all filters from §5.4, **cursor pagination** (date desc, id desc), and text search on note and category name.
-- [ ] Domain tests for the validation rules. Integration tests that check balances after create, update (changing amount or source) and delete.
+- [x] Categories: list (filter by kind, include archived?), create, rename/recolour, archive. System categories can be renamed but not deleted.
+- [x] Transactions CRUD (expense, income with `income_kind`, `adds_to_budget`), validated against §4.1.
+- [x] `POST /transfers` (validates that the two sources differ and that neither is archived).
+- [x] List endpoint with all filters from §5.4, **cursor pagination** (date desc, id desc), and text search on note and category name.
+- [x] Domain tests for the validation rules. Integration tests that check balances after create, update (changing amount or source) and delete.
 
 **Acceptance criteria**
 - Expense €12.50 from Bank 1 → Bank 1 balance −1250. Edit it to €10 on Bank 2 → Bank 1 is restored, Bank 2 −1000.
