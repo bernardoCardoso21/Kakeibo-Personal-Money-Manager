@@ -7,18 +7,6 @@ import (
 )
 
 // Operations from later phases. Remove a method here when its phase implements it.
-func (*API) GetBudget(context.Context, gen.GetBudgetRequestObject) (gen.GetBudgetResponseObject, error) {
-	return nil, errNotImplemented
-}
-
-func (*API) PutBudget(context.Context, gen.PutBudgetRequestObject) (gen.PutBudgetResponseObject, error) {
-	return nil, errNotImplemented
-}
-
-func (*API) GetDashboard(context.Context, gen.GetDashboardRequestObject) (gen.GetDashboardResponseObject, error) {
-	return nil, errNotImplemented
-}
-
 func (*API) ListGoals(context.Context, gen.ListGoalsRequestObject) (gen.ListGoalsResponseObject, error) {
 	return nil, errNotImplemented
 }
@@ -80,17 +68,5 @@ func (*API) PauseRecurringRule(context.Context, gen.PauseRecurringRuleRequestObj
 }
 
 func (*API) ResumeRecurringRule(context.Context, gen.ResumeRecurringRuleRequestObject) (gen.ResumeRecurringRuleResponseObject, error) {
-	return nil, errNotImplemented
-}
-
-func (*API) GetDaySummary(context.Context, gen.GetDaySummaryRequestObject) (gen.GetDaySummaryResponseObject, error) {
-	return nil, errNotImplemented
-}
-
-func (*API) GetMonthSummary(context.Context, gen.GetMonthSummaryRequestObject) (gen.GetMonthSummaryResponseObject, error) {
-	return nil, errNotImplemented
-}
-
-func (*API) GetWeekSummary(context.Context, gen.GetWeekSummaryRequestObject) (gen.GetWeekSummaryResponseObject, error) {
 	return nil, errNotImplemented
 }

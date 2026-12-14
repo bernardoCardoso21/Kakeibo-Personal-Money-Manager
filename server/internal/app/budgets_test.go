@@ -401,8 +401,12 @@ func TestBudgetsRequireAuth(t *testing.T) {
 	t.Parallel()
 	e := newBudEnvDefault(t)
 	for _, c := range [][2]string{
-		{"GET", "/budgets/2026-12"}, {"PUT", "/budgets/2026-12"}, {"GET", "/summary/day/2026-12-01"},
-		{"GET", "/summary/week/2026-W53"}, {"GET", "/summary/month/2026-12"}, {"GET", "/dashboard"},
+		{"GET", "/budgets/2026-12"},
+		{"PUT", "/budgets/2026-12"},
+		{"GET", "/summary/day/2026-12-01"},
+		{"GET", "/summary/week/2026-W53"},
+		{"GET", "/summary/month/2026-12"},
+		{"GET", "/dashboard"},
 	} {
 		wantProblem(t, e.req("", c[0], c[1], nil), 401)
 	}
