@@ -2,6 +2,7 @@ package http
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"net"
 	nethttp "net/http"
@@ -110,7 +111,7 @@ func recoverer(next nethttp.Handler) nethttp.Handler {
 	return nethttp.HandlerFunc(func(w nethttp.ResponseWriter, r *nethttp.Request) {
 		defer func() {
 			if rec := recover(); rec != nil {
-				if rec == nethttp.ErrAbortHandler {
+				if err, ok := rec.(error); ok && errors.Is(err, nethttp.ErrAbortHandler) {
 					panic(rec)
 				}
 				slog.ErrorContext(r.Context(), "panic", "method", r.Method, "path", r.URL.Path, "panic", rec, "stack", string(debug.Stack()))
