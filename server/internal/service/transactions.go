@@ -48,7 +48,12 @@ func (s *Transactions) CreateTransfer(ctx context.Context, userID uuid.UUID, in 
 	if err != nil {
 		return db.Transaction{}, domainError(err)
 	}
-	return s.insert(ctx, userID, t)
+	out, err := s.insert(ctx, userID, t)
+	var ve *ValidationError
+	if errors.As(err, &ve) && ve.Field == "sourceId" {
+		ve.Field = "fromSourceId"
+	}
+	return out, err
 }
 
 func (s *Transactions) insert(ctx context.Context, userID uuid.UUID, t txn.Txn) (db.Transaction, error) {

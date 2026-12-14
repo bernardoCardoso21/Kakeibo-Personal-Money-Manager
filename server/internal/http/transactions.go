@@ -65,3 +65,14 @@ func incomeKind(k *gen.IncomeKind) *txn.IncomeKind {
 	v := txn.IncomeKind(*k)
 	return &v
 }
+
+func (a *API) CreateTransfer(ctx context.Context, req gen.CreateTransferRequestObject) (gen.CreateTransferResponseObject, error) {
+	b := req.Body
+	t, err := a.Transactions.CreateTransfer(ctx, userID(ctx), txn.TransferInput{
+		From: b.FromSourceId, To: b.ToSourceId, Amount: *fromMoney(&b.Amount), Date: b.Date.Time, Note: b.Note,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return gen.CreateTransfer201JSONResponse(toTransaction(t)), nil
+}

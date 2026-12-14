@@ -98,7 +98,3 @@ func (*API) GetWeekSummary(context.Context, gen.GetWeekSummaryRequestObject) (ge
 func (*API) ListTransactions(context.Context, gen.ListTransactionsRequestObject) (gen.ListTransactionsResponseObject, error) {
 	return nil, errNotImplemented
 }
-
-func (*API) CreateTransfer(context.Context, gen.CreateTransferRequestObject) (gen.CreateTransferResponseObject, error) {
-	return nil, errNotImplemented
-}
