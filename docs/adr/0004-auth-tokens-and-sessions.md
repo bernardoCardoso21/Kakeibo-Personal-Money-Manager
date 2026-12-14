@@ -29,6 +29,7 @@ NFR-06 asks for argon2id password hashing, short-lived JWT access tokens, rotati
   - If it was already revoked (reuse): revoke the whole family, commit, and return 401.
   - If it has expired: return 401.
 - The 30-day lifetime restarts at every rotation, so the expiry slides.
+- Refresh-token queries look rows up by `token_hash` (and revoke by `family_id`), not by `user_id`. The hash comes from a 256-bit secret only its holder has, so it already scopes the lookup to one user's session.
 - Logout revokes the presented token's family. It returns 204 for any token, unknown or missing; only a malformed body returns 400.
 - Transport: `client=web` (the default) gets the cookie `kakeibo_refresh`, set `HttpOnly; Secure; SameSite=Strict; Path=/auth; Max-Age=2592000`. `COOKIE_SECURE=false` exists only for local HTTP. `client=mobile` gets the token in the JSON body instead. On input, a token in the request body wins over the cookie.
 - Every logout response, including a 400 or a 500, sends an expired cookie, so web clients drop it.

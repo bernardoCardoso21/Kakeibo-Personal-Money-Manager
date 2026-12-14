@@ -111,7 +111,7 @@ Status legend: `⬜ Not started` · `🟡 In progress` · `✅ Done` · `⛔ Blo
 |---|-------|--------|--------------|-------|
 | 0 | Repo bootstrap & conventions | ✅ Done | 2026-12-13 | |
 | 1 | API contract, DB schema & codegen | ✅ Done | 2026-12-13 | ADR-0003 |
-| 2 | Auth + Money Sources | 🟡 In progress | 2026-12-14 | |
+| 2 | Auth + Money Sources | ✅ Done | 2026-12-14 | ADR-0004 |
 | 3 | Categories + Transactions (expenses, incomes, transfers) | ⬜ Not started | — | |
 | 4 | Budgets, period summaries & income bar | ⬜ Not started | — | |
 | 5 | Recurring transactions + scheduler | ⬜ Not started | — | |
@@ -547,7 +547,37 @@ GET    /healthz   GET /readyz   GET /docs   GET /openapi.yaml
 - **Before closing:** `/code-review` asking specifically for a security review of auth, tokens and query scoping.
 
 **Session log**
-- _Date:_ · _Done:_ · _Decisions:_ · _Deviations:_ · _Follow-ups:_
+- _Date:_ 2026-12-14
+- _Done:_
+  - Owner bootstrap from `OWNER_EMAIL` / `OWNER_PASSWORD` (idempotent, only when there are no users). Migrations run on startup, `/readyz` pings the DB, and config is validated (`JWT_SECRET` at least 32 bytes, `APP_TIMEZONE`, `COOKIE_SECURE`).
+  - Auth:
+    - argon2id passwords, with a dummy verify for unknown emails.
+    - HS256 access tokens lasting 15 minutes.
+    - Opaque refresh tokens (only the SHA-256 is stored), rotated within a family. Reuse revokes the family.
+    - The web refresh token is an httpOnly SameSite=Strict cookie on `/auth`; mobile gets it in the body.
+    - Logout revokes the family and always clears the cookie.
+  - Bearer middleware with a fail-closed allow-list, a login rate limit (5/min per `Fly-Client-IP` or peer), and a 64 KiB body cap. Server timeouts are set. Router errors, decode errors and panics all return Problem Details.
+  - Sources: CRUD, archive and unarchive, and `balance` computed via `source_balances`. Delete returns 409 when transactions or recurring rules reference the source. Adjust creates a single locked adjustment, dated in `APP_TIMEZONE` when no date is given. Archived sources can't be edited or adjusted. Amounts are bounded at ±10^15 cents.
+  - Domain `balance.AdjustmentFor`.
+  - `internal/app` wiring, and a `testdb` helper that gives each test its own migrated database on one container.
+  - Tests:
+    - Unit tests for auth primitives, config and domain.
+    - Testcontainers HTTP tests for every auth flow: rotation, reuse, concurrent refresh, expiry, logout, rate limit, IP handling.
+    - An OpenAPI-driven 401 sweep, sources CRUD and balances, and ownership isolation.
+    - Hardening tests from the review.
+  - Coverage: domain 96.8%, services 86.8%, Go overall 91.2% (generated code excluded).
+- _Decisions:_
+  - ADR-0004 records the auth, token, rate-limit, request-limit and timestamp decisions.
+  - The Decisions log gained four entries (2026-12-14): HS256 only, client-IP source, read-only archived sources, and the amount and body bounds.
+- _Deviations:_
+  - CORS allow-list deferred to Phase 7, because the web app is served from the same origin.
+  - `/internal/jobs/recurring:run` needs a bearer token until Phase 5 adds `X-Job-Secret`.
+  - Source `created_at`, `updated_at` and `archived_at` use DB `now()`, not the injected clock (ADR-0004).
+  - Refresh-token queries are keyed by token hash or family, not `user_id`, because the hash is the bearer secret.
+  - Operations from later phases are hand-written stubs in `internal/http/unimplemented.go` that return 501. Each phase removes its own stubs.
+  - The sources tests advanced the clock past the 15-minute access-token lifetime, so they were fixed after their `test:` commit.
+  - `make` and `golangci-lint` are not installed locally: the targets were run by hand, and lint ran in Docker.
+- _Follow-ups:_ see §9 (bootstrap warning, deleted-user tokens, coverage gate, refresh serialisation on web).
 
 ---
 
@@ -961,7 +991,13 @@ Each one is a single-session phase. Add it to the tracker when you pick it up.
 - [ ] Custom domain? (e.g. `kakeibo.<yourdomain>`)
 - [ ] Should extra income default `adds_to_budget = true`? (Spec assumes yes.)
 - [ ] Should the budget inherit the previous month's amount when it isn't set? (Spec assumes yes.)
-- [ ] Implement `GET /readyz` (DB ping) when the pgx pool is wired in Phase 2.
+- [x] Implement `GET /readyz` (DB ping) when the pgx pool is wired in Phase 2.
 - [ ] Add more request/response examples to `api/openapi.yaml` as endpoints are implemented.
 - [ ] Check that the OpenAPI request-validation middleware (kin-openapi) handles 3.1 schemas (`type: [T, "null"]`) before relying on it in Phase 2.
 - [ ] Expose `demoMode` via `/me` or `/config` in Phase 11.
+- [ ] Log a startup warning when the users table is empty and `OWNER_EMAIL` / `OWNER_PASSWORD` are missing (today bootstrap skips silently).
+- [ ] If user deletion is ever added: a still-valid access token for a deleted user should get 401, not a 500 from the `users` foreign key.
+- [ ] CI coverage gate for NFR-04 (domain/service ≥ 85%, Go overall ≥ 75%) — Phase 12.
+- [ ] Web client must serialise `/auth/refresh` calls across tabs; concurrent refreshes trip reuse detection (Phase 7, ADR-0004).
+- [ ] CORS allow-list (NFR-06) if the web app is ever served from a different origin than the API (Phase 7).
+- [ ] Replace the bearer requirement on `/internal/jobs/recurring:run` with the `X-Job-Secret` check (Phase 5).
