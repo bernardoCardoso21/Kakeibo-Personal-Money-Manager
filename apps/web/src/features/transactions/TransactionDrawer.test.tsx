@@ -193,4 +193,28 @@ describe('TransactionDrawer', () => {
       categoryId: food.id,
     });
   });
+
+  it('still shows the source of a transaction whose source was archived', async () => {
+    const archived = { ...bank2, archivedAt: '2026-12-02T00:00:00Z' };
+    server.use(
+      http.get(`${API}/sources`, ({ request }) => {
+        const all = new URL(request.url).searchParams.get('includeArchived') === 'true';
+        return HttpResponse.json({ items: all ? [bank1, archived] : [bank1] });
+      }),
+    );
+    const tx = {
+      id: 't3',
+      type: 'expense' as const,
+      amount: eur(500),
+      date: '2026-12-01',
+      sourceId: archived.id,
+      categoryId: food.id,
+      addsToBudget: false,
+      createdAt: '2026-12-01T00:00:00Z',
+      updatedAt: '2026-12-01T00:00:00Z',
+    };
+    renderWithApi(<TransactionDrawer open onOpenChange={() => {}} transaction={tx} />);
+    await screen.findByRole('option', { name: 'Bank 2' });
+    await waitFor(() => expect(screen.getByLabelText('Source')).toHaveValue(archived.id));
+  });
 });

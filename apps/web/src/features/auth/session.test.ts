@@ -130,6 +130,35 @@ describe('createSession', () => {
     expect(session.getAccessToken()).toBeUndefined();
   });
 
+  it('keeps the session when the refresh fails for a reason other than rejection', async () => {
+    server.use(
+      http.post(`${API}/auth/login`, () => HttpResponse.json(token('t1'))),
+      http.get(`${API}/me`, () => HttpResponse.json(me)),
+      http.post(`${API}/auth/refresh`, () => HttpResponse.error()),
+      http.get(`${API}/sources`, () => problem(401, 'expired')),
+    );
+    const session = createSession({ baseUrl: API });
+    await session.login('a@b.pt', 'pw');
+    const expired = vi.fn();
+    session.onExpired(expired);
+    const res = await session.client.GET('/sources');
+    expect(res.response.status).toBe(401);
+    expect(expired).not.toHaveBeenCalled();
+    expect(session.getAccessToken()).toBe('t1');
+  });
+
+  it('keeps the session on a 5xx from refresh', async () => {
+    server.use(
+      http.post(`${API}/auth/refresh`, () => new HttpResponse(null, { status: 503 })),
+      http.get(`${API}/sources`, () => problem(401, 'expired')),
+    );
+    const session = createSession({ baseUrl: API });
+    const expired = vi.fn();
+    session.onExpired(expired);
+    await session.client.GET('/sources');
+    expect(expired).not.toHaveBeenCalled();
+  });
+
   it('bootstrap restores the user from the refresh cookie, or returns null', async () => {
     server.use(
       http.post(`${API}/auth/refresh`, () => HttpResponse.json(token('t2'))),

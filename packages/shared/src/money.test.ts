@@ -68,6 +68,12 @@ describe('parseAmountToCents', () => {
     expect(parseAmountToCents(input)).toBeNull();
   });
 
+  it('rejects amounts beyond the server bound of 10^15 cents', () => {
+    expect(parseAmountToCents('9999999999999,99')).toBe(999999999999999);
+    expect(parseAmountToCents('10000000000000')).toBeNull();
+    expect(parseAmountToCents('123456789012345,67')).toBeNull();
+  });
+
   it('does not lose precision through floats', () => {
     expect(parseAmountToCents('0,29')).toBe(29);
     expect(parseAmountToCents('1,15')).toBe(115);
