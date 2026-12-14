@@ -609,3 +609,18 @@ func TestTransactionsPatchKeepingAnArchivedCategory(t *testing.T) {
 	}
 	e.txWantBalances(s.ID, int64(-150))
 }
+
+func TestTransactionsAdjustmentOnArchivedSourceIsConflict(t *testing.T) {
+	t.Parallel()
+	e := newSrcEnvDefault(t)
+	s := e.create("Bank", "bank", cents(1000))
+	res := decodeInto[srcAdjust](t, e.a("POST", "/sources/"+s.ID+"/adjust", map[string]any{"actualBalance": eur(800)}), 200)
+	e.txArchiveSource(s.ID)
+
+	wantProblem(t, e.a("PATCH", "/transactions/"+res.Transaction.ID, map[string]any{"note": "late fix"}), 409)
+	wantProblem(t, e.a("DELETE", "/transactions/"+res.Transaction.ID, nil), 409)
+	if got := e.txGet(res.Transaction.ID); got.Note != nil {
+		t.Errorf("adjustment changed: %+v", got)
+	}
+	e.txWantBalances(s.ID, int64(800))
+}
