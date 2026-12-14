@@ -119,7 +119,8 @@ func Percent(spentCents, budgetCents int64) float64 {
 
 // StatusOf: ok under 80%, warning from 80% to under 100%, over at 100% or more.
 // With no budget (≤ 0) it is over when anything was spent, else ok.
-// Compared in integers so the 80% and 100% boundaries are exact; amounts are bounded at 10^15 (ADR-0004).
+// spent ≥ 80% of budget ⇔ spent ≥ ⌈4·budget/5⌉ = budget − ⌊budget/5⌋: exact and free of overflow,
+// since period sums are not bounded the way single amounts are.
 func StatusOf(spentCents, budgetCents int64) Status {
 	switch {
 	case budgetCents <= 0 && spentCents > 0:
@@ -128,16 +129,17 @@ func StatusOf(spentCents, budgetCents int64) Status {
 		return StatusOK
 	case spentCents >= budgetCents:
 		return StatusOver
-	case spentCents*5 >= budgetCents*4:
+	case spentCents >= budgetCents-budgetCents/5:
 		return StatusWarning
 	default:
 		return StatusOK
 	}
 }
 
-// SafeToSpendToday = max(0, max(0, effective − spentBeforeToday) ÷ days_remaining_including_today − spentToday).
-func SafeToSpendToday(today time.Time, effectiveCents, spentBeforeTodayCents, spentTodayCents int64) int64 {
-	left := max(0, effectiveCents-spentBeforeTodayCents)
+// SafeToSpendToday = max(0, max(0, effective − spentOtherDays) ÷ days_remaining_including_today − spentToday).
+// spentOtherDays is every other day of the month, so bills entered ahead of time lower today's allowance (ADR-0006).
+func SafeToSpendToday(today time.Time, effectiveCents, spentOtherDaysCents, spentTodayCents int64) int64 {
+	left := max(0, effectiveCents-spentOtherDaysCents)
 	days := int64(MonthOf(today).Days() - today.Day() + 1)
 	return max(0, left/days-spentTodayCents)
 }

@@ -180,17 +180,15 @@ func (s *Summaries) Dashboard(ctx context.Context, userID uuid.UUID) (Dashboard,
 		if out.NetWorthCents, err = q.NetWorth(ctx, userID); err != nil {
 			return err
 		}
-		var received, spentBefore int64
+		var received int64
 		for _, t := range l.days {
 			received += t.IncomeCents
 			out.MonthSpent += t.ExpenseCents
-			if t.Date.Time.Before(today) {
-				spentBefore += t.ExpenseCents
-			}
 		}
+		spentToday := l.days[dayKey(today)].ExpenseCents
 		out.MonthEffective = l.effective(m)
 		out.IncomeBar = incomebar.Compute(m, received, expected, out.MonthSpent)
-		out.SafeToSpendCents = budget.SafeToSpendToday(today, out.MonthEffective, spentBefore, l.days[dayKey(today)].ExpenseCents)
+		out.SafeToSpendCents = budget.SafeToSpendToday(today, out.MonthEffective, out.MonthSpent-spentToday, spentToday)
 		return nil
 	})
 	return out, err
