@@ -118,6 +118,7 @@ func TestNewEntryRejects(t *testing.T) {
 		{"expense with income kind", func(in *txn.EntryInput) { in.IncomeKind = &extra }, "incomeKind"},
 		{"expense with addsToBudget", func(in *txn.EntryInput) { in.AddsToBudget = ptr(false) }, "addsToBudget"},
 		{"note too long", func(in *txn.EntryInput) { in.Note = ptr(strings.Repeat("é", 501)) }, "note"},
+		{"missing date", func(in *txn.EntryInput) { in.Date = time.Time{} }, "date"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -196,6 +197,7 @@ func TestNewTransferRejects(t *testing.T) {
 		{"zero amount", txn.TransferInput{From: bank1, To: bank2, Amount: money.EURCents(0), Date: day}, "amount.amountCents"},
 		{"non-EUR", txn.TransferInput{From: bank1, To: bank2, Amount: money.New(1, "GBP"), Date: day}, "amount.currency"},
 		{"note too long", txn.TransferInput{From: bank1, To: bank2, Amount: money.EURCents(1), Date: day, Note: ptr(strings.Repeat("a", 501))}, "note"},
+		{"missing date", txn.TransferInput{From: bank1, To: bank2, Amount: money.EURCents(1)}, "date"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
