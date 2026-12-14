@@ -14,7 +14,9 @@ const id2 = '4a2b8a52-2c61-4c0e-9a3e-0d9a3f3f2b8b';
 
 describe('loginFormSchema', () => {
   it('accepts a valid login', () => {
-    expect(loginFormSchema.safeParse({ email: 'a@b.pt', password: 'x' }).success).toBe(true);
+    expect(
+      loginFormSchema.safeParse({ email: 'a@b.pt', password: 'x' }).success,
+    ).toBe(true);
   });
 
   it('rejects a bad email and an empty password', () => {
@@ -36,12 +38,19 @@ describe('sourceFormSchema', () => {
   });
 
   it('allows a negative opening balance', () => {
-    const r = sourceFormSchema.parse({ name: 'Card', kind: 'bank', openingBalance: '-50,00' });
+    const r = sourceFormSchema.parse({
+      name: 'Card',
+      kind: 'bank',
+      openingBalance: '-50,00',
+    });
     expect(r.openingBalanceCents).toBe(-5000);
   });
 
   it('defaults an empty opening balance to zero', () => {
-    expect(sourceFormSchema.parse({ name: 'Cash', kind: 'cash', openingBalance: '' }).openingBalanceCents).toBe(0);
+    expect(
+      sourceFormSchema.parse({ name: 'Cash', kind: 'cash', openingBalance: '' })
+        .openingBalanceCents,
+    ).toBe(0);
   });
 
   it.each([
@@ -56,12 +65,18 @@ describe('sourceFormSchema', () => {
 
 describe('adjustFormSchema', () => {
   it('parses the actual balance, including a negative one', () => {
-    expect(adjustFormSchema.parse({ actualBalance: '950,00' }).actualBalanceCents).toBe(95000);
-    expect(adjustFormSchema.parse({ actualBalance: '-1,00' }).actualBalanceCents).toBe(-100);
+    expect(
+      adjustFormSchema.parse({ actualBalance: '950,00' }).actualBalanceCents,
+    ).toBe(95000);
+    expect(
+      adjustFormSchema.parse({ actualBalance: '-1,00' }).actualBalanceCents,
+    ).toBe(-100);
   });
 
   it('requires a balance', () => {
-    expect(adjustFormSchema.safeParse({ actualBalance: '' }).success).toBe(false);
+    expect(adjustFormSchema.safeParse({ actualBalance: '' }).success).toBe(
+      false,
+    );
   });
 });
 
@@ -81,27 +96,47 @@ describe('transactionFormSchema', () => {
   });
 
   it('requires a positive amount', () => {
-    expect(transactionFormSchema.safeParse({ ...base, amount: '0' }).success).toBe(false);
-    expect(transactionFormSchema.safeParse({ ...base, amount: '-3' }).success).toBe(false);
-    expect(transactionFormSchema.safeParse({ ...base, amount: '' }).success).toBe(false);
+    expect(
+      transactionFormSchema.safeParse({ ...base, amount: '0' }).success,
+    ).toBe(false);
+    expect(
+      transactionFormSchema.safeParse({ ...base, amount: '-3' }).success,
+    ).toBe(false);
+    expect(
+      transactionFormSchema.safeParse({ ...base, amount: '' }).success,
+    ).toBe(false);
   });
 
   it('requires a real calendar date', () => {
-    expect(transactionFormSchema.safeParse({ ...base, date: '2026-02-30' }).success).toBe(false);
-    expect(transactionFormSchema.safeParse({ ...base, date: '14/12/2026' }).success).toBe(false);
+    expect(
+      transactionFormSchema.safeParse({ ...base, date: '2026-02-30' }).success,
+    ).toBe(false);
+    expect(
+      transactionFormSchema.safeParse({ ...base, date: '14/12/2026' }).success,
+    ).toBe(false);
   });
 
   it('requires a source and a category', () => {
-    expect(transactionFormSchema.safeParse({ ...base, sourceId: '' }).success).toBe(false);
-    expect(transactionFormSchema.safeParse({ ...base, categoryId: '' }).success).toBe(false);
+    expect(
+      transactionFormSchema.safeParse({ ...base, sourceId: '' }).success,
+    ).toBe(false);
+    expect(
+      transactionFormSchema.safeParse({ ...base, categoryId: '' }).success,
+    ).toBe(false);
   });
 
   it('requires incomeKind for an income, and defaults addsToBudget for extra income', () => {
     const income = { ...base, type: 'income' };
     expect(transactionFormSchema.safeParse(income).success).toBe(false);
-    const extra = transactionFormSchema.parse({ ...income, incomeKind: 'extra' });
+    const extra = transactionFormSchema.parse({
+      ...income,
+      incomeKind: 'extra',
+    });
     expect(extra.addsToBudget).toBe(true);
-    const regular = transactionFormSchema.parse({ ...income, incomeKind: 'regular' });
+    const regular = transactionFormSchema.parse({
+      ...income,
+      incomeKind: 'regular',
+    });
     expect(regular.addsToBudget).toBe(false);
   });
 
@@ -116,14 +151,23 @@ describe('transactionFormSchema', () => {
   });
 
   it('drops incomeKind from an expense and trims an empty note', () => {
-    const r = transactionFormSchema.parse({ ...base, incomeKind: 'extra', note: '  ' });
+    const r = transactionFormSchema.parse({
+      ...base,
+      incomeKind: 'extra',
+      note: '  ',
+    });
     expect(r.incomeKind).toBeUndefined();
     expect(r.note).toBeUndefined();
   });
 });
 
 describe('transferFormSchema', () => {
-  const base = { fromSourceId: id, toSourceId: id2, amount: '100', date: '2026-12-14' };
+  const base = {
+    fromSourceId: id,
+    toSourceId: id2,
+    amount: '100',
+    date: '2026-12-14',
+  };
 
   it('parses a transfer', () => {
     expect(transferFormSchema.parse(base).amountCents).toBe(10000);
@@ -138,13 +182,22 @@ describe('transferFormSchema', () => {
 
 describe('categoryFormSchema', () => {
   it('accepts a name and kind', () => {
-    expect(categoryFormSchema.parse({ name: ' Gym ', kind: 'expense' }).name).toBe('Gym');
+    expect(
+      categoryFormSchema.parse({ name: ' Gym ', kind: 'expense' }).name,
+    ).toBe('Gym');
   });
 
   it('rejects an empty name, a bad kind and a bad colour', () => {
-    expect(categoryFormSchema.safeParse({ name: '', kind: 'expense' }).success).toBe(false);
-    expect(categoryFormSchema.safeParse({ name: 'A', kind: 'x' }).success).toBe(false);
-    expect(categoryFormSchema.safeParse({ name: 'A', kind: 'expense', color: 'red' }).success).toBe(false);
+    expect(
+      categoryFormSchema.safeParse({ name: '', kind: 'expense' }).success,
+    ).toBe(false);
+    expect(categoryFormSchema.safeParse({ name: 'A', kind: 'x' }).success).toBe(
+      false,
+    );
+    expect(
+      categoryFormSchema.safeParse({ name: 'A', kind: 'expense', color: 'red' })
+        .success,
+    ).toBe(false);
   });
 });
 

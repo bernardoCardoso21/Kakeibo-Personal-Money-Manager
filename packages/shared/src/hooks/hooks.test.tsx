@@ -24,7 +24,10 @@ beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
 
-const eur = (amountCents: number) => ({ amountCents, currency: 'EUR' });
+const eur = (amountCents: number) => ({
+  amountCents,
+  currency: 'EUR' as const,
+});
 const source = (id: string, name: string, cents: number) => ({
   id,
   name,
@@ -60,7 +63,9 @@ describe('useSources', () => {
       }),
     );
     const { wrapper } = setup();
-    const { result } = renderHook(() => useSources({ includeArchived: true }), { wrapper });
+    const { result } = renderHook(() => useSources({ includeArchived: true }), {
+      wrapper,
+    });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.data?.[0]?.name).toBe('Bank 1');
     expect(seen).toBe('true');
@@ -70,8 +75,16 @@ describe('useSources', () => {
     server.use(
       http.get(`${base}/sources`, () =>
         HttpResponse.json(
-          { type: 'about:blank', title: 'Unauthorized', status: 401, detail: 'token expired' },
-          { status: 401, headers: { 'Content-Type': 'application/problem+json' } },
+          {
+            type: 'about:blank',
+            title: 'Unauthorized',
+            status: 401,
+            detail: 'token expired',
+          },
+          {
+            status: 401,
+            headers: { 'Content-Type': 'application/problem+json' },
+          },
         ),
       ),
     );
@@ -96,11 +109,16 @@ describe('source mutations', () => {
       }),
     );
     const { wrapper } = setup();
-    const { result } = renderHook(() => ({ list: useSources(), create: useCreateSource() }), {
-      wrapper,
-    });
+    const { result } = renderHook(
+      () => ({ list: useSources(), create: useCreateSource() }),
+      {
+        wrapper,
+      },
+    );
     await waitFor(() => expect(result.current.list.data).toHaveLength(1));
-    await act(() => result.current.create.mutateAsync({ name: 'Bank 2', kind: 'bank' }));
+    await act(() =>
+      result.current.create.mutateAsync({ name: 'Bank 2', kind: 'bank' }),
+    );
     await waitFor(() => expect(result.current.list.data).toHaveLength(2));
   });
 
@@ -108,7 +126,9 @@ describe('source mutations', () => {
     let balance = 100000;
     let sent: unknown;
     server.use(
-      http.get(`${base}/sources`, () => HttpResponse.json({ items: [source('a', 'Bank 1', balance)] })),
+      http.get(`${base}/sources`, () =>
+        HttpResponse.json({ items: [source('a', 'Bank 1', balance)] }),
+      ),
       http.post(`${base}/sources/a/adjust`, async ({ request }) => {
         sent = await request.json();
         balance = 95000;
@@ -116,27 +136,46 @@ describe('source mutations', () => {
       }),
     );
     const { wrapper } = setup();
-    const { result } = renderHook(() => ({ list: useSources(), adjust: useAdjustSource() }), {
-      wrapper,
-    });
-    await waitFor(() => expect(result.current.list.data?.[0]?.balance.amountCents).toBe(100000));
-    await act(() => result.current.adjust.mutateAsync({ id: 'a', actualBalance: eur(95000) }));
+    const { result } = renderHook(
+      () => ({ list: useSources(), adjust: useAdjustSource() }),
+      {
+        wrapper,
+      },
+    );
+    await waitFor(() =>
+      expect(result.current.list.data?.[0]?.balance.amountCents).toBe(100000),
+    );
+    await act(() =>
+      result.current.adjust.mutateAsync({ id: 'a', actualBalance: eur(95000) }),
+    );
     expect(sent).toMatchObject({ actualBalance: eur(95000) });
-    await waitFor(() => expect(result.current.list.data?.[0]?.balance.amountCents).toBe(95000));
+    await waitFor(() =>
+      expect(result.current.list.data?.[0]?.balance.amountCents).toBe(95000),
+    );
   });
 
   it('a 409 on delete rejects with an ApiError', async () => {
     server.use(
       http.delete(`${base}/sources/a`, () =>
         HttpResponse.json(
-          { type: 'about:blank', title: 'Conflict', status: 409, detail: 'archive it instead' },
-          { status: 409, headers: { 'Content-Type': 'application/problem+json' } },
+          {
+            type: 'about:blank',
+            title: 'Conflict',
+            status: 409,
+            detail: 'archive it instead',
+          },
+          {
+            status: 409,
+            headers: { 'Content-Type': 'application/problem+json' },
+          },
         ),
       ),
     );
     const { wrapper } = setup();
     const { result } = renderHook(() => useDeleteSource(), { wrapper });
-    await expect(act(() => result.current.mutateAsync('a'))).rejects.toMatchObject({
+    await expect(
+      act(() => result.current.mutateAsync('a')),
+    ).rejects.toMatchObject({
       status: 409,
       detail: 'archive it instead',
     });
@@ -153,7 +192,9 @@ describe('useCategories', () => {
       }),
     );
     const { wrapper } = setup();
-    const { result } = renderHook(() => useCategories({ kind: 'income' }), { wrapper });
+    const { result } = renderHook(() => useCategories({ kind: 'income' }), {
+      wrapper,
+    });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(kind).toBe('income');
   });
@@ -184,7 +225,9 @@ describe('useTransactions', () => {
       }),
     );
     const { wrapper } = setup();
-    const { result } = renderHook(() => useTransactions({ q: 'box' }), { wrapper });
+    const { result } = renderHook(() => useTransactions({ q: 'box' }), {
+      wrapper,
+    });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.hasNextPage).toBe(true);
     await act(() => result.current.fetchNextPage());
@@ -205,14 +248,24 @@ describe('useTransactions', () => {
         txCalls++;
         return HttpResponse.json({ items: [] });
       }),
-      http.post(`${base}/transactions`, () => HttpResponse.json(tx('new'), { status: 201 })),
+      http.post(`${base}/transactions`, () =>
+        HttpResponse.json(tx('new'), { status: 201 }),
+      ),
     );
     const { wrapper } = setup();
     const { result } = renderHook(
-      () => ({ s: useSources(), t: useTransactions({}), create: useCreateTransaction() }),
+      () => ({
+        s: useSources(),
+        t: useTransactions({}),
+        create: useCreateTransaction(),
+      }),
       { wrapper },
     );
-    await waitFor(() => expect(result.current.t.isSuccess && result.current.s.isSuccess).toBe(true));
+    await waitFor(() =>
+      expect(result.current.t.isSuccess && result.current.s.isSuccess).toBe(
+        true,
+      ),
+    );
     await act(() =>
       result.current.create.mutateAsync({
         type: 'expense',

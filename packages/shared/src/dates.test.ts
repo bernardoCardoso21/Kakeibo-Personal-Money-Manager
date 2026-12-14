@@ -18,7 +18,9 @@ describe('todayLocal', () => {
   });
 
   it('accepts another time zone', () => {
-    expect(todayLocal(new Date('2026-12-31T23:30:00Z'), 'Asia/Tokyo')).toBe('2027-01-01');
+    expect(todayLocal(new Date('2026-12-31T23:30:00Z'), 'Asia/Tokyo')).toBe(
+      '2027-01-01',
+    );
   });
 });
 
@@ -86,6 +88,8 @@ describe('dayHeading', () => {
 
   it('spells out other days without shifting by time zone', () => {
     expect(dayHeading('2026-12-01', '2026-12-14')).toBe('Tuesday, 1 December');
-    expect(dayHeading('2025-12-31', '2026-12-14')).toBe('Wednesday, 31 December 2025');
+    expect(dayHeading('2025-12-31', '2026-12-14')).toBe(
+      'Wednesday, 31 December 2025',
+    );
   });
 });

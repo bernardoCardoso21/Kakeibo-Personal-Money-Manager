@@ -16,7 +16,9 @@ describe('formatMoney', () => {
   });
 
   it('accepts a wire Money object', () => {
-    expect(norm(formatMoney({ amountCents: 95000, currency: 'EUR' }))).toBe('950,00 €');
+    expect(norm(formatMoney({ amountCents: 95000, currency: 'EUR' }))).toBe(
+      '950,00 €',
+    );
   });
 
   it('can omit the fraction for whole euros', () => {
@@ -51,12 +53,20 @@ describe('parseAmountToCents', () => {
     expect(parseAmountToCents(input)).toBe(expected);
   });
 
-  it.each(['', 'abc', '1,234', '12,345', '1.2.3', '-5', '--1', '12,', ',5', '1e3'])(
-    'rejects %j',
-    (input) => {
-      expect(parseAmountToCents(input)).toBeNull();
-    },
-  );
+  it.each([
+    '',
+    'abc',
+    '1,234',
+    '12,345',
+    '1.2.3',
+    '-5',
+    '--1',
+    '12,',
+    ',5',
+    '1e3',
+  ])('rejects %j', (input) => {
+    expect(parseAmountToCents(input)).toBeNull();
+  });
 
   it('does not lose precision through floats', () => {
     expect(parseAmountToCents('0,29')).toBe(29);
