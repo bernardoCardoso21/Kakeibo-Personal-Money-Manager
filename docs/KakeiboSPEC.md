@@ -113,7 +113,7 @@ Status legend: `⬜ Not started` · `🟡 In progress` · `✅ Done` · `⛔ Blo
 | 1 | API contract, DB schema & codegen | ✅ Done | 2026-12-13 | ADR-0003 |
 | 2 | Auth + Money Sources | ✅ Done | 2026-12-14 | ADR-0004 |
 | 3 | Categories + Transactions (expenses, incomes, transfers) | ✅ Done | 2026-12-14 | ADR-0005 |
-| 4 | Budgets, period summaries & income bar | 🟡 In progress | 2026-12-14 | |
+| 4 | Budgets, period summaries & income bar | ✅ Done | 2026-12-14 | ADR-0006 |
 | 5 | Recurring transactions + scheduler | ⬜ Not started | — | |
 | 6 | Savings goals | ⬜ Not started | — | |
 | 7 | Web app — foundation & CRUD screens | ⬜ Not started | — | |
@@ -257,7 +257,7 @@ balance(source) = opening_balance
 - `daily_budget(d)` = effective_budget(month(d)) ÷ days_in_month(month(d)). Use integer division and give the remainder cents to the last day so the days sum exactly to the month.
 - `weekly_budget(W)` = Σ daily_budget(d) for each d in ISO week W. This handles weeks that cross a month boundary.
 - `spent(period)` = Σ expense amounts in the period. Transfers and adjustments are excluded.
-- `safe_to_spend_today` = max(0, effective_budget(M) − spent(M up to yesterday)) ÷ days_remaining_including_today − spent(today).
+- `safe_to_spend_today` = max(0, max(0, effective_budget(M) − spent(M on days other than today)) ÷ days_remaining_including_today − spent(today)). Expenses already entered for later in M count (ADR-0006).
 - Status thresholds: `ok` under 80%, `warning` from 80% to under 100%, `over` at 100% or more.
 
 ### 4.4 Income bar (per calendar month)
@@ -658,12 +658,12 @@ GET    /healthz   GET /readyz   GET /docs   GET /openapi.yaml
 **Goal:** all the budget maths and summary endpoints, implemented as pure, well-tested domain code.
 
 **Tasks**
-- [ ] `domain/budget`: implement every formula in §4.3 as pure functions. **Table-driven tests** covering: February, leap years, a week spanning two months, months with no budget (inheritance), remainder-cent distribution, the extra-income effect, safe-to-spend on the last day of the month.
-- [ ] `domain/incomebar`: §4.4, including expected recurring income (uses the recurrence helper from Phase 5. For now, stub it behind an interface and complete it in Phase 5).
-- [ ] `PUT/GET /budgets/{yyyy-mm}`.
-- [ ] `GET /summary/day|week|month`: totals (income, expense, net), budget, spent, remaining, status, by-category breakdown, by-day series (for charts).
-- [ ] `GET /dashboard`: income bar, safe-to-spend today, net worth, allocated/free (goals = 0 until Phase 6), current-month budget status.
-- [ ] Timezone handling via `APP_TIMEZONE`. Inject a clock interface so tests can freeze "now".
+- [x] `domain/budget`: implement every formula in §4.3 as pure functions. **Table-driven tests** covering: February, leap years, a week spanning two months, months with no budget (inheritance), remainder-cent distribution, the extra-income effect, safe-to-spend on the last day of the month.
+- [x] `domain/incomebar`: §4.4, including expected recurring income (uses the recurrence helper from Phase 5. For now, stub it behind an interface and complete it in Phase 5).
+- [x] `PUT/GET /budgets/{yyyy-mm}`.
+- [x] `GET /summary/day|week|month`: totals (income, expense, net), budget, spent, remaining, status, by-category breakdown, by-day series (for charts).
+- [x] `GET /dashboard`: income bar, safe-to-spend today, net worth, allocated/free (goals = 0 until Phase 6), current-month budget status.
+- [x] Timezone handling via `APP_TIMEZONE`. Inject a clock interface so tests can freeze "now".
 
 **Acceptance criteria**
 - With a €1,500 budget for Dec 2026 (31 days): `daily` sums exactly to 150000 cents across the month. The week 2026-W53 (Dec 28 – Jan 3) budget = 4 Dec days + 3 Jan days (using Jan's budget).
@@ -684,7 +684,29 @@ GET    /healthz   GET /readyz   GET /docs   GET /openapi.yaml
 - **Before closing:** `/code-review` asking it to look for off-by-one and timezone bugs.
 
 **Session log**
-- _Date:_ · _Done:_ · _Decisions:_ · _Deviations:_ · _Follow-ups:_
+- _Date:_ 2026-12-14
+- _Done:_
+  - `domain/budget`: months, ISO weeks, inheritance, daily split with the remainder on the last day, range and weekly budgets, percent, status, safe-to-spend. `domain/incomebar`: the bar. Both are at 100% coverage.
+  - `GET/PUT /budgets/{month}`, `GET /summary/day|week|month` and `GET /dashboard`. Each reads one repeatable-read snapshot; "today" comes from the injected clock in `APP_TIMEZONE`.
+  - Expected recurring income sits behind `service.ExpectedIncome`. The no-op stub stays until Phase 5, and tests inject a fake through `app.Options`.
+  - A latency test (`KAKEIBO_PERF=1`) with 10k transactions: p95 is 6–31 ms on every list, summary and dashboard endpoint.
+- _Decisions:_ see §8 and ADR-0006:
+  - safe-to-spend formula, including expenses entered for later in the month
+  - no budget gives percent 0, and status is over once something is spent
+  - a budget of 0 is a set value that later months inherit
+- _Deviations:_
+  - §4.3's safe-to-spend wording ("up to yesterday") was widened after `/code-review`, with the owner's approval, so bills entered ahead count now.
+  - One test-writer expectation had an arithmetic slip (100000 − 79999). It was fixed in its own `test:` commit.
+  - The status check first used `spent×5 ≥ budget×4`, which can overflow on huge period sums. It now uses `spent ≥ budget − ⌊budget/5⌋`.
+  - Review findings that needed no change:
+    - The reviewer said `float32` percents would reach clients as long decimals. Go's encoder actually writes `79.999`, so the contract stays as it is.
+    - A test for regular income with `addsToBudget=true` was suggested. Phase 3 validation already rejects that combination.
+  - The spec-review gap tests (amount cap, future-dated expense, no-budget dashboard) passed on their first run, because they pin behaviour that already existed.
+  - `make` is not installed locally, so sqlc ran in Docker and golangci-lint ran in Docker.
+- _Follow-ups:_ see §9:
+  - real expected income and `upcomingRecurring` (Phase 5)
+  - `allocatedToGoals` (Phase 6)
+  - demo volume cap (Phase 11)
 
 ---
 
@@ -1028,6 +1050,9 @@ Each one is a single-session phase. Add it to the tracker when you pick it up.
 | 2026-12-14 | Two active categories of the same kind can't share a name (case-insensitive) → 409 | Avoids ambiguous pickers and search results | ADR-0005 |
 | 2026-12-14 | System categories can be renamed and recoloured but not archived → 409 | The seeded set stays available; there is no unarchive endpoint | ADR-0005 |
 | 2026-12-14 | A custom category created without `sortOrder` goes after the others of its kind but before the seeded "Other" / "Other income" (999) | "Other" stays last in pickers | ADR-0005 |
+| 2026-12-14 | Safe-to-spend today = max(0, max(0, effective − spent on the month's other days) ÷ days left including today − spent today), floor division; expenses entered for later in the month count | §4.3 structure over FR-17: the day's allowance is fixed for the day and falls as you spend; bills entered ahead lower it now; never negative | ADR-0006 |
+| 2026-12-14 | With no budget (or an empty income bar) `percent` is 0 and `status` is `over` once anything is spent, else `ok` | Spending against nothing shows red instead of a silent 0% | ADR-0006 |
+| 2026-12-14 | Putting a budget of 0 sets the month to 0 (`baseSource=set`); later months inherit 0 | One meaning for a stored row; the schema already allows 0 | ADR-0006 |
 
 ---
 
@@ -1036,7 +1061,7 @@ Each one is a single-session phase. Add it to the tracker when you pick it up.
 - [ ] Final project name (Kakeibo is a placeholder).
 - [ ] Custom domain? (e.g. `kakeibo.<yourdomain>`)
 - [ ] Should extra income default `adds_to_budget = true`? (Spec assumes yes.)
-- [ ] Should the budget inherit the previous month's amount when it isn't set? (Spec assumes yes.)
+- [x] Should the budget inherit the previous month's amount when it isn't set? Yes: Phase 4 implements inheritance, and an explicit 0 is inherited too (ADR-0006).
 - [x] Implement `GET /readyz` (DB ping) when the pgx pool is wired in Phase 2.
 - [ ] Add more request/response examples to `api/openapi.yaml` as endpoints are implemented.
 - [ ] Check that the OpenAPI request-validation middleware (kin-openapi) handles 3.1 schemas (`type: [T, "null"]`) before relying on it in Phase 2.
@@ -1048,4 +1073,7 @@ Each one is a single-session phase. Add it to the tracker when you pick it up.
 - [ ] CORS allow-list (NFR-06) if the web app is ever served from a different origin than the API (Phase 7).
 - [ ] Replace the bearer requirement on `/internal/jobs/recurring:run` with the `X-Job-Secret` check (Phase 5).
 - [ ] Category unarchive endpoint (`POST /categories/{id}/unarchive`) if archived custom categories need restoring (FR-22).
-- [ ] Measure `GET /transactions?q=` against NFR-05 in Phase 4; add a `pg_trgm` index on note and category name if it is slow (ADR-0005).
+- [x] Measure `GET /transactions?q=` against NFR-05 in Phase 4; add a `pg_trgm` index on note and category name if it is slow (ADR-0005). Measured p95 ≈ 31 ms with 10k transactions (`KAKEIBO_PERF=1`); no index needed yet.
+- [ ] Replace `service.NoExpectedIncome` with the recurrence-based expected income and fill `upcomingRecurring` on `/dashboard` (Phase 5).
+- [ ] Fill `allocatedToGoals` on `/dashboard` from goal contributions (Phase 6).
+- [ ] Cap per-user transaction volume on the public demo (Phase 11): enough maximum-size transactions push period and balance sums past `BIGINT`, and those endpoints return 500 for that user (ADR-0006).
