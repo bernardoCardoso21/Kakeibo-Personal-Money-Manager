@@ -1047,3 +1047,38 @@ func TestBudgetsUserIsolation(t *testing.T) {
 		t.Fatalf("B budget = %+v", bb)
 	}
 }
+
+func TestBudgetsPutAmountCap(t *testing.T) {
+	t.Parallel()
+	e := newBudEnvDefault(t)
+	wantProblem(t, e.budPut("a", "2026-12", 1_000_000_000_000_001), 400)
+	budWantMoney(t, "base at the cap", e.budSet("2026-12", 1_000_000_000_000_000).Base, 1_000_000_000_000_000)
+}
+
+func TestBudgetsDashboardFutureDatedExpense(t *testing.T) {
+	t.Parallel()
+	e := newBudEnvDefault(t)
+	src := e.create("Bank", "bank", cents(0))
+	e.budSet("2026-12", 150000)
+	e.budExpense(src.ID, e.txCat("expense"), "2026-12-20", 9000)
+
+	d := e.budDashboard()
+	budWantMoney(t, "month spent", d.MonthBudget.Spent, 9000)
+	budWantMoney(t, "income bar spent", d.IncomeBar.Spent, 9000)
+	budWantMoney(t, "safe ignores later days", d.SafeToSpendToday, 150000/18)
+}
+
+func TestBudgetsDashboardNoBudgetWithSpending(t *testing.T) {
+	t.Parallel()
+	e := newBudEnvDefault(t)
+	src := e.create("Bank", "bank", cents(0))
+	e.budExpense(src.ID, e.txCat("expense"), "2026-12-10", 500)
+
+	mb := e.budDashboard().MonthBudget
+	budWantMoney(t, "effective", mb.Effective, 0)
+	budWantMoney(t, "remaining", mb.Remaining, -500)
+	budWantPercent(t, "month", mb.Percent, 0)
+	if mb.Status != "over" {
+		t.Fatalf("status = %q, want over", mb.Status)
+	}
+}
