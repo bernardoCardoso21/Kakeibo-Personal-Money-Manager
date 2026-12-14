@@ -12,8 +12,8 @@ Phase 4 adds the monthly budget, derived week and day budgets, period summaries,
 ### Pure domain packages
 
 - `internal/domain/budget` holds:
-  - the `Month` and ISO `Week` period types
-  - base-budget inheritance, `Effective`, `DailyBudgets`, `DailyBudget`, `RangeBudget`, `WeeklyBudget`
+  - the `Month` and ISO `Week` period types, limited to years 0001–9999 so every date fits `YYYY-MM-DD`
+  - base-budget inheritance, `Effective`, `DailyBudgets`, `RangeBudget`, `WeeklyBudget`
   - `Percent`, `StatusOf`, `SafeToSpendToday`
 - `internal/domain/incomebar` builds the bar from received, expected and spent.
 - Amounts are `int64` cents. Calendar dates are `time.Time` at 00:00 UTC.
@@ -21,7 +21,7 @@ Phase 4 adds the monthly budget, derived week and day budgets, period summaries,
 ### Rounding and thresholds
 
 - **Daily budget:** each day gets `effective ÷ days_in_month` by integer division. The last day also gets the remainder, so the days of a month sum exactly to its effective budget.
-- **Week and day budgets:** the sum of the daily budgets they cover. Each day uses its own month's effective budget, including that month's extra income, so 2026-W53 uses December for four days and January for three.
+- **Week and day budgets:** the sum of the daily budgets they cover. Each day uses its own month's effective budget, including that month's extra income, so 2026-W53 uses December for four days and January for three. The summaries call `DailyBudgets` and `RangeBudget` directly, so the endpoints use the same formula the domain tests check.
 - **Status:** compared in integers, so 80% and 100% are exact.
   - `spent ≥ 80% of budget` is tested as `spent ≥ budget − ⌊budget/5⌋`, which equals `⌈4·budget/5⌉`.
   - Nothing is multiplied, so this can't overflow. Only single amounts are bounded at 10^15 (ADR-0004); sums over a period are not.
@@ -38,7 +38,11 @@ Phase 4 adds the monthly budget, derived week and day budgets, period summaries,
 
 ### Reading data
 
-- Each response reads one `REPEATABLE READ, READ ONLY` transaction, so totals, budgets and the by-category breakdown come from one snapshot.
+- Each response reads one `REPEATABLE READ, READ ONLY` transaction, so totals, budgets and the by-category breakdown come from one snapshot. `PUT /budgets` writes and reads back in one transaction.
+- **Size bound:** a month's income, expense and extra-income totals are summed with a bound of 10^18 cents.
+  - Past the bound the request fails with a 500 instead of returning wrapped `int64` figures.
+  - Under the bound every sum or difference over a period (at most two months) fits in `int64`.
+  - Single amounts are capped at 10^15, so reaching it takes at least 1,000 maximum-size transactions in one month.
 - A period loads the daily totals of every whole month it touches. A month's effective budget depends on all of that month's extra income, not only the part inside the period.
 - Every query filters on `user_id`. Transfers and adjustments are left out of income, expense and spent. Expenses on archived sources and categories still count.
 
@@ -57,4 +61,4 @@ Phase 4 adds the monthly budget, derived week and day budgets, period summaries,
 - The budget maths is fully unit-tested without a database (100% coverage), and the endpoints are covered end to end.
 - With 10k transactions, every summary, list and dashboard endpoint has a p95 of 6–31 ms (`KAKEIBO_PERF=1 go test -run TestListAndSummaryLatency ./internal/app/`), well under NFR-05's 150 ms. No cached totals or extra indexes are needed.
 - An expense dated later in the current month counts everywhere: the month's spent, the income bar and safe-to-spend.
-- Period sums are still computed as `SUM(...)::BIGINT`. With thousands of maximum-size transactions in one month this cast fails, and that user's summaries return 500. Real use is far from that, but the public demo (Phase 11) needs a per-user cap on transaction count or volume (§9).
+- A user who passes the 10^18 monthly bound gets 500s on that month's summaries, budget and dashboard until they delete transactions. Real use is far from that. The public demo (Phase 11) still needs a per-user cap on transaction count or volume (§9).

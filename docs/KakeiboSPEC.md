@@ -702,6 +702,13 @@ GET    /healthz   GET /readyz   GET /docs   GET /openapi.yaml
     - The reviewer said `float32` percents would reach clients as long decimals. Go's encoder actually writes `79.999`, so the contract stays as it is.
     - A test for regular income with `addsToBudget=true` was suggested. Phase 3 validation already rejects that combination.
   - The spec-review gap tests (amount cap, future-dated expense, no-budget dashboard) passed on their first run, because they pin behaviour that already existed.
+  - Fixes from a second `/code-review`, run by the owner after the phase closed:
+    - Month totals are bounded at 10^18, so figures fail instead of wrapping.
+    - The summaries use the tested `DailyBudgets`/`RangeBudget`, and `DailyBudget` was removed.
+    - Periods are limited to years 0001–9999.
+    - `PUT /budgets` writes and reads back in one transaction.
+    - Comments that only restated the code were removed.
+    - The PUT race has no test, because it depends on timing.
   - `make` is not installed locally, so sqlc ran in Docker and golangci-lint ran in Docker.
 - _Follow-ups:_ see §9:
   - real expected income and `upcomingRecurring` (Phase 5)
