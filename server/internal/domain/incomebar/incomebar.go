@@ -16,4 +16,16 @@ type Bar struct {
 
 // Compute builds the bar: capacity = received + expected, remaining = capacity − spent,
 // percent and status as for budgets (capacity plays the budget's role).
-func Compute(m budget.Month, receivedCents, expectedCents, spentCents int64) Bar { return Bar{} }
+func Compute(m budget.Month, receivedCents, expectedCents, spentCents int64) Bar {
+	capacity := receivedCents + expectedCents
+	return Bar{
+		Month:     m,
+		Received:  receivedCents,
+		Expected:  expectedCents,
+		Capacity:  capacity,
+		Spent:     spentCents,
+		Remaining: capacity - spentCents,
+		Percent:   budget.Percent(spentCents, capacity),
+		Status:    budget.StatusOf(spentCents, capacity),
+	}
+}
