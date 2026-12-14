@@ -982,6 +982,9 @@ Each one is a single-session phase. Add it to the tracker when you pick it up.
 | 2026-12-14 | Login rate limit keys on `Fly-Client-IP`, else `RemoteAddr`; `X-Forwarded-For` ignored | Fly.io sets that header; XFF is client-spoofable | ADR-0004 |
 | 2026-12-14 | Adjusting or editing an archived source returns 409 | Archived sources are read-only history | ADR-0004 |
 | 2026-12-14 | Money amounts bounded at ±10^15 cents; request bodies capped at 64 KiB | Balance sums can't overflow; public endpoints can't be used to exhaust memory | ADR-0004 |
+| 2026-12-14 | Creating, editing or deleting a transaction that involves an archived source returns 409 | An archived source's history and balance stay frozen; unarchive to fix them | ADR-0005 |
+| 2026-12-14 | Adjustments can be deleted and have their date and note edited through `/transactions/{id}`; other fields are rejected | `TransactionUpdate` can't change the direction; fix an amount by deleting and adjusting again | ADR-0005 |
+| 2026-12-14 | Two active categories of the same kind can't share a name (case-insensitive) → 409 | Avoids ambiguous pickers and search results | ADR-0005 |
 
 ---
 
