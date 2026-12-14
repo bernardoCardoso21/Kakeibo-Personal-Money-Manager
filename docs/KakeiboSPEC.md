@@ -521,13 +521,13 @@ GET    /healthz   GET /readyz   GET /docs   GET /openapi.yaml
 **Goal:** the owner can log in and manage sources with correct computed balances.
 
 **Tasks**
-- [ ] Owner bootstrap: if no user exists, create one from `OWNER_EMAIL` / `OWNER_PASSWORD` on startup.
-- [ ] `/auth/login`, `/auth/refresh` (rotation + reuse detection → revoke the token family), `/auth/logout`, `/me`.
-- [ ] Auth middleware. Rate limiting on login (e.g. 5 attempts/min/IP).
-- [ ] Sources CRUD, with archive/unarchive and the delete rule (hard delete only if the source has no transactions).
-- [ ] Balance query (view or aggregate) per §4.2. It returns `balanceCents` on every source.
-- [ ] `POST /sources/{id}/adjust` creates an adjustment transaction for the delta needed to reach the actual balance.
-- [ ] Integration tests with testcontainers (auth flows, CRUD, ownership isolation: user A cannot see user B's sources).
+- [x] Owner bootstrap: if no user exists, create one from `OWNER_EMAIL` / `OWNER_PASSWORD` on startup.
+- [x] `/auth/login`, `/auth/refresh` (rotation + reuse detection → revoke the token family), `/auth/logout`, `/me`.
+- [x] Auth middleware. Rate limiting on login (e.g. 5 attempts/min/IP).
+- [x] Sources CRUD, with archive/unarchive and the delete rule (hard delete only if the source has no transactions).
+- [x] Balance query (view or aggregate) per §4.2. It returns `balanceCents` on every source.
+- [x] `POST /sources/{id}/adjust` creates an adjustment transaction for the delta needed to reach the actual balance.
+- [x] Integration tests with testcontainers (auth flows, CRUD, ownership isolation: user A cannot see user B's sources).
 
 **Acceptance criteria**
 - Every endpoint except auth, health and docs returns 401 without a token.
@@ -950,7 +950,8 @@ Each one is a single-session phase. Add it to the tracker when you pick it up.
 | 2026-12-13 | Adjustments: positive amount + `direction`; UUID keys; system categories seeded by trigger | One sign rule for every sum; IDs can't be guessed; every user gets the §4.6 set | ADR-0003 |
 | 2026-12-14 | Access tokens: `golang-jwt/jwt/v5`, HS256 only | De-facto standard; algorithm pinned to block `alg` confusion | ADR-0004 |
 | 2026-12-14 | Login rate limit keys on `Fly-Client-IP`, else `RemoteAddr`; `X-Forwarded-For` ignored | Fly.io sets that header; XFF is client-spoofable | ADR-0004 |
-| 2026-12-14 | Adjusting an archived source returns 409 | Archived sources are read-only history | ADR-0004 |
+| 2026-12-14 | Adjusting or editing an archived source returns 409 | Archived sources are read-only history | ADR-0004 |
+| 2026-12-14 | Money amounts bounded at ±10^15 cents; request bodies capped at 64 KiB | Balance sums can't overflow; public endpoints can't be used to exhaust memory | ADR-0004 |
 
 ---
 
