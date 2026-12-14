@@ -84,9 +84,16 @@ func TestCreateCategory(t *testing.T) {
 	if gym.Color == "" || gym.Icon == "" {
 		t.Errorf("defaults missing: %+v", gym)
 	}
-	expense := e.listCategories("?kind=expense")
-	if last := expense[len(expense)-1]; last.ID != gym.ID {
-		t.Errorf("new category should sort last in its kind, got %s", names(expense))
+	if got := names(e.listCategories("?kind=expense")); !strings.HasSuffix(got, ",Utilities,Gym,Other") {
+		t.Errorf("new category should sort after the others but before Other, got %s", got)
+	}
+	e.createCategory("Volley", "expense")
+	if got := names(e.listCategories("?kind=expense")); !strings.HasSuffix(got, ",Gym,Volley,Other") {
+		t.Errorf("second new category should follow the first, before Other, got %s", got)
+	}
+	e.createCategory("Bonus", "income")
+	if got := names(e.listCategories("?kind=income")); !strings.HasSuffix(got, ",Metafy,Bonus,Other income") {
+		t.Errorf("new income category should sort before Other income, got %s", got)
 	}
 
 	vb := decodeInto[catCategory](t, e.a("POST", "/categories",
@@ -177,7 +184,7 @@ func TestSystemCategoriesCannotBeDeleted(t *testing.T) {
 func TestArchiveCategory(t *testing.T) {
 	t.Parallel()
 	e := newSrcEnvDefault(t)
-	trips := e.categoryNamed("Trips")
+	trips := e.createCategory("Trips abroad", "expense")
 
 	first := decodeInto[catCategory](t, e.a("POST", "/categories/"+trips.ID+"/archive", nil), 200)
 	if first.ArchivedAt == nil {
@@ -189,10 +196,10 @@ func TestArchiveCategory(t *testing.T) {
 		t.Errorf("archiving twice changed archivedAt: %v then %v", first.ArchivedAt, second.ArchivedAt)
 	}
 
-	if strings.Contains(names(e.listCategories("")), "Trips") {
+	if strings.Contains(names(e.listCategories("")), "Trips abroad") {
 		t.Error("archived category listed by default")
 	}
-	if !strings.Contains(names(e.listCategories("?includeArchived=true")), "Trips") {
+	if !strings.Contains(names(e.listCategories("?includeArchived=true")), "Trips abroad") {
 		t.Error("archived category missing with includeArchived")
 	}
 	wantProblem(t, e.a("POST", "/categories/00000000-0000-4000-8000-000000000000/archive", nil), 404)
@@ -220,4 +227,18 @@ func TestCategoriesAreIsolatedBetweenUsers(t *testing.T) {
 	if got := e.categoryNamed("Food"); got.Name != "Food" || got.ArchivedAt != nil {
 		t.Errorf("user A's Food changed: %+v", got)
 	}
+}
+
+func TestSystemCategoriesCannotBeArchived(t *testing.T) {
+	t.Parallel()
+	e := newSrcEnvDefault(t)
+	for _, name := range []string{"Food", "Other", "Salary", "Other income"} {
+		c := e.categoryNamed(name)
+		wantProblem(t, e.a("POST", "/categories/"+c.ID+"/archive", nil), 409)
+		if got := e.categoryNamed(name); got.ArchivedAt != nil {
+			t.Errorf("%s archived: %+v", name, got)
+		}
+	}
+	renamed := decodeInto[catCategory](t, e.a("PATCH", "/categories/"+e.categoryNamed("Food").ID, map[string]any{"name": "Groceries"}), 200)
+	wantProblem(t, e.a("POST", "/categories/"+renamed.ID+"/archive", nil), 409)
 }

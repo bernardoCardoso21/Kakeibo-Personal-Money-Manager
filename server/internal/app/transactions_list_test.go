@@ -286,3 +286,23 @@ func TestListTransactionsIsolation(t *testing.T) {
 		}
 	}
 }
+
+func TestListTransactionsSearchTreatsBackslashLiterally(t *testing.T) {
+	t.Parallel()
+	e := newSrcEnvDefault(t)
+	s := e.create("Bank", "bank", nil)
+	food := e.categoryNamed("Food").ID
+	path := e.lsExpense(s.ID, food, "2026-12-03", 100, `saved to C:\temp`)
+	pct := e.lsExpense(s.ID, food, "2026-12-04", 100, "ends in C:%")
+
+	for query, want := range map[string][]string{
+		`C:\`:     {path.ID},
+		`\`:       {path.ID},
+		`C:\temp`: {path.ID},
+		`C:%`:     {pct.ID},
+	} {
+		if got := e.lsAll(q("q", query)); !slices.Equal(got, want) {
+			t.Errorf("q=%q: got %v, want %v", query, got, want)
+		}
+	}
+}

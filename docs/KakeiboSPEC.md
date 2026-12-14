@@ -985,6 +985,8 @@ Each one is a single-session phase. Add it to the tracker when you pick it up.
 | 2026-12-14 | Creating, editing or deleting a transaction that involves an archived source returns 409 | An archived source's history and balance stay frozen; unarchive to fix them | ADR-0005 |
 | 2026-12-14 | Adjustments can be deleted and have their date and note edited through `/transactions/{id}`; other fields are rejected | `TransactionUpdate` can't change the direction; fix an amount by deleting and adjusting again | ADR-0005 |
 | 2026-12-14 | Two active categories of the same kind can't share a name (case-insensitive) → 409 | Avoids ambiguous pickers and search results | ADR-0005 |
+| 2026-12-14 | System categories can be renamed and recoloured but not archived → 409 | The seeded set stays available; there is no unarchive endpoint | ADR-0005 |
+| 2026-12-14 | A custom category created without `sortOrder` goes after the others of its kind but before the seeded "Other" / "Other income" (999) | "Other" stays last in pickers | ADR-0005 |
 
 ---
 

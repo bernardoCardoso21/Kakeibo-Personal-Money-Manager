@@ -594,3 +594,18 @@ func TestTransactionsAmountsArePositiveInResponses(t *testing.T) {
 	}
 	e.txWantBalances(s.ID, int64(-5000))
 }
+
+func TestTransactionsPatchKeepingAnArchivedCategory(t *testing.T) {
+	t.Parallel()
+	e := newSrcEnvDefault(t)
+	s := e.create("Bank", "bank", nil)
+	gym := e.createCategory("Gym", "expense")
+	tx := e.txCreate(txExpenseBody(s.ID, gym.ID, 100))
+	e.txArchiveCategory(gym.ID)
+
+	got := e.txPatch(tx.ID, map[string]any{"note": "x", "categoryId": gym.ID, "amount": eur(150)})
+	if got.Note == nil || *got.Note != "x" || got.Amount != eur(150) || *got.CategoryID != gym.ID {
+		t.Fatalf("patched = %+v", got)
+	}
+	e.txWantBalances(s.ID, int64(-150))
+}
