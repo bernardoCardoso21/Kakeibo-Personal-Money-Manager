@@ -13,6 +13,7 @@ import (
 
 	"github.com/BernardoCardoso/kakeibo/server/internal/app"
 	"github.com/BernardoCardoso/kakeibo/server/internal/config"
+	"github.com/BernardoCardoso/kakeibo/server/internal/jobs"
 	"github.com/BernardoCardoso/kakeibo/server/internal/service"
 	"github.com/BernardoCardoso/kakeibo/server/migrations"
 )
@@ -59,10 +60,17 @@ func run(logger *slog.Logger) error {
 		JWTSecret:    cfg.JWTSecret,
 		CookieSecure: cfg.CookieSecure,
 		Location:     cfg.Location,
+		JobSecret:    cfg.JobSecret,
 	})
 	if err != nil {
 		return err
 	}
+	go jobs.Recurring{
+		Run: service.NewRecurring(pool, time.Now, cfg.Location).RunDue,
+		Now: time.Now,
+		Loc: cfg.Location,
+		Log: logger,
+	}.Start(ctx)
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,
 		Handler:           handler,

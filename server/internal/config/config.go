@@ -28,6 +28,7 @@ func Load() (Config, error) {
 		JWTSecret:     []byte(os.Getenv("JWT_SECRET")),
 		OwnerEmail:    os.Getenv("OWNER_EMAIL"),
 		OwnerPassword: os.Getenv("OWNER_PASSWORD"),
+		JobSecret:     []byte(os.Getenv("JOB_SECRET")),
 	}
 	var errs []error
 	if cfg.DatabaseURL == "" {
@@ -35,6 +36,9 @@ func Load() (Config, error) {
 	}
 	if len(cfg.JWTSecret) < auth.MinSecretLen {
 		errs = append(errs, fmt.Errorf("JWT_SECRET must be at least %d bytes", auth.MinSecretLen))
+	}
+	if n := len(cfg.JobSecret); n > 0 && n < auth.MinSecretLen {
+		errs = append(errs, fmt.Errorf("JOB_SECRET must be at least %d bytes when set", auth.MinSecretLen))
 	}
 	tz := getenv("APP_TIMEZONE", "Europe/Lisbon")
 	loc, err := time.LoadLocation(tz)
