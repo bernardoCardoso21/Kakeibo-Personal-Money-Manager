@@ -1,18 +1,27 @@
 import { spawnSync } from 'node:child_process';
+import path from 'node:path';
 import { readInput } from './read-input.mjs';
+import { repoRelative, root } from './paths.mjs';
 
 const input = await readInput();
 const file = input.tool_input?.file_path ?? '';
-const normalized = file.replaceAll(String.fromCharCode(92), '/');
-if (normalized.includes('/generated/') || normalized.includes('/internal/gen/'))
+const rel = repoRelative(file);
+if (rel.includes('/generated/') || rel.startsWith('server/internal/gen/'))
   process.exit(0);
 
+const prettier = path.join(
+  root,
+  'node_modules',
+  'prettier',
+  'bin',
+  'prettier.cjs',
+);
 let cmd;
 if (file.endsWith('.go')) cmd = ['gofumpt', ['-w', file]];
 else if (/\.(ts|tsx|json|md)$/.test(file))
-  cmd = ['npx', ['--no-install', 'prettier', '--write', file]];
-if (cmd)
-  spawnSync(cmd[0], cmd[1], {
-    stdio: 'ignore',
-    shell: process.platform === 'win32',
-  });
+  cmd = [process.execPath, [prettier, '--write', file]];
+if (cmd) {
+  const r = spawnSync(cmd[0], cmd[1], { cwd: root, encoding: 'utf8' });
+  if (r.error || r.status !== 0)
+    console.error(`format: ${r.error?.message ?? r.stderr}`);
+}
