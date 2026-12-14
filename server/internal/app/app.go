@@ -61,6 +61,7 @@ func New(pool *pgxpool.Pool, opts Options) (http.Handler, error) {
 		API: &apphttp.API{
 			Auth:         service.NewAuth(pool, tokens, opts.RefreshTTL, opts.Now),
 			Sources:      service.NewSources(pool, opts.Now, opts.Location),
+			Categories:   service.NewCategories(pool),
 			CookieSecure: opts.CookieSecure,
 		},
 		Tokens: tokens,

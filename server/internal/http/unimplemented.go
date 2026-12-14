@@ -15,22 +15,6 @@ func (*API) PutBudget(context.Context, gen.PutBudgetRequestObject) (gen.PutBudge
 	return nil, errNotImplemented
 }
 
-func (*API) ListCategories(context.Context, gen.ListCategoriesRequestObject) (gen.ListCategoriesResponseObject, error) {
-	return nil, errNotImplemented
-}
-
-func (*API) CreateCategory(context.Context, gen.CreateCategoryRequestObject) (gen.CreateCategoryResponseObject, error) {
-	return nil, errNotImplemented
-}
-
-func (*API) UpdateCategory(context.Context, gen.UpdateCategoryRequestObject) (gen.UpdateCategoryResponseObject, error) {
-	return nil, errNotImplemented
-}
-
-func (*API) ArchiveCategory(context.Context, gen.ArchiveCategoryRequestObject) (gen.ArchiveCategoryResponseObject, error) {
-	return nil, errNotImplemented
-}
-
 func (*API) GetDashboard(context.Context, gen.GetDashboardRequestObject) (gen.GetDashboardResponseObject, error) {
 	return nil, errNotImplemented
 }

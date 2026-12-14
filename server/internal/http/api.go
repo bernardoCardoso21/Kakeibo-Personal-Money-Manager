@@ -17,6 +17,7 @@ const refreshCookie = "kakeibo_refresh"
 type API struct {
 	Auth         *service.Auth
 	Sources      *service.Sources
+	Categories   *service.Categories
 	CookieSecure bool
 }
 

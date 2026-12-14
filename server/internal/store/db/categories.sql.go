@@ -12,6 +12,112 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const archiveCategory = `-- name: ArchiveCategory :one
+UPDATE categories
+SET archived_at = COALESCE(archived_at, now()),
+    updated_at  = now()
+WHERE user_id = $1 AND id = $2
+RETURNING id, user_id, name, kind, color, icon, is_system, archived_at, sort_order, created_at, updated_at
+`
+
+type ArchiveCategoryParams struct {
+	UserID uuid.UUID
+	ID     uuid.UUID
+}
+
+func (q *Queries) ArchiveCategory(ctx context.Context, arg ArchiveCategoryParams) (Category, error) {
+	row := q.db.QueryRow(ctx, archiveCategory, arg.UserID, arg.ID)
+	var i Category
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Name,
+		&i.Kind,
+		&i.Color,
+		&i.Icon,
+		&i.IsSystem,
+		&i.ArchivedAt,
+		&i.SortOrder,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const createCategory = `-- name: CreateCategory :one
+INSERT INTO categories (user_id, name, kind, color, icon, sort_order)
+VALUES ($1, $2, $3,
+        COALESCE($4::text, '#64748b'), COALESCE($5::text, 'tag'),
+        COALESCE($6::integer,
+                 (SELECT COALESCE(MAX(sort_order), 0) + 10 FROM categories
+                  WHERE user_id = $1 AND kind = $3)))
+RETURNING id, user_id, name, kind, color, icon, is_system, archived_at, sort_order, created_at, updated_at
+`
+
+type CreateCategoryParams struct {
+	UserID    uuid.UUID
+	Name      string
+	Kind      string
+	Color     pgtype.Text
+	Icon      pgtype.Text
+	SortOrder pgtype.Int4
+}
+
+func (q *Queries) CreateCategory(ctx context.Context, arg CreateCategoryParams) (Category, error) {
+	row := q.db.QueryRow(ctx, createCategory,
+		arg.UserID,
+		arg.Name,
+		arg.Kind,
+		arg.Color,
+		arg.Icon,
+		arg.SortOrder,
+	)
+	var i Category
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Name,
+		&i.Kind,
+		&i.Color,
+		&i.Icon,
+		&i.IsSystem,
+		&i.ArchivedAt,
+		&i.SortOrder,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getCategory = `-- name: GetCategory :one
+SELECT id, user_id, name, kind, color, icon, is_system, archived_at, sort_order, created_at, updated_at FROM categories
+WHERE user_id = $1 AND id = $2
+`
+
+type GetCategoryParams struct {
+	UserID uuid.UUID
+	ID     uuid.UUID
+}
+
+func (q *Queries) GetCategory(ctx context.Context, arg GetCategoryParams) (Category, error) {
+	row := q.db.QueryRow(ctx, getCategory, arg.UserID, arg.ID)
+	var i Category
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Name,
+		&i.Kind,
+		&i.Color,
+		&i.Icon,
+		&i.IsSystem,
+		&i.ArchivedAt,
+		&i.SortOrder,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const listCategories = `-- name: ListCategories :many
 SELECT id, user_id, name, kind, color, icon, is_system, archived_at, sort_order, created_at, updated_at FROM categories
 WHERE user_id = $1
@@ -56,4 +162,50 @@ func (q *Queries) ListCategories(ctx context.Context, arg ListCategoriesParams) 
 		return nil, err
 	}
 	return items, nil
+}
+
+const updateCategory = `-- name: UpdateCategory :one
+UPDATE categories
+SET name       = COALESCE($1::text, name),
+    color      = COALESCE($2::text, color),
+    icon       = COALESCE($3::text, icon),
+    sort_order = COALESCE($4::integer, sort_order),
+    updated_at = now()
+WHERE user_id = $5 AND id = $6
+RETURNING id, user_id, name, kind, color, icon, is_system, archived_at, sort_order, created_at, updated_at
+`
+
+type UpdateCategoryParams struct {
+	Name      pgtype.Text
+	Color     pgtype.Text
+	Icon      pgtype.Text
+	SortOrder pgtype.Int4
+	UserID    uuid.UUID
+	ID        uuid.UUID
+}
+
+func (q *Queries) UpdateCategory(ctx context.Context, arg UpdateCategoryParams) (Category, error) {
+	row := q.db.QueryRow(ctx, updateCategory,
+		arg.Name,
+		arg.Color,
+		arg.Icon,
+		arg.SortOrder,
+		arg.UserID,
+		arg.ID,
+	)
+	var i Category
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Name,
+		&i.Kind,
+		&i.Color,
+		&i.Icon,
+		&i.IsSystem,
+		&i.ArchivedAt,
+		&i.SortOrder,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
 }

@@ -194,7 +194,10 @@ export interface paths {
         /** List categories */
         get: operations["listCategories"];
         put?: never;
-        /** Create a custom category */
+        /**
+         * Create a custom category
+         * @description Returns 409 when an active category of the same kind already has the name (case-insensitive).
+         */
         post: operations["createCategory"];
         delete?: never;
         options?: never;
@@ -1604,6 +1607,7 @@ export interface operations {
                     };
                 };
             };
+            400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
         };
     };
@@ -1631,6 +1635,7 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
+            409: components["responses"]["Conflict"];
         };
     };
     updateCategory: {
@@ -1660,6 +1665,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     archiveCategory: {
