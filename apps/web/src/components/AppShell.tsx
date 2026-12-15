@@ -2,6 +2,7 @@ import { Link, Outlet, useLocation, useNavigate } from '@tanstack/react-router';
 import {
   ArrowLeftRight,
   Banknote,
+  ChartColumn,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -24,6 +25,7 @@ import { ThemeToggle } from './ThemeToggle';
 const NAV = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/transactions', label: 'Transactions', icon: ArrowLeftRight },
+  { to: '/reports', label: 'Reports', icon: ChartColumn },
   { to: '/sources', label: 'Sources', icon: Wallet },
   { to: '/budgets', label: 'Budgets', icon: Banknote },
   { to: '/recurring', label: 'Recurring', icon: Repeat },

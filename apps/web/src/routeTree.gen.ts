@@ -16,6 +16,7 @@ import { Route as AppBudgetsRouteImport } from './routes/_app.budgets'
 import { Route as AppCategoriesRouteImport } from './routes/_app.categories'
 import { Route as AppGoalsRouteImport } from './routes/_app.goals'
 import { Route as AppRecurringRouteImport } from './routes/_app.recurring'
+import { Route as AppReportsRouteImport } from './routes/_app.reports'
 import { Route as AppSourcesRouteImport } from './routes/_app.sources'
 import { Route as AppTransactionsRouteImport } from './routes/_app.transactions'
 
@@ -53,6 +54,11 @@ const AppRecurringRoute = AppRecurringRouteImport.update({
   path: '/recurring',
   getParentRoute: () => AppRoute,
 } as any)
+const AppReportsRoute = AppReportsRouteImport.update({
+  id: '/reports',
+  path: '/reports',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppSourcesRoute = AppSourcesRouteImport.update({
   id: '/sources',
   path: '/sources',
@@ -71,6 +77,7 @@ export interface FileRoutesByFullPath {
   '/categories': typeof AppCategoriesRoute
   '/goals': typeof AppGoalsRoute
   '/recurring': typeof AppRecurringRoute
+  '/reports': typeof AppReportsRoute
   '/sources': typeof AppSourcesRoute
   '/transactions': typeof AppTransactionsRoute
 }
@@ -80,6 +87,7 @@ export interface FileRoutesByTo {
   '/categories': typeof AppCategoriesRoute
   '/goals': typeof AppGoalsRoute
   '/recurring': typeof AppRecurringRoute
+  '/reports': typeof AppReportsRoute
   '/sources': typeof AppSourcesRoute
   '/transactions': typeof AppTransactionsRoute
   '/': typeof AppIndexRoute
@@ -92,6 +100,7 @@ export interface FileRoutesById {
   '/_app/categories': typeof AppCategoriesRoute
   '/_app/goals': typeof AppGoalsRoute
   '/_app/recurring': typeof AppRecurringRoute
+  '/_app/reports': typeof AppReportsRoute
   '/_app/sources': typeof AppSourcesRoute
   '/_app/transactions': typeof AppTransactionsRoute
   '/_app/': typeof AppIndexRoute
@@ -105,6 +114,7 @@ export interface FileRouteTypes {
     | '/categories'
     | '/goals'
     | '/recurring'
+    | '/reports'
     | '/sources'
     | '/transactions'
   fileRoutesByTo: FileRoutesByTo
@@ -114,6 +124,7 @@ export interface FileRouteTypes {
     | '/categories'
     | '/goals'
     | '/recurring'
+    | '/reports'
     | '/sources'
     | '/transactions'
     | '/'
@@ -125,6 +136,7 @@ export interface FileRouteTypes {
     | '/_app/categories'
     | '/_app/goals'
     | '/_app/recurring'
+    | '/_app/reports'
     | '/_app/sources'
     | '/_app/transactions'
     | '/_app/'
@@ -186,6 +198,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppRecurringRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/reports': {
+      id: '/_app/reports'
+      path: '/reports'
+      fullPath: '/reports'
+      preLoaderRoute: typeof AppReportsRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/sources': {
       id: '/_app/sources'
       path: '/sources'
@@ -208,6 +227,7 @@ interface AppRouteChildren {
   AppCategoriesRoute: typeof AppCategoriesRoute
   AppGoalsRoute: typeof AppGoalsRoute
   AppRecurringRoute: typeof AppRecurringRoute
+  AppReportsRoute: typeof AppReportsRoute
   AppSourcesRoute: typeof AppSourcesRoute
   AppTransactionsRoute: typeof AppTransactionsRoute
   AppIndexRoute: typeof AppIndexRoute
@@ -218,6 +238,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppCategoriesRoute: AppCategoriesRoute,
   AppGoalsRoute: AppGoalsRoute,
   AppRecurringRoute: AppRecurringRoute,
+  AppReportsRoute: AppReportsRoute,
   AppSourcesRoute: AppSourcesRoute,
   AppTransactionsRoute: AppTransactionsRoute,
   AppIndexRoute: AppIndexRoute,
