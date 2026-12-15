@@ -907,7 +907,7 @@ GET    /healthz   GET /readyz   GET /docs   GET /openapi.yaml
   - Palette from the `dataviz` reference, validated for light and dark, as `--chart-*` and `--status-*` tokens.
   - Income bar:
     - Received is solid and expected is hatched; spent is an inner bar in the status colour.
-    - When spending passes income, a marker shows where the income ends.
+    - When spending passes capacity, a marker shows where the capacity ends (no marker when there is no income).
     - Text labels for spent, capacity and remaining, a status icon with a label, a legend and a full `aria-label`.
     - Geometry is a pure, tested function.
   - Dashboard: the income bar, tiles for safe-to-spend, net worth and free money (allocated beneath), month budget meter, upcoming recurring (7 days) and recent transactions.
@@ -917,9 +917,11 @@ GET    /healthz   GET /readyz   GET /docs   GET /openapi.yaml
   - Recurring page: list with schedule text, paused and ended badges, a create/edit dialog with fields by frequency, pause/resume, delete with confirmation, and the next 30 days.
   - Goals page: progress cards with deadline and monthly amount needed, allocated/free summary, show archived, create/edit, archive/restore, delete, and an add/withdraw dialog (withdrawals capped at the saved amount; archived goals allow withdrawals only).
   - Playwright E2E (`make e2e`) against Postgres, the Go API and Vite, on a fresh `kakeibo_e2e` database. It logs in, adds a source and an expense (bar goes from 0 to the expense), sets a budget, and checks the dashboard and reports against the API response and independently computed values (§4.3 safe-to-spend).
-  - Tests: shared 118, web 116, E2E 1. `make test lint`, `pnpm turbo typecheck`, the web build and the `make gen` drift check pass.
+  - Tests: shared 118, web 117 (116 at completion, plus one from the review), E2E 1. `make test lint`, `pnpm turbo typecheck`, the web build and the `make gen` drift check pass.
   - Lighthouse on the dashboard (production build, signed in, seeded data): mobile performance 94, accessibility 98; desktop 100 and 98. The heading-order finding was fixed (`CardTitle` is now `h2`).
   - Browser review: 1280 px in Chrome and 390 px in light and dark with Playwright. No horizontal overflow; the only console error is the expected 401 from the silent refresh on `/login`. This review found, and fixed tests first: the recurring edit dialog losing its category when categories loaded after the form, and goal and recurring rows wrapping badly at 390 px.
+  - `/code-review` after the complete-phase commit found six issues, all fixed tests first where code changed: the received segment could vanish when spending dwarfed income (now received and expected keep 1% each); the E2E API ran under `go run`, whose child could outlive it and hold port 8081 (now a built binary); and four doc fixes (ADR-0010 marker wording and E2E path, this log's wording, the spec-reviewer record).
+  - `spec-reviewer` (run after the review): every task and acceptance criterion is met. Its findings are test gaps, recorded in §9.
 - _Decisions:_ ADR-0010 and three Decisions log entries (palette and category colours, reports in the URL, E2E environment).
 - _Deviations:_
   - The seeded category colours fail the dataviz colour-blindness check; they are left as they are (user data, Phase 3 seed), and every category colour sits next to its name.
@@ -928,6 +930,8 @@ GET    /healthz   GET /readyz   GET /docs   GET /openapi.yaml
   - The `ui-reviewer` subagent was not used: it has no browser tools in this setup. The browser review was done with Claude in Chrome and a Playwright screenshot script instead. The Chrome window would not resize to 390 px, so the 390 px views come from Playwright.
   - Lighthouse was run once by hand from a scratch script; it is not in the repo or CI.
   - Docker Desktop must be running for `make e2e`.
+  - The Day view of Reports has no daily series (one bar would add nothing); Week and Month have it.
+  - `spec-reviewer` ran only after the complete-phase commit, together with `/code-review`.
 - _Follow-ups:_ see §9 (Lighthouse in CI, broader E2E, chart render check, remaining page tests).
 
 ---
@@ -1193,4 +1197,5 @@ Each one is a single-session phase. Add it to the tracker when you pick it up.
 - [ ] Run Lighthouse on the dashboard in CI (accessibility ≥ 95, performance ≥ 90), signed in with seeded data (Phase 12; Phase 8 ran it by hand, ADR-0010).
 - [ ] Broaden the E2E: an income and a recurring income (received and expected segments, status change), and the Day/Week switcher with prev/next on Reports.
 - [ ] Check the Recharts daily chart renders bars and the budget line (Playwright screenshot or DOM check; jsdom draws nothing).
+- [ ] E2E: assert `income-remaining` and `allocated` on the dashboard, cover the safe-to-spend clamp and "spent on other days" terms (§4.3), and take "today" from the server so a run across Lisbon midnight or a month end does not fail.
 - [ ] Web tests for resuming a rule successfully, the "Ended" and "Reached" badges, and opening the create/edit dialogs from the Recurring and Goals pages.
