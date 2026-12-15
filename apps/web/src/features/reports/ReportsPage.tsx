@@ -166,9 +166,7 @@ function DailySeries({ days }: { days: Schemas['DayPoint'][] }) {
   return (
     <Card>
       <CardHeader>
-        <h3 className="text-sm font-medium text-muted-foreground">
-          Daily spending
-        </h3>
+        <CardTitle>Daily spending</CardTitle>
       </CardHeader>
       <CardContent className="grid gap-3">
         <Suspense fallback={<div className="h-64" />}>
