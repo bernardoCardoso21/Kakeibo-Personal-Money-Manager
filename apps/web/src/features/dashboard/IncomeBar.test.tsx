@@ -1,9 +1,12 @@
 import type { Schemas } from '@kakeibo/api-client';
-import { formatMoney } from '@kakeibo/shared';
+import { formatMoney as fmt } from '@kakeibo/shared';
 import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { eur } from '@/test/utils';
 import { IncomeBar } from './IncomeBar';
+
+// toHaveTextContent collapses non-breaking spaces into plain ones.
+const money = (cents: number) => fmt(cents).replace(/\s/g, ' ');
 
 const bar = (
   over: Partial<Schemas['IncomeBar']> = {},
@@ -22,14 +25,12 @@ const bar = (
 describe('IncomeBar', () => {
   it('labels spent, capacity and remaining', () => {
     render(<IncomeBar bar={bar()} />);
-    expect(screen.getByTestId('income-spent')).toHaveTextContent(
-      formatMoney(40000),
-    );
+    expect(screen.getByTestId('income-spent')).toHaveTextContent(money(40000));
     expect(screen.getByTestId('income-capacity')).toHaveTextContent(
-      formatMoney(200000),
+      money(200000),
     );
     expect(screen.getByTestId('income-remaining')).toHaveTextContent(
-      `${formatMoney(160000)} left`,
+      `${money(160000)} left`,
     );
   });
 
@@ -38,10 +39,10 @@ describe('IncomeBar', () => {
     const legend = screen.getByRole('list', { name: /legend/i });
     expect(
       within(legend).getByText(/received/i).parentElement,
-    ).toHaveTextContent(formatMoney(150000));
+    ).toHaveTextContent(money(150000));
     expect(
       within(legend).getByText(/expected/i).parentElement,
-    ).toHaveTextContent(formatMoney(50000));
+    ).toHaveTextContent(money(50000));
   });
 
   it('leaves expected out of the legend when nothing is expected', () => {
@@ -56,10 +57,10 @@ describe('IncomeBar', () => {
     render(<IncomeBar bar={bar()} />);
     const img = screen.getByRole('img');
     const label = img.getAttribute('aria-label') ?? '';
-    expect(label).toContain(formatMoney(40000));
-    expect(label).toContain(formatMoney(150000));
-    expect(label).toContain(formatMoney(50000));
-    expect(label).toContain(formatMoney(160000));
+    expect(label).toContain(fmt(40000));
+    expect(label).toContain(fmt(150000));
+    expect(label).toContain(fmt(50000));
+    expect(label).toContain(fmt(160000));
     expect(label).toMatch(/20%/);
   });
 
@@ -88,7 +89,7 @@ describe('IncomeBar', () => {
       />,
     );
     expect(screen.getByTestId('income-remaining')).toHaveTextContent(
-      `${formatMoney(50000)} over`,
+      `${money(50000)} over`,
     );
   });
 });
