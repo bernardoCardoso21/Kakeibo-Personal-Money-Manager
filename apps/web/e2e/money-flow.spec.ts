@@ -64,6 +64,7 @@ test('log in, add a source and an expense, set a budget, and read the same numbe
   await page.getByLabel('Password').fill(E2E_PASSWORD);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
+  await expect(page.getByTestId('income-spent')).toHaveText(fmt(0));
 
   await page.getByRole('link', { name: 'Sources' }).click();
   await page.getByRole('button', { name: 'Add source' }).click();
