@@ -1,6 +1,14 @@
 import { createApiClient, type Schemas } from '@kakeibo/api-client';
 import { ApiProvider } from '@kakeibo/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  Outlet,
+  RouterProvider,
+} from '@tanstack/react-router';
 import { render } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { API } from './server';
@@ -15,6 +23,24 @@ export function renderWithApi(ui: ReactElement) {
       <ApiProvider client={client}>{ui}</ApiProvider>
     </QueryClientProvider>,
   );
+}
+
+// Renders ui on every path of an in-memory router, for components that use Link or search params.
+export function renderWithRouter(ui: ReactElement, url = '/') {
+  const rootRoute = createRootRoute({ component: Outlet });
+  const pageRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: '$',
+    component: () => ui,
+  });
+  const router = createRouter({
+    routeTree: rootRoute.addChildren([pageRoute]),
+    history: createMemoryHistory({ initialEntries: [url] }),
+  });
+  return {
+    ...renderWithApi(<RouterProvider router={router} />),
+    router,
+  };
 }
 
 export const eur = (amountCents: number) => ({

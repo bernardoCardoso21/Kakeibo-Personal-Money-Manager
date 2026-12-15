@@ -4,7 +4,7 @@ import { screen, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { API, server } from '@/test/server';
-import { bank1, eur, food, renderWithApi, salary } from '@/test/utils';
+import { bank1, eur, food, renderWithRouter, salary } from '@/test/utils';
 import { DashboardPage } from './DashboardPage';
 
 const money = (cents: number) => formatMoney(cents).replace(/\s/g, ' ');
@@ -101,7 +101,7 @@ function serve(d: Schemas['Dashboard'] = dashboard()) {
 describe('DashboardPage', () => {
   it('shows the tiles with the API values', async () => {
     serve();
-    renderWithApi(<DashboardPage />);
+    renderWithRouter(<DashboardPage />);
     expect(await screen.findByTestId('safe-to-spend')).toHaveTextContent(
       money(2734),
     );
@@ -113,7 +113,7 @@ describe('DashboardPage', () => {
 
   it('shows month budget progress with its status', async () => {
     serve();
-    renderWithApi(<DashboardPage />);
+    renderWithRouter(<DashboardPage />);
     const budget = await screen.findByTestId('month-budget');
     expect(budget).toHaveTextContent(money(85000));
     expect(budget).toHaveTextContent(money(100000));
@@ -137,7 +137,7 @@ describe('DashboardPage', () => {
         },
       }),
     );
-    renderWithApi(<DashboardPage />);
+    renderWithRouter(<DashboardPage />);
     const budget = await screen.findByTestId('month-budget');
     expect(within(budget).getByText(/no budget set/i)).toBeInTheDocument();
   });
@@ -146,7 +146,7 @@ describe('DashboardPage', () => {
     serve(
       dashboard({ allocatedToGoals: eur(1300000), freeMoney: eur(-65433) }),
     );
-    renderWithApi(<DashboardPage />);
+    renderWithRouter(<DashboardPage />);
     expect(await screen.findByTestId('free-money')).toHaveTextContent(
       money(-65433),
     );
@@ -155,7 +155,7 @@ describe('DashboardPage', () => {
 
   it('lists upcoming recurring with names, dates and signed amounts', async () => {
     serve();
-    renderWithApi(<DashboardPage />);
+    renderWithRouter(<DashboardPage />);
     const upcoming = await screen.findByRole('list', { name: /upcoming/i });
     const items = await within(upcoming).findAllByRole('listitem');
     expect(items).toHaveLength(2);
@@ -168,7 +168,7 @@ describe('DashboardPage', () => {
 
   it('says when nothing is due in the next 7 days', async () => {
     serve(dashboard({ upcomingRecurring: [] }));
-    renderWithApi(<DashboardPage />);
+    renderWithRouter(<DashboardPage />);
     expect(
       await screen.findByText(/nothing due in the next 7 days/i),
     ).toBeInTheDocument();
@@ -176,7 +176,7 @@ describe('DashboardPage', () => {
 
   it('lists the 5 most recent transactions', async () => {
     const s = serve();
-    renderWithApi(<DashboardPage />);
+    renderWithRouter(<DashboardPage />);
     const recent = await screen.findByRole('list', { name: /recent/i });
     expect(await within(recent).findByText('Groceries')).toBeInTheDocument();
     expect(within(recent).getAllByRole('listitem')).toHaveLength(2);

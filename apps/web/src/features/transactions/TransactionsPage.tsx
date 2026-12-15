@@ -1,7 +1,6 @@
 import type { Schemas } from '@kakeibo/api-client';
 import {
   dayHeading,
-  formatMoney,
   todayLocal,
   useCategories,
   useCreateTransaction,
@@ -18,6 +17,7 @@ import { errorMessage, FormError } from '@/components/form';
 import { EmptyState, PageHeader } from '@/components/page';
 import { Button } from '@/components/ui/button';
 import { Input, NativeSelect } from '@/components/ui/input';
+import { signedAmount } from '@/lib/amounts';
 import { TransactionDrawer } from './TransactionDrawer';
 
 type Transaction = Schemas['Transaction'];
@@ -29,20 +29,6 @@ function useDebounced<T>(value: T, ms: number): T {
     return () => clearTimeout(id);
   }, [value, ms]);
   return debounced;
-}
-
-function signedAmount(tx: Transaction): { text: string; className: string } {
-  const cents = tx.amount.amountCents;
-  if (tx.type === 'expense')
-    return { text: formatMoney(-cents), className: '' };
-  if (tx.type === 'income')
-    return { text: `+${formatMoney(cents)}`, className: 'text-success' };
-  if (tx.type === 'adjustment') {
-    return tx.direction === 'decrease'
-      ? { text: formatMoney(-cents), className: 'text-muted-foreground' }
-      : { text: `+${formatMoney(cents)}`, className: 'text-muted-foreground' };
-  }
-  return { text: formatMoney(cents), className: 'text-muted-foreground' };
 }
 
 export function TransactionsPage() {
