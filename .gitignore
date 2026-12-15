@@ -13,3 +13,4 @@ bin/
 *.exe
 .expo/
 .claude/settings.local.json
+graphify-out/
