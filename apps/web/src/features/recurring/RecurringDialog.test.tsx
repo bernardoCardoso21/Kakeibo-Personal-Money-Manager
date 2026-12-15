@@ -1,7 +1,7 @@
 import type { Schemas } from '@kakeibo/api-client';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
 import { API, server } from '@/test/server';
 import { bank1, eur, food, renderWithApi, salary } from '@/test/utils';
@@ -140,6 +140,26 @@ describe('RecurringDialog', () => {
       endDate: null,
       note: null,
     });
+  });
+
+  it('keeps the rule source and category when the lists load after the form', async () => {
+    server.use(
+      http.get(`${API}/sources`, async () => {
+        await delay(150);
+        return HttpResponse.json({ items: [bank1] });
+      }),
+      http.get(`${API}/categories`, async () => {
+        await delay(300);
+        return HttpResponse.json({ items: [food] });
+      }),
+    );
+    renderWithApi(
+      <RecurringDialog open onOpenChange={() => {}} rule={netflix} />,
+    );
+    await waitFor(() =>
+      expect(screen.getByLabelText('Category')).toHaveValue(food.id),
+    );
+    expect(screen.getByLabelText('Source')).toHaveValue(bank1.id);
   });
 
   it('shows the API error when saving fails', async () => {
