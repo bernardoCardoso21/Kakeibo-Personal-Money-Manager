@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { Placeholder } from '@/components/Placeholder';
+import { RecurringPage } from '@/features/recurring/RecurringPage';
 
 export const Route = createFileRoute('/_app/recurring')({
-  component: () => <Placeholder title="Recurring" phase={8} />,
+  component: RecurringPage,
 });
