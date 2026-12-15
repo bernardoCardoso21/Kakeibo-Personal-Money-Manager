@@ -76,4 +76,17 @@ describe('incomeBarGeometry', () => {
     expect(g.spent).toBe(1);
     expect(g.capacityEnd).toBe(100);
   });
+
+  it('keeps both income segments visible when spending dwarfs income', () => {
+    const g = incomeBarGeometry({
+      receivedCents: 1,
+      expectedCents: 1,
+      spentCents: 10000,
+    });
+    expect(g.received).toBe(1);
+    expect(g.expected).toBe(1);
+    expect(g.capacityEnd).toBe(2);
+    expect(g.spent).toBe(100);
+    expect(g.overspent).toBe(true);
+  });
 });
