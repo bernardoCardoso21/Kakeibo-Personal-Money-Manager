@@ -39,3 +39,7 @@ export function shortDate(date: string): string {
   const weekday = WEEKDAY[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
   return `${weekday}, ${d} ${MONTH[m - 1]}`;
 }
+
+export function longDate(date: string): string {
+  return `${shortDate(date)} ${date.slice(0, 4)}`;
+}
