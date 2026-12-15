@@ -32,7 +32,10 @@ export function incomeBarGeometry({
   const pct = (cents: number) =>
     cents > 0 ? Math.max(MIN_VISIBLE, (cents / scale) * 100) : 0;
 
-  const capacityEnd = pct(capacity);
+  const capacityEnd =
+    receivedCents > 0 && expectedCents > 0
+      ? Math.max(2 * MIN_VISIBLE, pct(capacity))
+      : pct(capacity);
   let received = expectedCents > 0 ? pct(receivedCents) : capacityEnd;
   let expected = capacityEnd - received;
   if (expectedCents > 0 && expected < MIN_VISIBLE) {
