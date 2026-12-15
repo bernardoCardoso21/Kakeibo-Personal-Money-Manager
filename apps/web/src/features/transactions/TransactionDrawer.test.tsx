@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { API, server } from '@/test/server';
 import { bank1, bank2, eur, food, renderWithApi, salary } from '@/test/utils';
@@ -192,6 +192,32 @@ describe('TransactionDrawer', () => {
       sourceId: bank2.id,
       categoryId: food.id,
     });
+  });
+
+  it('keeps the category of an edited transaction when categories load late', async () => {
+    server.use(
+      http.get(`${API}/categories`, async () => {
+        await delay(300);
+        return HttpResponse.json({ items: [food] });
+      }),
+    );
+    const tx = {
+      id: 't4',
+      type: 'expense' as const,
+      amount: eur(500),
+      date: '2026-12-01',
+      sourceId: bank1.id,
+      categoryId: food.id,
+      addsToBudget: false,
+      createdAt: '2026-12-01T00:00:00Z',
+      updatedAt: '2026-12-01T00:00:00Z',
+    };
+    renderWithApi(
+      <TransactionDrawer open onOpenChange={() => {}} transaction={tx} />,
+    );
+    await waitFor(() =>
+      expect(screen.getByLabelText('Category')).toHaveValue(food.id),
+    );
   });
 
   it('still shows the source of a transaction whose source was archived', async () => {

@@ -103,31 +103,32 @@ function GoalCard({
             >
               <Minus /> Withdraw
             </Button>
-            <span className="flex-1" />
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label={`Edit ${goal.name}`}
-              onClick={onEdit}
-            >
-              <Pencil />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label={`${archived ? 'Restore' : 'Archive'} ${goal.name}`}
-              onClick={onArchive}
-            >
-              {archived ? <ArchiveRestore /> : <Archive />}
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label={`Delete ${goal.name}`}
-              onClick={onDelete}
-            >
-              <Trash2 />
-            </Button>
+            <div className="ml-auto flex">
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label={`Edit ${goal.name}`}
+                onClick={onEdit}
+              >
+                <Pencil />
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label={`${archived ? 'Restore' : 'Archive'} ${goal.name}`}
+                onClick={onArchive}
+              >
+                {archived ? <ArchiveRestore /> : <Archive />}
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label={`Delete ${goal.name}`}
+                onClick={onDelete}
+              >
+                <Trash2 />
+              </Button>
+            </div>
           </div>
         </CardContent>
       </article>

@@ -137,6 +137,11 @@ function RecurringForm({ rule, onDone }: { rule?: Rule; onDone: () => void }) {
     }
   });
 
+  // An uncontrolled select drops its value if it mounts before its options exist.
+  if (rule && (sources.isPending || categories.isPending)) {
+    return <p className="text-sm text-muted-foreground">Loading…</p>;
+  }
+
   return (
     <form onSubmit={submit} noValidate className="grid gap-4">
       <div className="grid gap-4 sm:grid-cols-2">

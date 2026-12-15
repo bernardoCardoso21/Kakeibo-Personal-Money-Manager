@@ -94,7 +94,7 @@ export function RecurringPage() {
                           : undefined
                       }
                     />
-                    <div className="min-w-0 flex-1">
+                    <div className="min-w-48 flex-1">
                       <p className="flex flex-wrap items-center gap-2 font-medium">
                         <span className="truncate">{title}</span>
                         {r.paused ? <Badge>Paused</Badge> : null}
@@ -118,7 +118,7 @@ export function RecurringPage() {
                     >
                       {amount.text}
                     </span>
-                    <div className="flex items-center">
+                    <div className="ml-auto flex items-center">
                       {r.paused ? (
                         <Button
                           variant="ghost"

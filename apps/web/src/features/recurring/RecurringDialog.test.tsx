@@ -120,7 +120,7 @@ describe('RecurringDialog', () => {
     renderWithApi(
       <RecurringDialog open onOpenChange={onOpenChange} rule={netflix} />,
     );
-    expect(screen.getByLabelText('Type')).toBeDisabled();
+    expect(await screen.findByLabelText('Type')).toBeDisabled();
     expect(screen.getByLabelText('Start date')).toBeDisabled();
     expect(screen.getByLabelText('Amount')).toHaveValue('13,99');
     await screen.findByRole('option', { name: 'Bank 1' });
