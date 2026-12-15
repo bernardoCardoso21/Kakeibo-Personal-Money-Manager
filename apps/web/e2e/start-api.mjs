@@ -33,8 +33,20 @@ execFileSync('docker', ['compose', 'up', '-d', '--wait', 'postgres'], {
 psql('DROP DATABASE IF EXISTS kakeibo_e2e WITH (FORCE)');
 psql('CREATE DATABASE kakeibo_e2e');
 
-const api = spawn('go', ['run', './cmd/api'], {
-  cwd: path.join(root, 'server'),
+// Run the built binary, not `go run`: killing `go run` can leave its child API holding the port.
+const server = path.join(root, 'server');
+const bin = path.join(
+  server,
+  'bin',
+  process.platform === 'win32' ? 'api-e2e.exe' : 'api-e2e',
+);
+execFileSync('go', ['build', '-o', bin, './cmd/api'], {
+  cwd: server,
+  stdio: 'inherit',
+});
+
+const api = spawn(bin, [], {
+  cwd: server,
   stdio: 'inherit',
   env: process.env,
 });
