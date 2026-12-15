@@ -1,6 +1,6 @@
 DATABASE_URL ?= postgres://kakeibo:kakeibo@localhost:5432/kakeibo?sslmode=disable
 
-.PHONY: dev test lint lint-api gen db-up db-down migrate migrate-down check-fast
+.PHONY: dev test e2e lint lint-api gen db-up db-down migrate migrate-down check-fast
 
 dev: db-up migrate
 	cd server && DATABASE_URL="$(DATABASE_URL)" go run ./cmd/api
@@ -8,6 +8,9 @@ dev: db-up migrate
 test:
 	cd server && go test ./...
 	@if [ -f pnpm-lock.yaml ]; then pnpm turbo test; fi
+
+e2e:
+	pnpm --filter @kakeibo/web e2e
 
 lint: lint-api
 	cd server && test -z "$$(gofumpt -l .)" && golangci-lint run ./...

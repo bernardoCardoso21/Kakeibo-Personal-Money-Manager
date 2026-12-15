@@ -1,0 +1,143 @@
+import { expect, test, type Page } from '@playwright/test';
+import { E2E_EMAIL, E2E_PASSWORD } from '../playwright.config';
+
+const eur = new Intl.NumberFormat('pt-PT', {
+  style: 'currency',
+  currency: 'EUR',
+});
+const fmt = (cents: number) => eur.format(cents / 100);
+
+interface Money {
+  amountCents: number;
+}
+interface Dashboard {
+  incomeBar: {
+    spent: Money;
+    capacity: Money;
+    remaining: Money;
+    status: string;
+  };
+  safeToSpendToday: Money;
+  netWorth: Money;
+  freeMoney: Money;
+  monthBudget: {
+    effective: Money;
+    spent: Money;
+    remaining: Money;
+    percent: number;
+  };
+}
+
+function lisbonToday() {
+  const [y, m, d] = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/Lisbon',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  })
+    .format(new Date())
+    .split('-')
+    .map(Number) as [number, number, number];
+  return { y, m, d, daysInMonth: new Date(Date.UTC(y, m, 0)).getUTCDate() };
+}
+
+async function openDashboard(page: Page): Promise<Dashboard> {
+  const response = page.waitForResponse(
+    (r) => new URL(r.url()).pathname === '/dashboard' && r.ok(),
+  );
+  await page.getByRole('link', { name: 'Dashboard' }).click();
+  const dashboard = (await (await response).json()) as Dashboard;
+  await expect(page.getByTestId('income-spent')).toBeVisible();
+  return dashboard;
+}
+
+test('log in, add a source and an expense, set a budget, and read the same numbers everywhere', async ({
+  page,
+}) => {
+  const SPENT = 4250;
+  const OPENING = 100000;
+  const BUDGET = 60000;
+
+  await page.goto('/');
+  await expect(page).toHaveURL(/\/login/);
+  await page.getByLabel('Email').fill(E2E_EMAIL);
+  await page.getByLabel('Password').fill(E2E_PASSWORD);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
+
+  await page.getByRole('link', { name: 'Sources' }).click();
+  await page.getByRole('button', { name: 'Add source' }).click();
+  const sourceDialog = page.getByRole('dialog');
+  await sourceDialog.getByLabel('Name').fill('E2E Bank');
+  await sourceDialog.getByLabel('Opening balance').fill('1000');
+  await sourceDialog.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByLabel('E2E Bank balance')).toContainText(fmt(OPENING));
+
+  await page.getByRole('link', { name: 'Transactions' }).click();
+  await page.getByRole('button', { name: 'Add transaction' }).click();
+  const drawer = page.getByRole('dialog');
+  await drawer.getByLabel('Amount').fill('42,50');
+  await drawer.getByLabel('Source').selectOption({ label: 'E2E Bank' });
+  await drawer.getByLabel('Category').selectOption({ label: 'Food' });
+  await drawer.getByLabel('Note').fill('Groceries');
+  await drawer.getByRole('button', { name: 'Save' }).click();
+  await expect(drawer).toBeHidden();
+  await expect(page.getByText('Groceries')).toBeVisible();
+
+  let d = await openDashboard(page);
+  expect(d.incomeBar.spent.amountCents).toBe(SPENT);
+  expect(d.netWorth.amountCents).toBe(OPENING - SPENT);
+  await expect(page.getByTestId('income-spent')).toHaveText(fmt(SPENT));
+  await expect(page.getByTestId('income-capacity')).toHaveText(
+    fmt(d.incomeBar.capacity.amountCents),
+  );
+  await expect(page.getByTestId('income-bar')).toHaveAttribute(
+    'data-status',
+    d.incomeBar.status,
+  );
+  await expect(page.getByTestId('net-worth')).toHaveText(fmt(OPENING - SPENT));
+  await expect(page.getByTestId('free-money')).toHaveText(
+    fmt(d.freeMoney.amountCents),
+  );
+  await expect(page.getByTestId('month-budget')).toContainText('No budget set');
+
+  await page.getByRole('link', { name: 'Budgets' }).click();
+  await page.getByLabel('Monthly budget').fill('600');
+  const put = page.waitForResponse(
+    (r) => r.request().method() === 'PUT' && r.url().includes('/budgets/'),
+  );
+  await page.getByRole('button', { name: 'Save budget' }).click();
+  expect((await put).ok()).toBe(true);
+
+  d = await openDashboard(page);
+  const { d: day, daysInMonth } = lisbonToday();
+  const safe = Math.max(
+    0,
+    Math.floor(BUDGET / (daysInMonth - day + 1)) - SPENT,
+  );
+  expect(d.monthBudget.effective.amountCents).toBe(BUDGET);
+  expect(d.monthBudget.remaining.amountCents).toBe(BUDGET - SPENT);
+  expect(d.safeToSpendToday.amountCents).toBe(safe);
+  const budget = page.getByTestId('month-budget');
+  await expect(budget).toContainText(fmt(SPENT));
+  await expect(budget).toContainText(fmt(BUDGET));
+  await expect(budget).toContainText(`${fmt(BUDGET - SPENT)} left`);
+  await expect(budget.getByRole('progressbar')).toHaveAttribute(
+    'aria-valuenow',
+    String(Math.round(d.monthBudget.percent)),
+  );
+  await expect(page.getByTestId('safe-to-spend')).toHaveText(fmt(safe));
+
+  await page.getByRole('link', { name: 'Reports' }).click();
+  await expect(page.getByTestId('total-expense')).toHaveText(fmt(SPENT));
+  await expect(page.getByTestId('total-income')).toHaveText(fmt(0));
+  await expect(page.getByTestId('total-net')).toHaveText(fmt(-SPENT));
+  const periodBudget = page.getByTestId('period-budget');
+  await expect(periodBudget).toContainText(fmt(BUDGET));
+  await expect(periodBudget).toContainText(`${fmt(BUDGET - SPENT)} left`);
+  const food = page
+    .getByRole('table', { name: 'Spending by category' })
+    .getByRole('row', { name: /Food/ });
+  await expect(food).toContainText(fmt(SPENT));
+  await expect(food).toContainText('100%');
+});

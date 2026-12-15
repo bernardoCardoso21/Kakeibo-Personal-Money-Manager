@@ -14,3 +14,7 @@ bin/
 .expo/
 .claude/settings.local.json
 graphify-out/
+
+# Playwright
+apps/web/test-results/
+apps/web/playwright-report/
