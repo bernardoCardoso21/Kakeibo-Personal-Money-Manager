@@ -117,7 +117,7 @@ Status legend: `⬜ Not started` · `🟡 In progress` · `✅ Done` · `⛔ Blo
 | 5 | Recurring transactions + scheduler | ✅ Done | 2026-12-14 | ADR-0007 |
 | 6 | Savings goals | ✅ Done | 2026-12-14 | ADR-0008 |
 | 7 | Web app — foundation & CRUD screens | ✅ Done | 2026-12-14 | ADR-0009; browser review pending (§9) |
-| 8 | Web app — dashboard, reports & charts | ⬜ Not started | — | |
+| 8 | Web app — dashboard, reports & charts | 🟡 In progress | 2026-12-15 | |
 | 9 | Mobile app — foundation & quick-add | ⬜ Not started | — | |
 | 10 | Mobile app — feature parity | ⬜ Not started | — | |
 | 11 | Demo mode & seed data | ⬜ Not started | — | |
