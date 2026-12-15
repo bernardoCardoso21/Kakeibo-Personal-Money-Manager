@@ -194,6 +194,7 @@ describe('recurring hooks', () => {
       sourceId: 's1',
       categoryId: 'c1',
       frequency: 'monthly' as const,
+      interval: 1,
       startDate: '2026-12-15',
     };
     await act(() => result.current.create.mutateAsync(body));

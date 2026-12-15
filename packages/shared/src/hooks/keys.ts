@@ -1,4 +1,4 @@
-import type { QueryClient } from '@tanstack/react-query';
+﻿import type { QueryClient } from '@tanstack/react-query';
 
 export const keys = {
   sources: ['sources'] as const,
@@ -7,6 +7,8 @@ export const keys = {
   budgets: ['budgets'] as const,
   summary: ['summary'] as const,
   dashboard: ['dashboard'] as const,
+  recurring: ['recurring'] as const,
+  goals: ['goals'] as const,
 };
 
 export function invalidateMoney(qc: QueryClient) {

@@ -152,3 +152,108 @@ export const budgetFormSchema = z
   }));
 export type BudgetFormInput = z.input<typeof budgetFormSchema>;
 export type BudgetFormValues = z.output<typeof budgetFormSchema>;
+
+const optionalDate = z
+  .string()
+  .optional()
+  .refine((v) => !v || isValidLocalDate(v), 'Enter a valid date')
+  .transform((v) => (v ? v : undefined));
+
+function optionalIntIn(min: number, max: number, message: string) {
+  return z
+    .string()
+    .optional()
+    .refine(
+      (v) => !v || (/^\d+$/.test(v.trim()) && +v >= min && +v <= max),
+      message,
+    )
+    .transform((v) => (v && v.trim() ? Number(v) : undefined));
+}
+
+export const recurringFormSchema = z
+  .object({
+    type: z.enum(['expense', 'income']),
+    amount: positiveAmount,
+    sourceId: required(),
+    categoryId: required(),
+    incomeKind: z.preprocess(
+      (v) => (v === null || v === '' ? undefined : v),
+      z.enum(['regular', 'extra']).optional(),
+    ),
+    frequency: z.enum(['daily', 'weekly', 'monthly', 'yearly']),
+    interval: z
+      .string()
+      .refine(
+        (v) => /^\d+$/.test(v.trim()) && +v >= 1 && +v <= 1000,
+        'Enter a whole number from 1 to 1000',
+      ),
+    dayOfMonth: optionalIntIn(1, 31, 'Enter a day from 1 to 31'),
+    weekday: optionalIntIn(1, 7, 'Choose a weekday'),
+    startDate: date,
+    endDate: optionalDate,
+    note: optionalText,
+  })
+  .superRefine((v, ctx) => {
+    if (v.type === 'income' && !v.incomeKind) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'Choose regular or extra',
+        path: ['incomeKind'],
+      });
+    }
+    if (v.endDate && v.endDate < v.startDate) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'End date must be on or after the start date',
+        path: ['endDate'],
+      });
+    }
+  })
+  .transform(
+    ({ amount, interval, dayOfMonth, weekday, incomeKind, ...rest }) => {
+      const monthlyOrYearly =
+        rest.frequency === 'monthly' || rest.frequency === 'yearly';
+      return {
+        ...rest,
+        amountCents: parseAmountToCents(amount) ?? 0,
+        interval: Number(interval),
+        dayOfMonth: monthlyOrYearly ? dayOfMonth : undefined,
+        weekday: rest.frequency === 'weekly' ? weekday : undefined,
+        incomeKind: rest.type === 'income' ? incomeKind : undefined,
+      };
+    },
+  );
+export type RecurringFormInput = z.input<typeof recurringFormSchema>;
+export type RecurringFormValues = z.output<typeof recurringFormSchema>;
+
+export const goalFormSchema = z
+  .object({
+    name: required().max(100, 'At most 100 characters'),
+    target: positiveAmount,
+    deadline: optionalDate,
+    color,
+    icon: optionalText,
+  })
+  .transform(({ target, ...rest }) => ({
+    ...rest,
+    targetCents: parseAmountToCents(target) ?? 0,
+  }));
+export type GoalFormInput = z.input<typeof goalFormSchema>;
+export type GoalFormValues = z.output<typeof goalFormSchema>;
+
+export const contributionFormSchema = z
+  .object({
+    direction: z.enum(['contribute', 'withdraw']),
+    amount: positiveAmount,
+    date,
+    note: optionalText,
+  })
+  .transform(({ direction, amount, ...rest }) => {
+    const cents = parseAmountToCents(amount) ?? 0;
+    return {
+      ...rest,
+      amountCents: direction === 'withdraw' ? -cents : cents,
+    };
+  });
+export type ContributionFormInput = z.input<typeof contributionFormSchema>;
+export type ContributionFormValues = z.output<typeof contributionFormSchema>;
