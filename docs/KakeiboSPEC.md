@@ -116,8 +116,8 @@ Status legend: `⬜ Not started` · `🟡 In progress` · `✅ Done` · `⛔ Blo
 | 4 | Budgets, period summaries & income bar | ✅ Done | 2026-12-14 | ADR-0006 |
 | 5 | Recurring transactions + scheduler | ✅ Done | 2026-12-14 | ADR-0007 |
 | 6 | Savings goals | ✅ Done | 2026-12-14 | ADR-0008 |
-| 7 | Web app — foundation & CRUD screens | ✅ Done | 2026-12-14 | ADR-0009; browser review pending (§9) |
-| 8 | Web app — dashboard, reports & charts | 🟡 In progress | 2026-12-15 | |
+| 7 | Web app — foundation & CRUD screens | ✅ Done | 2026-12-14 | ADR-0009; browser review done in Phase 8 |
+| 8 | Web app — dashboard, reports & charts | ✅ Done | 2026-12-15 | ADR-0010 |
 | 9 | Mobile app — foundation & quick-add | ⬜ Not started | — | |
 | 10 | Mobile app — feature parity | ⬜ Not started | — | |
 | 11 | Demo mode & seed data | ⬜ Not started | — | |
@@ -870,16 +870,16 @@ GET    /healthz   GET /readyz   GET /docs   GET /openapi.yaml
 **Goal:** the visual core, including the income bar and the day/week/month views.
 
 **Tasks**
-- [ ] Load the `dataviz` guidance and choose a palette (category colours come from the category entities).
-- [ ] Dashboard:
+- [x] Load the `dataviz` guidance and choose a palette (category colours come from the category entities).
+- [x] Dashboard:
   - **Income bar**: a horizontal bar with segments received (solid) + expected (hatched); the fill shows spent; labels for spent / capacity / remaining; colour by status (FR-23).
   - Safe-to-spend today tile, net worth tile, allocated/free tile.
   - Month budget progress, upcoming recurring (next 7 days), recent transactions.
-- [ ] Reports page with a **Day / Week / Month** switcher and prev/next navigation:
+- [x] Reports page with a **Day / Week / Month** switcher and prev/next navigation:
   - totals, budget vs spent, category breakdown (bar or donut + table), daily spend series (bar chart with a budget line).
-- [ ] Recurring page (list, create/edit, pause/resume, upcoming).
-- [ ] Goals page (progress cards, contribute/withdraw dialog).
-- [ ] **Playwright E2E**: log in → add source → add expense → dashboard bar updates → set budget → reports show correct totals.
+- [x] Recurring page (list, create/edit, pause/resume, upcoming).
+- [x] Goals page (progress cards, contribute/withdraw dialog).
+- [x] **Playwright E2E**: log in → add source → add expense → dashboard bar updates → set budget → reports show correct totals.
 
 **Acceptance criteria**
 - The dashboard matches the API numbers exactly (E2E asserts the values).
@@ -898,7 +898,37 @@ GET    /healthz   GET /readyz   GET /docs   GET /openapi.yaml
 - **Before closing:** `/code-review` + a Lighthouse run.
 
 **Session log**
-- _Date:_ · _Done:_ · _Decisions:_ · _Deviations:_ · _Follow-ups:_
+- _Date:_ 2026-12-15
+- _Done:_
+  - `packages/shared`:
+    - Hooks for dashboard, recurring (list, upcoming, create, update, delete, pause, resume) and goals (list, detail, create, update, delete, contribution add and delete). Recurring changes refresh the money queries; goal changes refresh the dashboard.
+    - Period helpers (`weekStart`, `periodKeyOf`, `shiftPeriod`, `periodLabel`).
+    - zod schemas for recurring rules, goals and contributions.
+  - Palette from the `dataviz` reference, validated for light and dark, as `--chart-*` and `--status-*` tokens.
+  - Income bar:
+    - Received is solid and expected is hatched; spent is an inner bar in the status colour.
+    - When spending passes income, a marker shows where the income ends.
+    - Text labels for spent, capacity and remaining, a status icon with a label, a legend and a full `aria-label`.
+    - Geometry is a pure, tested function.
+  - Dashboard: the income bar, tiles for safe-to-spend, net worth and free money (allocated beneath), month budget meter, upcoming recurring (7 days) and recent transactions.
+  - Reports (new sidebar item):
+    - Day/Week/Month switcher with prev/next and a "this period" button; the period is in the URL.
+    - Totals, budget vs spent, a category table with bars, and a lazy-loaded Recharts daily chart with a budget line and a table view.
+  - Recurring page: list with schedule text, paused and ended badges, a create/edit dialog with fields by frequency, pause/resume, delete with confirmation, and the next 30 days.
+  - Goals page: progress cards with deadline and monthly amount needed, allocated/free summary, show archived, create/edit, archive/restore, delete, and an add/withdraw dialog (withdrawals capped at the saved amount; archived goals allow withdrawals only).
+  - Playwright E2E (`make e2e`) against Postgres, the Go API and Vite, on a fresh `kakeibo_e2e` database. It logs in, adds a source and an expense (bar goes from 0 to the expense), sets a budget, and checks the dashboard and reports against the API response and independently computed values (§4.3 safe-to-spend).
+  - Tests: shared 118, web 116, E2E 1. `make test lint`, `pnpm turbo typecheck`, the web build and the `make gen` drift check pass.
+  - Lighthouse on the dashboard (production build, signed in, seeded data): mobile performance 94, accessibility 98; desktop 100 and 98. The heading-order finding was fixed (`CardTitle` is now `h2`).
+  - Browser review: 1280 px in Chrome and 390 px in light and dark with Playwright. No horizontal overflow; the only console error is the expected 401 from the silent refresh on `/login`. This review found, and fixed tests first: the recurring edit dialog losing its category when categories loaded after the form, and goal and recurring rows wrapping badly at 390 px.
+- _Decisions:_ ADR-0010 and three Decisions log entries (palette and category colours, reports in the URL, E2E environment).
+- _Deviations:_
+  - The seeded category colours fail the dataviz colour-blindness check; they are left as they are (user data, Phase 3 seed), and every category colour sits next to its name.
+  - Category breakdown is bars plus a table, not a donut.
+  - Reports was added to the sidebar; the Phase 7 list did not have it.
+  - The `ui-reviewer` subagent was not used: it has no browser tools in this setup. The browser review was done with Claude in Chrome and a Playwright screenshot script instead. The Chrome window would not resize to 390 px, so the 390 px views come from Playwright.
+  - Lighthouse was run once by hand from a scratch script; it is not in the repo or CI.
+  - Docker Desktop must be running for `make e2e`.
+- _Follow-ups:_ see §9 (Lighthouse in CI, broader E2E, chart render check, remaining page tests).
 
 ---
 
@@ -1125,6 +1155,9 @@ Each one is a single-session phase. Add it to the tracker when you pick it up.
 | 2026-12-14 | Archived goals still count as allocated and accept only withdrawals; contributions aren't limited by free money (`freeMoney` may go negative) | Archiving never changes free money; matches FR-24 | ADR-0008 |
 | 2026-12-14 | In development the web app is same-origin through a Vite proxy of the API prefixes; requests accepting `text/html` get the SPA | The refresh cookie is `Path=/auth`; no CORS allow-list needed yet | ADR-0009 |
 | 2026-12-14 | Amounts are typed as text and parsed to integer cents by string arithmetic; Undo on delete re-creates the transaction | No float rounding; no server-side soft delete needed | ADR-0009 |
+| 2026-12-15 | Chart and status colours come from the validated dataviz reference palette; seeded category colours are left as user data and always appear next to the category name | Status and series colours pass the colour-blindness and contrast checks in both themes; category colours belong to the user | ADR-0010 |
+| 2026-12-15 | Reports keep their period in the URL (`?period=week&key=2026-W51`); the category breakdown is a bar table, not a donut; Recharts loads only on Reports | Shareable views and back button; readable and screen-reader friendly; dashboard bundle stays small | ADR-0010 |
+| 2026-12-15 | E2E runs the real API on port 8081 against a `kakeibo_e2e` database recreated each run, with Vite on 5174 | Deterministic numbers; runs alongside `make dev` | ADR-0010 |
 
 ---
 
@@ -1154,6 +1187,10 @@ Each one is a single-session phase. Add it to the tracker when you pick it up.
 - [ ] Test that one failing rule doesn't stop `RunDue` posting the others (needs fault injection).
 - [ ] A user's total across goals (`AllocatedToGoals`) can still pass `BIGINT` with thousands of maximum-size goals; include goals in the Phase 11 demo volume cap (ADR-0008).
 - [ ] GitHub Actions cron calling `POST /internal/jobs/recurring:run` with `X-Job-Secret` as the Fly.io sleep fallback (Phase 12, ADR-0007).
-- [ ] Browser review of the Phase 7 screens (1280 px and 390 px, light and dark, console, numbers vs API) with `ui-reviewer` once a browser tool is available.
+- [x] Browser review of the Phase 7 screens (1280 px and 390 px, light and dark, console, numbers vs API): done in Phase 8 with Claude in Chrome and Playwright.
 - [ ] Tests for the remaining shared hooks (update/delete transaction, transfers, categories, archive/unarchive, `usePutBudget`, `useSummary`, filter propagation) and for the shell (protected redirect, logout, theme toggle).
 - [ ] Production routing for SPA paths that share a prefix with API routes (`/sources`, `/transactions`, …) (Phase 12, ADR-0009).
+- [ ] Run Lighthouse on the dashboard in CI (accessibility ≥ 95, performance ≥ 90), signed in with seeded data (Phase 12; Phase 8 ran it by hand, ADR-0010).
+- [ ] Broaden the E2E: an income and a recurring income (received and expected segments, status change), and the Day/Week switcher with prev/next on Reports.
+- [ ] Check the Recharts daily chart renders bars and the budget line (Playwright screenshot or DOM check; jsdom draws nothing).
+- [ ] Web tests for resuming a rule successfully, the "Ended" and "Reached" badges, and opening the create/edit dialogs from the Recurring and Goals pages.
