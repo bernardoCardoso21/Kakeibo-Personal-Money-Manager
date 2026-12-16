@@ -8,6 +8,7 @@ import {
   statusText,
 } from '@/components/ui';
 import { errorMessage } from '@/lib/errors';
+import { IncomeBar } from './IncomeBar';
 
 export function HomeScreen() {
   const { data, error, isPending, refetch, isRefetching } = useDashboard();
@@ -37,6 +38,9 @@ export function HomeScreen() {
         </Text>
       </Card>
       <Card>
+        <IncomeBar bar={data.incomeBar} />
+      </Card>
+      <Card>
         <Text className="text-sm text-zinc-500">Spent this month</Text>
         <Text className="text-xl font-semibold text-zinc-900 dark:text-zinc-50">
           {`${formatMoney(budget.spent)} of ${formatMoney(budget.effective)}`}
@@ -49,6 +53,12 @@ export function HomeScreen() {
         <Text className="text-sm text-zinc-500">Net worth</Text>
         <Text className="text-xl font-semibold text-zinc-900 dark:text-zinc-50">
           {formatMoney(data.netWorth)}
+        </Text>
+        <Text className="text-sm text-zinc-500">
+          {`${formatMoney(data.allocatedToGoals)} in goals`}
+        </Text>
+        <Text className="text-sm text-zinc-500">
+          {`${formatMoney(data.freeMoney)} free`}
         </Text>
       </Card>
     </ScrollView>

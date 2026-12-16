@@ -42,7 +42,7 @@ describe('IncomeBar', () => {
       />,
     );
     const label = screen.getByRole('progressbar').props.accessibilityLabel;
-    expect(label).toContain(`received ${formatMoney(200000)}`);
+    expect(label).toContain(`Received ${formatMoney(200000)}`);
     expect(label).toContain(`expected ${formatMoney(100000)}`);
     expect(label).toContain('Close to the limit');
   });
