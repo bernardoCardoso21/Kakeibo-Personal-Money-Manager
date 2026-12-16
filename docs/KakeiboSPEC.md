@@ -119,7 +119,7 @@ Status legend: `⬜ Not started` · `🟡 In progress` · `✅ Done` · `⛔ Blo
 | 7 | Web app — foundation & CRUD screens | ✅ Done | 2026-12-14 | ADR-0009; browser review done in Phase 8 |
 | 8 | Web app — dashboard, reports & charts | ✅ Done | 2026-12-15 | ADR-0010 |
 | 9 | Mobile app — foundation & quick-add | ✅ Done | 2026-12-16 | ADR-0011; device check pending (§9) |
-| 10 | Mobile app — feature parity | 🟡 In progress | 2026-12-16 | |
+| 10 | Mobile app — feature parity | ✅ Done | 2026-12-16 | ADR-0012; EAS APK build pending (§9) |
 | 11 | Demo mode & seed data | ⬜ Not started | — | |
 | 12 | Deployment, IaC & CI/CD | ⬜ Not started | — | |
 | 13 | Portfolio polish | ⬜ Not started | — | |
@@ -977,11 +977,11 @@ GET    /healthz   GET /readyz   GET /docs   GET /openapi.yaml
 **Goal:** the mobile app covers every core feature.
 
 **Tasks**
-- [ ] Home: animated **income bar** (reanimated), safe-to-spend, net worth.
-- [ ] Day/Week/Month reports with a swipeable period and a category breakdown chart.
-- [ ] Sources (list, balances, transfer, reconcile), Recurring (list, add/edit, pause), Goals (progress, contribute), Budget (set month budget, see derived values), Categories.
-- [ ] Haptics on save, and an optimistic update on quick-add.
-- [ ] EAS config (`eas.json`): development and preview (APK) profiles.
+- [x] Home: animated **income bar** (reanimated), safe-to-spend, net worth.
+- [x] Day/Week/Month reports with a swipeable period and a category breakdown chart.
+- [x] Sources (list, balances, transfer, reconcile), Recurring (list, add/edit, pause), Goals (progress, contribute), Budget (set month budget, see derived values), Categories.
+- [x] Haptics on save, and an optimistic update on quick-add.
+- [x] EAS config (`eas.json`): development and preview (APK) profiles.
 - [ ] Optional: Maestro flow for quick-add → home bar updates.
 
 **Acceptance criteria**
@@ -1001,7 +1001,25 @@ GET    /healthz   GET /readyz   GET /docs   GET /openapi.yaml
 - **Before closing:** Optional speed-up: independent screens can be built in parallel worktrees (`claude -w mobile-goals`, `claude -w mobile-recurring`), then merged. Only if you're comfortable reviewing several branches.
 
 **Session log**
-- _Date:_ · _Done:_ · _Decisions:_ · _Deviations:_ · _Follow-ups:_
+- _Date:_ 2026-12-16
+- _Done:_
+  - Home: animated income bar (reanimated) with received, expected and spent segments, safe-to-spend, net worth with allocated and free money. The bar geometry and the recurring schedule text moved from web to `@kakeibo/shared`.
+  - Reports tab replaces Budgets: Day/Week/Month, previous/next buttons plus a horizontal swipe, totals, budget status and a category breakdown.
+  - More menu: Sources (list, create, edit, transfer with note, reconcile, archive, show and restore archived), Budget (base, extra, effective, per-day and per-week, set the month budget), Recurring (list, add, edit, pause and resume, delete), Goals (progress, create, edit, contribute and withdraw with note, archive, delete), Categories (list, create, rename, colour, archive).
+  - Adding an income (regular or extra, add-to-budget toggle) and editing incomes and transfers. Adjustments stay read-only.
+  - Transaction search and filters (text, category, source, dates, amount range).
+  - Quick-add is optimistic: it leaves the form at once, updates the dashboard cache, and rolls back with an alert if the API rejects it. Haptics on every save.
+  - `eas.json` with development and preview (APK) profiles, and a README section on building.
+  - Mobile Jest went from 77 to 156 tests. Shared 148, web 96, all green; lint, typecheck, web build and an Android bundle export pass.
+- _Decisions:_ ADR-0012 (chart, swipe, form and optimistic-update choices). The Decisions log gained three entries.
+- _Deviations:_
+  - Tests-first held for every screen except the haptic helper and `parseForm` unit tests, which were added after the code.
+  - Worked directly on `main` (the project's phases commit there).
+  - No chart library: the category chart is a stacked bar plus a table (no native Skia dependency, keeps Expo Go working).
+  - The spec-reviewer found FR-19, source and goal editing, archived-source restore and missing notes after the screens were done. They were fixed in a second pass. Still partial: category unarchive and icon choice (FR-22), see §9.
+  - The preview APK was not built and the optional Maestro flow was skipped (no Expo login in this session), so that acceptance criterion is open.
+  - The device check on Expo Go or an emulator was not done.
+- _Follow-ups:_ see §9 (APK build, device check, category unarchive, icon choice, confirmations, exact week budget).
 
 ---
 
@@ -1170,6 +1188,9 @@ Each one is a single-session phase. Add it to the tracker when you pick it up.
 | 2026-12-16 | `createSession` and `AuthProvider` live in `packages/shared`; mobile passes `client: 'mobile'` and a SecureStore token store | One tested refresh path for web and mobile | ADR-0011 |
 | 2026-12-16 | Quick-add ranks categories and picks the default source from the last 90 days of expenses on the device; no API change | Uses data the API already serves and works across devices | ADR-0011 |
 | 2026-12-16 | React pinned to 19.3.0 across the workspace (`pnpm.overrides`); mobile edit is expense-only in Phase 9 | One React copy for Expo and shared hooks; other types get editing in Phase 10 | ADR-0011 |
+| 2026-12-16 | Mobile category chart is a stacked bar plus table, not a chart library | Avoids a native Skia dependency; keeps Expo Go working | ADR-0012 |
+| 2026-12-16 | Mobile Budgets tab became Reports; the budget editor moved under More | Reports are used daily, the budget is edited rarely | ADR-0012 |
+| 2026-12-16 | Mobile quick-add is optimistic (leaves the form at once, rolls back with an alert on failure); edits still wait for the server | Fast logging without silent data loss on edits | ADR-0012 |
 | 2026-12-16 | Mobile start-up with a stored refresh token and an unreachable API shows an offline screen with Retry, not Login | Found by the final review: losing signal shouldn't sign the user out or start a new token family | ADR-0011 |
 
 ---
@@ -1215,3 +1236,8 @@ Each one is a single-session phase. Add it to the tracker when you pick it up.
 - [ ] Mobile tests: pull-to-refresh and `fetchNextPage` on the transactions list, the tab bar (order, centre Add opens `/add`), and the swipe buttons (they also need `role` and accessibility labels).
 - [ ] Remove the unused `zod` dependency from `apps/mobile`; note in ADR-0011 that the React override moves with Expo's supported React version.
 - [ ] Before an EAS release build: the API URL must be HTTPS (Android blocks cleartext in release builds).
+- [ ] Phase 10: build the preview APK (`eas init`, then `eas build -p android --profile preview --env EXPO_PUBLIC_API_URL=...`) and install it; run the optional Maestro flow (quick-add, then Home bar updates); repeat the Phase 9 device check with the new screens.
+- [ ] Mobile: category unarchive (needs an API endpoint), icon choice for categories, confirmation before archive and delete (goals, recurring, sources), a reconcile difference preview, and a free-money figure on the Goals screen.
+- [ ] Mobile: the Budget screen's week value is 7 times the day value; use `/summary/week` for the exact derived value (§4.3 remainder cents and month boundaries).
+- [ ] Mobile tests: the tab bar, the Reports swipe gesture itself (only the helper and buttons are tested), and the animated bar values (reanimated is mocked in Jest).
+- [ ] `apps/mobile` keeps `zod` only for a type import in `lib/forms.ts`; it can become a type-only dependency through `@kakeibo/shared`.
