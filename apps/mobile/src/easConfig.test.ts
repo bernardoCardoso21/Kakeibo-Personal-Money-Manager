@@ -15,4 +15,12 @@ describe('eas.json', () => {
     });
     expect(easJson.build.preview).not.toHaveProperty('developmentClient', true);
   });
+
+  it('has a LAN test profile that opts in to cleartext traffic', () => {
+    expect(easJson.build['preview-lan']).toMatchObject({
+      extends: 'preview',
+      env: { ALLOW_CLEARTEXT: '1' },
+    });
+    expect(easJson.build.preview).not.toHaveProperty('env.ALLOW_CLEARTEXT');
+  });
 });
