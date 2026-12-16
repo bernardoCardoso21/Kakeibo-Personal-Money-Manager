@@ -1,6 +1,15 @@
-import { loginFormSchema, type LoginForm as LoginValues } from '@kakeibo/shared';
+import {
+  loginFormSchema,
+  type LoginForm as LoginValues,
+} from '@kakeibo/shared';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, Text, TextInput, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Pressable,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { errorMessage } from '@/lib/errors';
 
 type FieldErrors = Partial<Record<keyof LoginValues, string>>;

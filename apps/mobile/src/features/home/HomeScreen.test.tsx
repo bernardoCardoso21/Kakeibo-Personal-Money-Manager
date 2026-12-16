@@ -6,7 +6,9 @@ import { HomeScreen } from './HomeScreen';
 
 describe('HomeScreen', () => {
   it('shows safe-to-spend today and the month budget from the dashboard', async () => {
-    await renderWithApi(<HomeScreen />, { 'GET /dashboard': () => dashboard() });
+    await renderWithApi(<HomeScreen />, {
+      'GET /dashboard': () => dashboard(),
+    });
     expect(await screen.findByText(formatMoney(4250))).toBeOnTheScreen();
     expect(screen.getByText('Safe to spend today')).toBeOnTheScreen();
     expect(
@@ -19,6 +21,8 @@ describe('HomeScreen', () => {
       'GET /dashboard': () =>
         new Response(JSON.stringify({ title: 'Boom' }), { status: 500 }),
     });
-    expect(await screen.findByRole('button', { name: 'Retry' })).toBeOnTheScreen();
+    expect(
+      await screen.findByRole('button', { name: 'Retry' }),
+    ).toBeOnTheScreen();
   });
 });

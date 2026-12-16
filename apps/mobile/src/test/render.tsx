@@ -27,7 +27,8 @@ export function fakeFetch(routes: Record<string, Route>, api: FakeApi) {
       body: text ? JSON.parse(text) : undefined,
     });
     const route = routes[`${request.method} ${pathname}`];
-    if (!route) return json(404, { title: `No route ${request.method} ${pathname}` });
+    if (!route)
+      return json(404, { title: `No route ${request.method} ${pathname}` });
     const result = await route(request);
     return result instanceof Response ? result : json(200, result);
   };

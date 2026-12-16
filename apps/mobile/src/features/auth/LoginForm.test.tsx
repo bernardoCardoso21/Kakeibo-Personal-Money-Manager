@@ -20,11 +20,12 @@ describe('LoginForm', () => {
   });
 
   it('shows the server message when sign-in fails', async () => {
-    const onSubmit = jest
-      .fn()
-      .mockRejectedValue(
-        new ApiError(401, { title: 'Unauthorized', detail: 'Wrong email or password' }),
-      );
+    const onSubmit = jest.fn().mockRejectedValue(
+      new ApiError(401, {
+        title: 'Unauthorized',
+        detail: 'Wrong email or password',
+      }),
+    );
     await render(<LoginForm onSubmit={onSubmit} />);
     await fill('owner@kakeibo.app', 'bad');
     expect(await screen.findByRole('alert')).toHaveTextContent(

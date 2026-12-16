@@ -13,7 +13,8 @@ type Category = Schemas['Category'];
 type Source = Schemas['Source'];
 type Transaction = Schemas['Transaction'];
 
-const press = (keys: KeypadKey[], start = '') => keys.reduce(keypadReducer, start);
+const press = (keys: KeypadKey[], start = '') =>
+  keys.reduce(keypadReducer, start);
 
 describe('keypadReducer', () => {
   it.each<[KeypadKey[], string]>([
@@ -27,7 +28,10 @@ describe('keypadReducer', () => {
     [['back'], ''],
     [['1', ',', '5', 'clear'], ''],
     [['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'], '123456789'],
-    [['1', '2', '3', '4', '5', '6', '7', '8', '9', ',', '9', '9'], '123456789,99'],
+    [
+      ['1', '2', '3', '4', '5', '6', '7', '8', '9', ',', '9', '9'],
+      '123456789,99',
+    ],
   ])('%j gives %j', (keys, expected) => {
     expect(press(keys)).toBe(expected);
   });
@@ -139,14 +143,25 @@ describe('defaultSourceId', () => {
   it('uses the source of the newest expense by date, then by creation time', () => {
     const recent = [
       tx('a', { sourceId: 's1', date: '2026-12-09' }),
-      tx('b', { sourceId: 's3', date: '2026-12-10', createdAt: '2026-12-10T09:00:00Z' }),
-      tx('c', { sourceId: 's2', date: '2026-12-10', createdAt: '2026-12-10T11:00:00Z' }),
+      tx('b', {
+        sourceId: 's3',
+        date: '2026-12-10',
+        createdAt: '2026-12-10T09:00:00Z',
+      }),
+      tx('c', {
+        sourceId: 's2',
+        date: '2026-12-10',
+        createdAt: '2026-12-10T11:00:00Z',
+      }),
     ];
     expect(defaultSourceId(sources, recent)).toBe('s2');
   });
 
   it('skips transfers and expenses from archived sources', () => {
-    const withArchived = [source('s1'), source('s2', { archivedAt: '2026-12-11T00:00:00Z' })];
+    const withArchived = [
+      source('s1'),
+      source('s2', { archivedAt: '2026-12-11T00:00:00Z' }),
+    ];
     const recent = [
       tx('a', { sourceId: 's1', date: '2026-12-01' }),
       tx('b', { sourceId: 's2', date: '2026-12-09' }),
@@ -157,7 +172,10 @@ describe('defaultSourceId', () => {
 
   it('falls back to the first active source, or null when there is none', () => {
     expect(
-      defaultSourceId([source('s1', { archivedAt: '2026-12-01T00:00:00Z' }), source('s2')], []),
+      defaultSourceId(
+        [source('s1', { archivedAt: '2026-12-01T00:00:00Z' }), source('s2')],
+        [],
+      ),
     ).toBe('s2');
     expect(defaultSourceId([], [])).toBeNull();
   });
