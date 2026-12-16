@@ -44,7 +44,7 @@ describe('RecurringScreen', () => {
     expect(await screen.findByText('Netflix')).toBeOnTheScreen();
     expect(screen.getByText(`-${formatMoney(1299)}`)).toBeOnTheScreen();
     expect(screen.getByText('Every month on day 5')).toBeOnTheScreen();
-    expect(screen.getByText('Next: 2027-01-05')).toBeOnTheScreen();
+    expect(screen.getAllByText('Next: 2027-01-05')).toHaveLength(2);
     expect(screen.getByText('Salary')).toBeOnTheScreen();
     expect(screen.getByText(`+${formatMoney(200000)}`)).toBeOnTheScreen();
     expect(screen.getByText('Paused')).toBeOnTheScreen();
@@ -90,7 +90,7 @@ describe('RecurringScreen', () => {
     await fireEvent.press(
       await screen.findByRole('button', { name: 'Add recurring' }),
     );
-    await fireEvent.changeText(screen.getByLabelText('Amount'), '9,99');
+    await fireEvent.changeText(await screen.findByLabelText('Amount'), '9,99');
     await fireEvent.press(
       await screen.findByRole('button', { name: 'Source Bank 1' }),
     );
@@ -125,8 +125,10 @@ describe('RecurringScreen', () => {
     await fireEvent.press(
       await screen.findByRole('button', { name: 'Add recurring' }),
     );
-    await fireEvent.press(screen.getByRole('button', { name: 'Income' }));
-    await fireEvent.changeText(screen.getByLabelText('Amount'), '2000');
+    await fireEvent.press(
+      await screen.findByRole('button', { name: 'Income' }),
+    );
+    await fireEvent.changeText(await screen.findByLabelText('Amount'), '2000');
     await fireEvent.press(
       await screen.findByRole('button', { name: 'Source Bank 1' }),
     );
