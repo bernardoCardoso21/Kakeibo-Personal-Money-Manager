@@ -21,6 +21,9 @@ describe('MoreView', () => {
   it.each([
     ['Sources', '/sources'],
     ['Budget', '/budget'],
+    ['Recurring', '/recurring'],
+    ['Goals', '/goals'],
+    ['Categories', '/categories'],
   ])('opens %s', async (label, path) => {
     const onOpen = jest.fn();
     await render(

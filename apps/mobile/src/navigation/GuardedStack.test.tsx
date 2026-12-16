@@ -10,19 +10,30 @@ const routes = (signedIn: boolean) => ({
   'transaction/[id]': () => <Text>edit screen</Text>,
   sources: () => <Text>sources screen</Text>,
   budget: () => <Text>budget screen</Text>,
+  recurring: () => <Text>recurring screen</Text>,
+  goals: () => <Text>goals screen</Text>,
+  categories: () => <Text>categories screen</Text>,
 });
 
 describe('GuardedStack', () => {
-  it.each(['/transaction/t1', '/add', '/sources', '/budget'])(
-    'does not open %s when signed out',
-    async (url) => {
-      await renderRouter(routes(false), { initialUrl: url });
-      expect(screen.queryByText('edit screen')).toBeNull();
-      expect(screen.queryByText('add screen')).toBeNull();
-      expect(screen.queryByText('sources screen')).toBeNull();
-      expect(screen.queryByText('budget screen')).toBeNull();
-    },
-  );
+  it.each([
+    '/transaction/t1',
+    '/add',
+    '/sources',
+    '/budget',
+    '/recurring',
+    '/goals',
+    '/categories',
+  ])('does not open %s when signed out', async (url) => {
+    await renderRouter(routes(false), { initialUrl: url });
+    expect(screen.queryByText('edit screen')).toBeNull();
+    expect(screen.queryByText('add screen')).toBeNull();
+    expect(screen.queryByText('sources screen')).toBeNull();
+    expect(screen.queryByText('budget screen')).toBeNull();
+    expect(screen.queryByText('recurring screen')).toBeNull();
+    expect(screen.queryByText('goals screen')).toBeNull();
+    expect(screen.queryByText('categories screen')).toBeNull();
+  });
 
   it('opens the edit screen when signed in', async () => {
     await renderRouter(routes(true), { initialUrl: '/transaction/t1' });
