@@ -46,15 +46,26 @@ describe('TransactionsList', () => {
     expect(onEdit).toHaveBeenCalledWith('t1');
   });
 
-  it('offers edit only for expenses', async () => {
+  it('offers edit for expenses, incomes and transfers but not adjustments', async () => {
     await renderWithApi(
       <TransactionsList today={today} onEdit={jest.fn()} />,
-      routes(),
+      routes({
+        'GET /transactions': () => ({
+          items: [
+            transaction('t2', { type: 'income', categoryId: undefined }),
+            transaction('t3', { type: 'transfer', toSourceId: 's2' }),
+            transaction('t4', { type: 'adjustment' }),
+          ],
+        }),
+      }),
     );
-    const income = await screen.findByTestId('tx-t2');
-    expect(
-      income.props.accessibilityActions.map((a: { name: string }) => a.name),
-    ).toEqual(['delete']);
+    const actions = async (id: string) =>
+      (await screen.findByTestId(`tx-${id}`)).props.accessibilityActions.map(
+        (a: { name: string }) => a.name,
+      );
+    expect(await actions('t2')).toEqual(['edit', 'delete']);
+    expect(await actions('t3')).toEqual(['edit', 'delete']);
+    expect(await actions('t4')).toEqual(['delete']);
   });
 
   it('deletes a transaction and re-creates it on Undo', async () => {
