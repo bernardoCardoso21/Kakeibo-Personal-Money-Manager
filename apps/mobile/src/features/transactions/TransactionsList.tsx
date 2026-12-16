@@ -6,11 +6,14 @@ import {
   useDeleteTransaction,
   useSources,
   useTransactions,
+  type TransactionFilters,
 } from '@kakeibo/shared';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, SectionList, Text, View } from 'react-native';
 import ReanimatedSwipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
+import { Button } from '@/components/form';
 import { ErrorState, Loading } from '@/components/ui';
+import { emptyDraft, FilterPanel, type FilterDraft } from './FilterPanel';
 import { errorMessage } from '@/lib/errors';
 import { groupByDay, restoreRequest, signedAmount } from './logic';
 
@@ -32,7 +35,10 @@ export function TransactionsList({
   today: string;
   onEdit: (id: string) => void;
 }) {
-  const list = useTransactions();
+  const [filters, setFilters] = useState<TransactionFilters>({});
+  const [draft, setDraft] = useState<FilterDraft>(emptyDraft);
+  const [panelOpen, setPanelOpen] = useState(false);
+  const list = useTransactions(filters);
   const categories = useCategories({ includeArchived: true });
   const sources = useSources({ includeArchived: true });
   const del = useDeleteTransaction();
@@ -86,18 +92,65 @@ export function TransactionsList({
     }
   }
 
-  if (list.isPending) return <Loading />;
+  const filtered = Object.keys(filters).length > 0;
+  const header = (
+    <>
+      <View className="px-4 pt-3">
+        <Button
+          label={filtered ? 'Filters (on)' : 'Filters'}
+          accessibilityLabel="Filters"
+          variant="secondary"
+          onPress={() => setPanelOpen((open) => !open)}
+        />
+      </View>
+      {panelOpen ? (
+        <FilterPanel
+          initial={draft}
+          categories={(categories.data ?? []).map((c) => ({
+            value: c.id,
+            label: c.name,
+          }))}
+          sources={(sources.data ?? []).map((s) => ({
+            value: s.id,
+            label: s.name,
+          }))}
+          onApply={(d, f) => {
+            setDraft(d);
+            setFilters(f);
+            setPanelOpen(false);
+          }}
+          onClear={() => {
+            setDraft(emptyDraft);
+            setFilters({});
+            setPanelOpen(false);
+          }}
+        />
+      ) : null}
+    </>
+  );
+
+  if (list.isPending)
+    return (
+      <View className="flex-1">
+        {header}
+        <Loading />
+      </View>
+    );
   if (list.error) {
     return (
-      <ErrorState
-        message={errorMessage(list.error)}
-        onRetry={() => void list.refetch()}
-      />
+      <View className="flex-1">
+        {header}
+        <ErrorState
+          message={errorMessage(list.error)}
+          onRetry={() => void list.refetch()}
+        />
+      </View>
     );
   }
 
   return (
     <View className="flex-1">
+      {header}
       <SectionList
         sections={sections}
         keyExtractor={(tx) => tx.id}
