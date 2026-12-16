@@ -211,16 +211,19 @@ describe('TransactionsPage', () => {
     server.use(
       http.get(`${API}/transactions`, () =>
         HttpResponse.json({
-          items: [{ ...expense, id: 't7', date: '2026-12-15' }, expense],
+          items: [
+            { ...expense, id: 't7', date: '2026-12-12' },
+            { ...expense, date: '2026-12-11' },
+          ],
           nextCursor: 'c',
         }),
       ),
     );
     renderPage();
-    const day15 = await screen.findByRole('region', { name: /15 December/ });
-    expect(day15).toHaveTextContent(/Spent 12,50\s€/);
+    const day12 = await screen.findByRole('region', { name: /12 December/ });
+    expect(day12).toHaveTextContent(/Spent 12,50\s€/);
     expect(
-      screen.getByRole('region', { name: /14 December/ }),
+      screen.getByRole('region', { name: /11 December/ }),
     ).not.toHaveTextContent(/Spent/);
   });
 });

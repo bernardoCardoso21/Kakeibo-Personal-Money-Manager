@@ -1,6 +1,8 @@
 import type { Schemas } from '@kakeibo/api-client';
 import {
   dayHeading,
+  formatMoney,
+  money,
   todayLocal,
   useCategories,
   useCreateTransaction,
@@ -236,11 +238,15 @@ export function TransactionsPage() {
       ) : null}
 
       <div className="grid gap-6">
-        {groups.map(([date, txs]) => (
+        {groups.map(([date, txs], index) => (
           <section key={date} aria-label={dayHeading(date, today)}>
-            <h2 className="mb-2 text-sm font-medium text-muted-foreground">
-              {dayHeading(date, today)}
-            </h2>
+            <div className="mb-2 flex items-baseline justify-between gap-2 px-1 text-sm text-muted-foreground">
+              <h2 className="font-medium">{dayHeading(date, today)}</h2>
+              {/* The last day on a page may continue on the next one. */}
+              {list.hasNextPage && index === groups.length - 1 ? null : (
+                <DaySpent txs={txs} />
+              )}
+            </div>
             <ul className="divide-y rounded-xl border bg-card">
               {txs.map((tx) => {
                 const category = tx.categoryId
@@ -248,12 +254,13 @@ export function TransactionsPage() {
                   : undefined;
                 const amount = signedAmount(tx);
                 const editable = tx.type !== 'adjustment';
-                const title =
+                const kind =
                   tx.type === 'transfer'
                     ? 'Transfer'
                     : tx.type === 'adjustment'
                       ? 'Balance adjustment'
                       : (category?.name ?? 'Uncategorised');
+                const title = tx.note || kind;
                 return (
                   <li key={tx.id} className="flex items-center gap-2 px-4 py-3">
                     <button
@@ -276,6 +283,7 @@ export function TransactionsPage() {
                           {title}
                         </span>
                         <span className="flex flex-wrap items-center gap-x-1 text-xs text-muted-foreground">
+                          {tx.note ? <span>{kind} · </span> : null}
                           {tx.type === 'transfer' ? (
                             <>
                               {sourceName.get(tx.sourceId)}{' '}
@@ -287,9 +295,6 @@ export function TransactionsPage() {
                           ) : (
                             sourceName.get(tx.sourceId)
                           )}
-                          {tx.note ? (
-                            <span className="truncate">· {tx.note}</span>
-                          ) : null}
                         </span>
                       </span>
                       <span
@@ -337,4 +342,12 @@ export function TransactionsPage() {
       ) : null}
     </>
   );
+}
+
+function DaySpent({ txs }: { txs: Transaction[] }) {
+  const cents = txs
+    .filter((tx) => tx.type === 'expense')
+    .reduce((sum, tx) => sum + tx.amount.amountCents, 0);
+  if (cents === 0) return null;
+  return <span className="tabular">Spent {formatMoney(money(cents))}</span>;
 }
