@@ -940,12 +940,12 @@ GET    /healthz   GET /readyz   GET /docs   GET /openapi.yaml
 **Goal:** a native app with auth and the fastest possible expense entry.
 
 **Tasks**
-- [ ] Scaffold `apps/mobile` (Expo Router, TS strict, NativeWind), and reuse `packages/shared` hooks and `packages/api-client`.
-- [ ] Auth with tokens in Expo SecureStore, plus a refresh interceptor.
-- [ ] Tab layout: Home, Transactions, Add (centre button), Budgets, More.
-- [ ] **Quick-add expense** screen: numeric keypad first, category chips (most-used first), source defaults to the last used one, date defaults to today, optional note. The aim is ≤ 3 taps plus the amount.
-- [ ] Transactions list (grouped by day, pull-to-refresh, swipe to delete or edit).
-- [ ] Jest + RNTL tests for the quick-add form logic.
+- [x] Scaffold `apps/mobile` (Expo Router, TS strict, NativeWind), and reuse `packages/shared` hooks and `packages/api-client`.
+- [x] Auth with tokens in Expo SecureStore, plus a refresh interceptor.
+- [x] Tab layout: Home, Transactions, Add (centre button), Budgets, More.
+- [x] **Quick-add expense** screen: numeric keypad first, category chips (most-used first), source defaults to the last used one, date defaults to today, optional note. The aim is ≤ 3 taps plus the amount.
+- [x] Transactions list (grouped by day, pull-to-refresh, swipe to delete or edit).
+- [x] Jest + RNTL tests for the quick-add form logic.
 
 **Acceptance criteria**
 - Runs in Expo Go and an Android emulator against the local API (configurable API URL).
@@ -1162,6 +1162,9 @@ Each one is a single-session phase. Add it to the tracker when you pick it up.
 | 2026-12-15 | Chart and status colours come from the validated dataviz reference palette; seeded category colours are left as user data and always appear next to the category name | Status and series colours pass the colour-blindness and contrast checks in both themes; category colours belong to the user | ADR-0010 |
 | 2026-12-15 | Reports keep their period in the URL (`?period=week&key=2026-W51`); the category breakdown is a bar table, not a donut; Recharts loads only on Reports | Shareable views and back button; readable and screen-reader friendly; dashboard bundle stays small | ADR-0010 |
 | 2026-12-15 | E2E runs the real API on port 8081 against a `kakeibo_e2e` database recreated each run, with Vite on 5174 | Deterministic numbers; runs alongside `make dev` | ADR-0010 |
+| 2026-12-16 | `createSession` and `AuthProvider` live in `packages/shared`; mobile passes `client: 'mobile'` and a SecureStore token store | One tested refresh path for web and mobile | ADR-0011 |
+| 2026-12-16 | Quick-add ranks categories and picks the default source from the last 90 days of expenses on the device; no API change | Uses data the API already serves and works across devices | ADR-0011 |
+| 2026-12-16 | React pinned to 19.3.0 across the workspace (`pnpm.overrides`); mobile edit is expense-only in Phase 9 | One React copy for Expo and shared hooks; other types get editing in Phase 10 | ADR-0011 |
 
 ---
 

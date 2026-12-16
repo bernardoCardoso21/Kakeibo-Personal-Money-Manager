@@ -24,6 +24,8 @@ curl localhost:8080/healthz   # {"status":"ok"}
 | `make db-up` / `make db-down` | Start / stop Postgres      |
 | `make migrate`                | Apply DB migrations        |
 
+The mobile app is in `apps/mobile`; see its [README](apps/mobile/README.md).
+
 ## License
 
 MIT
