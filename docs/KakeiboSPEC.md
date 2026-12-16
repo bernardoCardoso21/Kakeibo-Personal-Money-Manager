@@ -120,7 +120,7 @@ Status legend: `⬜ Not started` · `🟡 In progress` · `✅ Done` · `⛔ Blo
 | 8 | Web app — dashboard, reports & charts | ✅ Done | 2026-12-15 | ADR-0010 |
 | 9 | Mobile app — foundation & quick-add | ✅ Done | 2026-12-16 | ADR-0011; device check pending (§9) |
 | 10 | Mobile app — feature parity | ✅ Done | 2026-12-16 | ADR-0012; EAS APK build pending (§9) |
-| 11 | Demo mode & seed data | ⬜ Not started | — | |
+| 11 | Demo mode & seed data | 🟡 In progress | 2026-12-16 | |
 | 12 | Deployment, IaC & CI/CD | ⬜ Not started | — | |
 | 13 | Portfolio polish | ⬜ Not started | — | |
 | B1+ | Backlog phases (optional, §7) | ⏸ Deferred | — | |
