@@ -25,6 +25,7 @@ export interface Session {
   client: ApiClient;
   getAccessToken(): string | undefined;
   login(email: string, password: string): Promise<User>;
+  demoLogin(): Promise<User>;
   logout(): Promise<void>;
   bootstrap(): Promise<User | null>;
   onExpired(listener: () => void): () => void;
@@ -132,6 +133,7 @@ export function createSession({
       await keep(token);
       return loadUser();
     },
+    demoLogin: () => Promise.reject(new Error('not implemented')),
     async logout() {
       try {
         const body = await authBody();

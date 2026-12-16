@@ -12,6 +12,7 @@ function fakeSession(bootstrap: Session['bootstrap']): Session {
     client: {} as Session['client'],
     getAccessToken: () => undefined,
     login: vi.fn(),
+    demoLogin: vi.fn(),
     logout: vi.fn(),
     bootstrap,
     onExpired: () => () => {},
@@ -33,6 +34,21 @@ describe('AuthProvider', () => {
     const { result } = renderHook(() => useAuth(), { wrapper });
     await waitFor(() => expect(result.current.status).toBe('offline'));
     await act(() => result.current.retry());
+    expect(result.current.status).toBe('authenticated');
+    expect(result.current.user).toEqual(user);
+  });
+
+  it('signs in through the demo login', async () => {
+    const session = fakeSession(vi.fn().mockResolvedValue(null));
+    vi.mocked(session.demoLogin).mockResolvedValue(user);
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={new QueryClient()}>
+        <AuthProvider session={session}>{children}</AuthProvider>
+      </QueryClientProvider>
+    );
+    const { result } = renderHook(() => useAuth(), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe('unauthenticated'));
+    await act(() => result.current.demoLogin());
     expect(result.current.status).toBe('authenticated');
     expect(result.current.user).toEqual(user);
   });

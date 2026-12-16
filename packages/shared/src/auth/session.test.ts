@@ -393,3 +393,55 @@ describe('createSession (mobile)', () => {
     expect(expired).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('createSession demo login', () => {
+  it('opens the demo session without credentials and keeps the token', async () => {
+    let auth: string | null = null;
+    server.use(
+      http.post(`${API}/auth/demo`, async ({ request }) => {
+        expect(await request.json()).toEqual({ client: 'web' });
+        return HttpResponse.json(token('demo-token'));
+      }),
+      http.get(`${API}/me`, ({ request }) => {
+        auth = request.headers.get('Authorization');
+        return HttpResponse.json({ ...me, email: 'demo@example.com' });
+      }),
+    );
+    const session = createSession({ baseUrl: API });
+    const user = await session.demoLogin();
+    expect(user.email).toBe('demo@example.com');
+    expect(auth).toBe('Bearer demo-token');
+    expect(session.getAccessToken()).toBe('demo-token');
+  });
+
+  it('stores the mobile refresh token', async () => {
+    server.use(
+      http.post(`${API}/auth/demo`, () =>
+        HttpResponse.json({ ...token('t'), refreshToken: 'r1' }),
+      ),
+      http.get(`${API}/me`, () => HttpResponse.json(me)),
+    );
+    let stored: string | null = null;
+    const tokenStore: TokenStore = {
+      get: async () => stored,
+      set: async (value) => {
+        stored = value;
+      },
+      clear: async () => {
+        stored = null;
+      },
+    };
+    await createSession({
+      baseUrl: API,
+      client: 'mobile',
+      tokenStore,
+    }).demoLogin();
+    expect(stored).toBe('r1');
+  });
+
+  it('rejects when the server is not in demo mode', async () => {
+    server.use(http.post(`${API}/auth/demo`, () => problem(404, 'Not Found')));
+    const session = createSession({ baseUrl: API });
+    await expect(session.demoLogin()).rejects.toMatchObject({ status: 404 });
+  });
+});

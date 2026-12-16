@@ -17,6 +17,7 @@ export interface AuthState {
   status: AuthStatus;
   user: User | null;
   login(email: string, password: string): Promise<void>;
+  demoLogin(): Promise<void>;
   logout(): Promise<void>;
   retry(): Promise<void>;
 }
@@ -79,6 +80,10 @@ export function AuthProvider({
     [session],
   );
 
+  const demoLogin = useCallback(async () => {
+    await Promise.reject(new Error('not implemented'));
+  }, []);
+
   const logout = useCallback(async () => {
     try {
       await session.logout();
@@ -90,8 +95,8 @@ export function AuthProvider({
   }, [session, queryClient]);
 
   const value = useMemo(
-    () => ({ status, user, login, logout, retry }),
-    [status, user, login, logout, retry],
+    () => ({ status, user, login, demoLogin, logout, retry }),
+    [status, user, login, demoLogin, logout, retry],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
