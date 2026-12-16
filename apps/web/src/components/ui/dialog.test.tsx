@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it } from 'vitest';
@@ -30,7 +30,9 @@ describe('controlled dialogs', () => {
       expect(screen.getByRole('dialog')).toBeInTheDocument();
       await user.keyboard('{Escape}');
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Open it' })).toHaveFocus();
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: 'Open it' })).toHaveFocus(),
+      );
     },
   );
 
@@ -39,6 +41,8 @@ describe('controlled dialogs', () => {
     render(<Harness />);
     await user.click(screen.getByRole('button', { name: 'Open it' }));
     await user.click(screen.getByRole('button', { name: 'Done' }));
-    expect(screen.getByRole('button', { name: 'Open it' })).toHaveFocus();
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Open it' })).toHaveFocus(),
+    );
   });
 });
