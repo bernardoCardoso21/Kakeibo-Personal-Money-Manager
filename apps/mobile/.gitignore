@@ -1,0 +1,7 @@
+.expo/
+dist/
+expo-env.d.ts
+.metro-health-check*
+*.tsbuildinfo
+/android
+/ios
