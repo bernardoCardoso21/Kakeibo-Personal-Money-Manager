@@ -90,3 +90,41 @@ export function transaction(
     ...extra,
   };
 }
+
+export function summary(
+  kind: 'day' | 'week' | 'month',
+  key: string,
+  extra: Partial<Schemas['PeriodSummary']> = {},
+): Schemas['PeriodSummary'] {
+  return {
+    period: { kind, key, start: '2026-12-01', end: '2026-12-31' },
+    income: eur(200000),
+    expense: eur(50000),
+    net: eur(150000),
+    budget: eur(150000),
+    spent: eur(50000),
+    remaining: eur(100000),
+    percent: 33.3,
+    status: 'ok',
+    byCategory: [
+      {
+        categoryId: 'food',
+        name: 'Food',
+        color: '#16a34a',
+        icon: 'tag',
+        amount: eur(30000),
+        percent: 60,
+      },
+      {
+        categoryId: 'tcg',
+        name: 'TCGs',
+        color: '#2563eb',
+        icon: 'tag',
+        amount: eur(20000),
+        percent: 40,
+      },
+    ],
+    byDay: [],
+    ...extra,
+  } as Schemas['PeriodSummary'];
+}
