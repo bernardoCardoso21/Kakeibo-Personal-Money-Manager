@@ -149,9 +149,11 @@ func Generate(seed int64, today time.Time) Dataset {
 		dim := daysIn(m)
 		at := func(day int) time.Time { return date(m.Year(), m.Month(), min(day, dim)) }
 		for _, r := range plannedRules {
-			plan(Transaction{Type: r.typ, AmountCents: r.cents, Date: at(r.day), Source: main, Category: r.category,
+			plan(Transaction{
+				Type: r.typ, AmountCents: r.cents, Date: at(r.day), Source: main, Category: r.category,
 				IncomeKind: regularIfIncome(r.typ), Note: r.note,
-				Rule: r.key, OccurrenceDay: at(r.day)})
+				Rule: r.key, OccurrenceDay: at(r.day),
+			})
 		}
 		for day := 1; day <= dim; day++ {
 			if rng.IntN(100) < 75 {
@@ -167,11 +169,15 @@ func Generate(seed int64, today time.Time) Dataset {
 		if int(m.Month())%2 == 0 {
 			plan(Transaction{Type: typeExp, AmountCents: between(4000, 22000), Date: at(1 + rng.IntN(dim)), Source: main, Category: "Trips", Note: pick(tripNotes)})
 		}
-		plan(Transaction{Type: typeInc, AmountCents: between(1500, 9000), Date: at(3 + rng.IntN(18)), Source: card, Category: "Cardmarket sales",
-			IncomeKind: kindExtra, AddsToBudget: true, Note: "Card sale payout"})
+		plan(Transaction{
+			Type: typeInc, AmountCents: between(1500, 9000), Date: at(3 + rng.IntN(18)), Source: card, Category: "Cardmarket sales",
+			IncomeKind: kindExtra, AddsToBudget: true, Note: "Card sale payout",
+		})
 		if rng.IntN(2) == 0 {
-			plan(Transaction{Type: typeInc, AmountCents: between(3000, 12000), Date: at(10 + rng.IntN(18)), Source: coaching, Category: "Metafy",
-				IncomeKind: kindExtra, AddsToBudget: rng.IntN(2) == 0, Note: "Coaching session"})
+			plan(Transaction{
+				Type: typeInc, AmountCents: between(3000, 12000), Date: at(10 + rng.IntN(18)), Source: coaching, Category: "Metafy",
+				IncomeKind: kindExtra, AddsToBudget: rng.IntN(2) == 0, Note: "Coaching session",
+			})
 		}
 	}
 

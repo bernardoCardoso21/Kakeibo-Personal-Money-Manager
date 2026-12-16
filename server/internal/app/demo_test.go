@@ -52,7 +52,15 @@ func nil2lisbon() *time.Location {
 	return l
 }
 
-func (e *demoEnv) do(tok, method, path string, body any, hdr ...string) (*http.Response, []byte) {
+type demoResponse struct {
+	StatusCode int
+	Header     http.Header
+	cookies    []*http.Cookie
+}
+
+func (r demoResponse) Cookies() []*http.Cookie { return r.cookies }
+
+func (e *demoEnv) do(tok, method, path string, body any, hdr ...string) (demoResponse, []byte) {
 	e.t.Helper()
 	var rd io.Reader
 	if body != nil {
@@ -78,7 +86,7 @@ func (e *demoEnv) do(tok, method, path string, body any, hdr ...string) (*http.R
 	}
 	defer func() { _ = resp.Body.Close() }()
 	raw, _ := io.ReadAll(resp.Body)
-	return resp, raw
+	return demoResponse{resp.StatusCode, resp.Header, resp.Cookies()}, raw
 }
 
 func (e *demoEnv) demoToken() string {
