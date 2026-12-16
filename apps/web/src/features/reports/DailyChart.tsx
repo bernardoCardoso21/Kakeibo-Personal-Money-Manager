@@ -118,25 +118,6 @@ export default function DailyChart({ days }: { days: Schemas['DayPoint'][] }) {
           </ComposedChart>
         </ResponsiveContainer>
       </div>
-      <table className="sr-only">
-        <caption>Daily spending</caption>
-        <thead>
-          <tr>
-            <th scope="col">Day</th>
-            <th scope="col">Spent</th>
-            {hasBudget ? <th scope="col">Daily budget</th> : null}
-          </tr>
-        </thead>
-        <tbody>
-          {days.map((d) => (
-            <tr key={d.date}>
-              <th scope="row">{shortDate(d.date)}</th>
-              <td>{formatMoney(d.expense.amountCents)}</td>
-              {hasBudget ? <td>{formatMoney(d.budget.amountCents)}</td> : null}
-            </tr>
-          ))}
-        </tbody>
-      </table>
     </div>
   );
 }
