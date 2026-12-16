@@ -1,9 +1,18 @@
 DATABASE_URL ?= postgres://kakeibo:kakeibo@localhost:5432/kakeibo?sslmode=disable
 
-.PHONY: dev test e2e lint lint-api gen db-up db-down migrate migrate-down check-fast
+ifeq ($(DEMO_MODE),true)
+DATABASE_URL := postgres://kakeibo:kakeibo@localhost:5432/kakeibo_demo?sslmode=disable
+endif
 
-dev: db-up migrate
+.PHONY: demo-db dev test e2e lint lint-api gen db-up db-down migrate migrate-down check-fast
+
+dev: db-up demo-db migrate
+	@if [ "$(DEMO_MODE)" = "true" ]; then cd server && DATABASE_URL="$(DATABASE_URL)" go run ./cmd/seed; fi
 	cd server && DATABASE_URL="$(DATABASE_URL)" go run ./cmd/api
+
+# DEMO_MODE=true uses its own database so demo data never shares one with real data.
+demo-db:
+	@if [ "$(DEMO_MODE)" = "true" ]; then 		docker compose exec -T postgres psql -U kakeibo -d kakeibo -tc "SELECT 1 FROM pg_database WHERE datname = 'kakeibo_demo'" | grep -q 1 		|| docker compose exec -T postgres psql -U kakeibo -d kakeibo -c "CREATE DATABASE kakeibo_demo"; 	fi
 
 test:
 	cd server && go test ./...

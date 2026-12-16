@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
@@ -48,6 +50,12 @@ func run(logger *slog.Logger) error {
 	}
 	_ = sqlDB.Close()
 
+	if err := service.CheckDemoIsolation(ctx, pool, cfg.DemoMode); err != nil {
+		if errors.Is(err, service.ErrNotDemoDatabase) {
+			err = fmt.Errorf("%w: run cmd/seed with DEMO_MODE=true against the demo database first", err)
+		}
+		return err
+	}
 	created, err := service.BootstrapOwner(ctx, pool, cfg.OwnerEmail, cfg.OwnerPassword)
 	if err != nil {
 		return err
@@ -61,12 +69,24 @@ func run(logger *slog.Logger) error {
 		CookieSecure: cfg.CookieSecure,
 		Location:     cfg.Location,
 		JobSecret:    cfg.JobSecret,
+		DemoMode:     cfg.DemoMode,
 	})
 	if err != nil {
 		return err
 	}
+	daily := service.NewRecurring(pool, time.Now, cfg.Location).RunDue
+	if cfg.DemoMode {
+		demo := service.NewDemo(pool, time.Now, cfg.Location)
+		recurring := daily
+		daily = func(ctx context.Context) (service.JobResult, error) {
+			if err := demo.Reset(ctx); err != nil {
+				return service.JobResult{}, err
+			}
+			return recurring(ctx)
+		}
+	}
 	go jobs.Recurring{
-		Run: service.NewRecurring(pool, time.Now, cfg.Location).RunDue,
+		Run: daily,
 		Now: time.Now,
 		Loc: cfg.Location,
 		Log: logger,
