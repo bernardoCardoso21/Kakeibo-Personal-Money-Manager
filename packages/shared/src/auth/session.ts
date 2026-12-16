@@ -133,7 +133,13 @@ export function createSession({
       await keep(token);
       return loadUser();
     },
-    demoLogin: () => Promise.reject(new Error('not implemented')),
+    async demoLogin() {
+      const token = await unwrap(
+        client.POST('/auth/demo', { body: { client: clientKind } }),
+      );
+      await keep(token);
+      return loadUser();
+    },
     async logout() {
       try {
         const body = await authBody();

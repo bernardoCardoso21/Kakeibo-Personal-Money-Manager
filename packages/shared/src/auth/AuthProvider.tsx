@@ -81,8 +81,10 @@ export function AuthProvider({
   );
 
   const demoLogin = useCallback(async () => {
-    await Promise.reject(new Error('not implemented'));
-  }, []);
+    const signedIn = await session.demoLogin();
+    setUser(signedIn);
+    setStatus('authenticated');
+  }, [session]);
 
   const logout = useCallback(async () => {
     try {
