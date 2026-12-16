@@ -119,7 +119,7 @@ Status legend: `⬜ Not started` · `🟡 In progress` · `✅ Done` · `⛔ Blo
 | 7 | Web app — foundation & CRUD screens | ✅ Done | 2026-12-14 | ADR-0009; browser review done in Phase 8 |
 | 8 | Web app — dashboard, reports & charts | ✅ Done | 2026-12-15 | ADR-0010 |
 | 9 | Mobile app — foundation & quick-add | ✅ Done | 2026-12-16 | ADR-0011; device check pending (§9) |
-| 10 | Mobile app — feature parity | ⬜ Not started | — | |
+| 10 | Mobile app — feature parity | 🟡 In progress | 2026-12-16 | |
 | 11 | Demo mode & seed data | ⬜ Not started | — | |
 | 12 | Deployment, IaC & CI/CD | ⬜ Not started | — | |
 | 13 | Portfolio polish | ⬜ Not started | — | |
