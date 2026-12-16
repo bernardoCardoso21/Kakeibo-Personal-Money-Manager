@@ -20,6 +20,7 @@ import {
   DialogTitle,
   SheetContent,
 } from './ui/dialog';
+import { DemoBanner } from '@/features/demo/DemoBanner';
 import { ThemeToggle } from './ThemeToggle';
 
 const NAV = [
@@ -94,6 +95,7 @@ export function AppShell() {
         <SidebarFooter />
       </aside>
       <div className="flex min-w-0 flex-col">
+        <DemoBanner />
         <header className="flex items-center justify-between border-b bg-card px-4 py-2 md:hidden">
           <p className="font-semibold">Kakeibo</p>
           <Button

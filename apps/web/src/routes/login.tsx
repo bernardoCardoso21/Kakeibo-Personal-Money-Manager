@@ -2,6 +2,7 @@ import { createFileRoute, redirect, useRouter } from '@tanstack/react-router';
 import { useEffect } from 'react';
 import { useAuth } from '@kakeibo/shared';
 import { LoginForm } from '@/features/auth/LoginForm';
+import { TryDemoButton } from '@/features/demo/TryDemoButton';
 import { safeRedirect } from '@/lib/redirect';
 
 export const Route = createFileRoute('/login')({
@@ -34,6 +35,7 @@ function LoginPage() {
         <LoginForm
           onSubmit={(values) => auth.login(values.email, values.password)}
         />
+        <TryDemoButton onDemo={auth.demoLogin} />
       </div>
     </main>
   );
