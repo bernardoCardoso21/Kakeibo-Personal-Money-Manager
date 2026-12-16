@@ -42,4 +42,14 @@ describe('HomeScreen', () => {
       await screen.findByRole('button', { name: 'Retry' }),
     ).toBeOnTheScreen();
   });
+
+  it('shows the demo banner when the server runs the demo', async () => {
+    await renderWithApi(<HomeScreen />, {
+      'GET /dashboard': () => dashboard(),
+      'GET /config': () => ({ demoMode: true }),
+    });
+    expect(
+      await screen.findByText('Demo — data resets daily at 00:05 Lisbon time'),
+    ).toBeOnTheScreen();
+  });
 });
