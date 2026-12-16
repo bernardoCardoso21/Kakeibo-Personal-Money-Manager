@@ -4,9 +4,17 @@ import {
   waitFor,
   within,
 } from '@testing-library/react-native';
-import { category, source, transaction } from '@/test/fixtures';
+import { Alert } from 'react-native';
+import * as Haptics from 'expo-haptics';
+import { queryKeys } from '@kakeibo/shared';
+import { dashboard, category, source, transaction } from '@/test/fixtures';
 import { renderWithApi, type Route } from '@/test/render';
 import { QuickAddForm } from './QuickAddForm';
+
+jest.mock('expo-haptics', () => ({
+  notificationAsync: jest.fn(),
+  NotificationFeedbackType: { Success: 'success', Error: 'error' },
+}));
 
 const today = '2026-12-16';
 
@@ -143,8 +151,39 @@ describe('QuickAddForm', () => {
     );
   });
 
-  it('shows the server message when saving fails', async () => {
-    await renderWithApi(
+  it('leaves the form straight away with an optimistic dashboard and a success haptic', async () => {
+    const onSaved = jest.fn();
+    let release: (value: Response) => void = () => {};
+    const { queryClient } = await renderWithApi(
+      <QuickAddForm today={today} onSaved={onSaved} />,
+      routes({
+        'POST /transactions': () =>
+          new Promise<Response>((resolve) => {
+            release = resolve;
+          }),
+      }),
+    );
+    queryClient.setQueryData(queryKeys.dashboard, dashboard());
+    await screen.findByRole('radio', { name: 'Fun' });
+    await type(['5']);
+    await fireEvent.press(screen.getByRole('radio', { name: 'Fun' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Save expense' }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
+    expect(
+      queryClient.getQueryData<ReturnType<typeof dashboard>>(
+        queryKeys.dashboard,
+      )?.incomeBar.spent.amountCents,
+    ).toBe(50500);
+    expect(Haptics.notificationAsync).not.toHaveBeenCalled();
+    release(new Response('{}', { status: 201 }));
+    await waitFor(() =>
+      expect(Haptics.notificationAsync).toHaveBeenCalledWith('success'),
+    );
+  });
+
+  it('rolls the dashboard back and tells the user when saving fails', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    const { queryClient } = await renderWithApi(
       <QuickAddForm today={today} onSaved={jest.fn()} />,
       routes({
         'POST /transactions': () =>
@@ -161,16 +200,27 @@ describe('QuickAddForm', () => {
           ),
       }),
     );
+    queryClient.setQueryData(queryKeys.dashboard, dashboard());
     await screen.findByRole('radio', { name: 'Fun' });
     await type(['5']);
     await fireEvent.press(screen.getByRole('radio', { name: 'Fun' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Save expense' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Source is archived',
+    await waitFor(() =>
+      expect(alert).toHaveBeenCalledWith(
+        'Could not save the expense',
+        'Source is archived',
+      ),
     );
+    expect(
+      queryClient.getQueryData<ReturnType<typeof dashboard>>(
+        queryKeys.dashboard,
+      )?.incomeBar.spent.amountCents,
+    ).toBe(50000);
+    expect(Haptics.notificationAsync).toHaveBeenCalledWith('error');
+    alert.mockRestore();
   });
 
-  it('edits an existing expense with its values filled in', async () => {
+  it('edits an existing expense with its values filled in, waiting for the server', async () => {
     const onSaved = jest.fn();
     const { api } = await renderWithApi(
       <QuickAddForm

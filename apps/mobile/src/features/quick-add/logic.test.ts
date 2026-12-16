@@ -1,6 +1,8 @@
 import type { Schemas } from '@kakeibo/api-client';
+import { dashboard } from '@/test/fixtures';
 import {
   amountCents,
+  applyExpenseToDashboard,
   buildExpense,
   defaultSourceId,
   keypadReducer,
@@ -220,5 +222,36 @@ describe('recentWindow', () => {
       from: '2026-09-18',
       to: '2026-12-16',
     });
+  });
+});
+
+describe('applyExpenseToDashboard', () => {
+  const base = dashboard();
+
+  it('adds a this-month expense to spent and takes it from what is left', () => {
+    const next = applyExpenseToDashboard(base, 1000, '2026-12-10');
+    expect(next.incomeBar.spent.amountCents).toBe(51000);
+    expect(next.incomeBar.remaining.amountCents).toBe(149000);
+    expect(next.monthBudget.spent.amountCents).toBe(51000);
+    expect(next.monthBudget.remaining.amountCents).toBe(99000);
+  });
+
+  it('lowers safe-to-spend only for an expense dated today, never below zero', () => {
+    expect(
+      applyExpenseToDashboard(base, 1000, '2026-12-16').safeToSpendToday
+        .amountCents,
+    ).toBe(3250);
+    expect(
+      applyExpenseToDashboard(base, 9999, '2026-12-16').safeToSpendToday
+        .amountCents,
+    ).toBe(0);
+    expect(
+      applyExpenseToDashboard(base, 1000, '2026-12-10').safeToSpendToday
+        .amountCents,
+    ).toBe(4250);
+  });
+
+  it('leaves the dashboard alone for another month', () => {
+    expect(applyExpenseToDashboard(base, 1000, '2026-11-30')).toEqual(base);
   });
 });
