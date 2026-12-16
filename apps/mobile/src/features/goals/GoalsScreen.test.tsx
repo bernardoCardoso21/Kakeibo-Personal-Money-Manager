@@ -18,6 +18,7 @@ const routes = () => ({
   }),
   'POST /goals': () => goal('g3', 'Bike'),
   'POST /goals/g1/contributions': () => ({}),
+  'PATCH /goals/g1': () => goal('g1', 'Japan'),
   'DELETE /goals/g2': () => new Response(null, { status: 204 }),
 });
 
@@ -131,5 +132,60 @@ describe('GoalsScreen', () => {
       'GET /goals': () => ({ items: [] }),
     });
     expect(await screen.findByText('No goals yet')).toBeOnTheScreen();
+  });
+
+  it('edits a goal', async () => {
+    const { api } = await renderWithApi(
+      <GoalsScreen today={today} />,
+      routes(),
+    );
+    await fireEvent.press(
+      await screen.findByRole('button', { name: 'Edit Japan move' }),
+    );
+    await fireEvent.changeText(
+      await screen.findByDisplayValue('Japan move'),
+      'Japan',
+    );
+    await fireEvent.changeText(screen.getByLabelText('Target'), '1500');
+    await fireEvent.press(screen.getByRole('button', { name: 'Save goal' }));
+    await waitFor(() =>
+      expect(call(api, 'PATCH', '/goals/g1')?.body).toMatchObject({
+        name: 'Japan',
+        target: { amountCents: 150000, currency: 'EUR' },
+      }),
+    );
+  });
+
+  it('archives a goal', async () => {
+    const { api } = await renderWithApi(
+      <GoalsScreen today={today} />,
+      routes(),
+    );
+    await fireEvent.press(
+      await screen.findByRole('button', { name: 'Archive Japan move' }),
+    );
+    await waitFor(() =>
+      expect(call(api, 'PATCH', '/goals/g1')?.body).toEqual({ archived: true }),
+    );
+  });
+
+  it('records a note with a contribution', async () => {
+    const { api } = await renderWithApi(
+      <GoalsScreen today={today} />,
+      routes(),
+    );
+    await fireEvent.press(
+      await screen.findByRole('button', { name: 'Contribute to Japan move' }),
+    );
+    await fireEvent.changeText(screen.getByLabelText('Amount'), '10');
+    await fireEvent.changeText(screen.getByLabelText('Note'), 'Bonus');
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Save contribution' }),
+    );
+    await waitFor(() =>
+      expect(call(api, 'POST', '/goals/g1/contributions')?.body).toMatchObject({
+        note: 'Bonus',
+      }),
+    );
   });
 });

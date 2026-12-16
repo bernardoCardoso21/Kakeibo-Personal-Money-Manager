@@ -17,6 +17,8 @@ const routes = () => ({
   'POST /transfers': () => ({}),
   'POST /sources/s1/adjust': () => ({}),
   'POST /sources/s2/archive': () => source('s2', 'Cardmarket'),
+  'PATCH /sources/s1': () => source('s1', 'Bank 1'),
+  'POST /sources/s9/unarchive': () => source('s9', 'Old'),
 });
 
 const postBody = (
@@ -170,5 +172,87 @@ describe('SourcesScreen', () => {
     await fireEvent.changeText(screen.getByLabelText('Name'), 'Cash');
     await fireEvent.press(screen.getByRole('button', { name: 'Save source' }));
     expect(await screen.findByText('Name taken')).toBeOnTheScreen();
+  });
+
+  it('edits the name and opening balance of a source', async () => {
+    const { api } = await renderWithApi(
+      <SourcesScreen today={today} />,
+      routes(),
+    );
+    await fireEvent.press(
+      await screen.findByRole('button', { name: 'Edit Bank 1' }),
+    );
+    await fireEvent.changeText(
+      await screen.findByDisplayValue('Bank 1'),
+      'Main bank',
+    );
+    await fireEvent.changeText(
+      screen.getByLabelText('Opening balance'),
+      '1000',
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Save source' }));
+    await waitFor(() =>
+      expect(
+        api.calls.find((c) => c.method === 'PATCH' && c.path === '/sources/s1')
+          ?.body,
+      ).toMatchObject({
+        name: 'Main bank',
+        openingBalance: { amountCents: 100000, currency: 'EUR' },
+      }),
+    );
+  });
+
+  it('shows archived sources on request and restores one', async () => {
+    const { api } = await renderWithApi(<SourcesScreen today={today} />, {
+      ...routes(),
+      'GET /sources': (request: Request) =>
+        new URL(request.url).searchParams.get('includeArchived') === 'true'
+          ? {
+              items: [
+                source('s1', 'Bank 1'),
+                source('s9', 'Old', { archivedAt: '2026-11-01T00:00:00Z' }),
+              ],
+            }
+          : { items: [source('s1', 'Bank 1')] },
+    });
+    expect(await screen.findByText('Bank 1')).toBeOnTheScreen();
+    expect(screen.queryByText('Old')).toBeNull();
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Show archived' }),
+    );
+    expect(await screen.findByText('Old')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Restore Old' }));
+    await waitFor(() =>
+      expect(
+        api.calls.some(
+          (c) => c.method === 'POST' && c.path === '/sources/s9/unarchive',
+        ),
+      ).toBe(true),
+    );
+  });
+
+  it('adds a note to a transfer', async () => {
+    const { api } = await renderWithApi(
+      <SourcesScreen today={today} />,
+      routes(),
+    );
+    await fireEvent.press(
+      await screen.findByRole('button', { name: 'Transfer' }),
+    );
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'From Cardmarket' }),
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'To Bank 1' }));
+    await fireEvent.changeText(screen.getByLabelText('Amount'), '100');
+    await fireEvent.changeText(screen.getByLabelText('Note'), 'Withdrawal');
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Save transfer' }),
+    );
+    await waitFor(() =>
+      expect(
+        api.calls.find((c) => c.method === 'POST' && c.path === '/transfers')
+          ?.body,
+      ).toMatchObject({ note: 'Withdrawal' }),
+    );
   });
 });
