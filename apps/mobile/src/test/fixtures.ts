@@ -128,3 +128,23 @@ export function summary(
     ...extra,
   } as Schemas['PeriodSummary'];
 }
+
+export function goal(
+  id: string,
+  name: string,
+  extra: Partial<Schemas['Goal']> = {},
+): Schemas['Goal'] {
+  return {
+    id,
+    name,
+    target: eur(100000),
+    saved: eur(25000),
+    remaining: eur(75000),
+    percent: 25,
+    color: '#0ea5e9',
+    icon: 'target',
+    createdAt: '2026-12-01T00:00:00Z',
+    updatedAt: '2026-12-01T00:00:00Z',
+    ...extra,
+  };
+}
