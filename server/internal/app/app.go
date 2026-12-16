@@ -22,6 +22,9 @@ type Options struct {
 	LoginLimit     int           // attempts per LoginWindow per client IP; default 5
 	LoginWindow    time.Duration // default 1 minute
 	ExpectedIncome service.ExpectedIncome
+	DemoMode       bool
+	WriteLimit     int    // demo mode: write requests per LoginWindow per client IP; default 60
+	DemoLoginLimit int    // demo mode: POST /auth/demo per LoginWindow per client IP; default 10
 	JobSecret      []byte // X-Job-Secret for POST /internal/jobs/recurring:run; empty disables the endpoint
 }
 

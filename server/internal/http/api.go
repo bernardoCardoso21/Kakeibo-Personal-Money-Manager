@@ -39,6 +39,10 @@ func (a *API) Login(ctx context.Context, req gen.LoginRequestObject) (gen.LoginR
 	return gen.Login200JSONResponse{Body: body, Headers: gen.Login200ResponseHeaders{SetCookie: cookie}}, nil
 }
 
+func (a *API) DemoLogin(ctx context.Context, req gen.DemoLoginRequestObject) (gen.DemoLoginResponseObject, error) {
+	return nil, errNotImplemented
+}
+
 func (a *API) RefreshToken(ctx context.Context, req gen.RefreshTokenRequestObject) (gen.RefreshTokenResponseObject, error) {
 	token, client := presentedToken(req.Params.KakeiboRefresh, req.Body)
 	mobile, err := isMobile(client)
