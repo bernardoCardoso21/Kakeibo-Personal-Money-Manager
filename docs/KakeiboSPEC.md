@@ -1192,6 +1192,9 @@ Each one is a single-session phase. Add it to the tracker when you pick it up.
 | 2026-12-16 | Mobile Budgets tab became Reports; the budget editor moved under More | Reports are used daily, the budget is edited rarely | ADR-0012 |
 | 2026-12-16 | Mobile quick-add is optimistic (leaves the form at once, rolls back with an alert on failure); edits still wait for the server | Fast logging without silent data loss on edits | ADR-0012 |
 | 2026-12-16 | Mobile start-up with a stored refresh token and an unreachable API shows an offline screen with Retry, not Login | Found by the final review: losing signal shouldn't sign the user out or start a new token family | ADR-0011 |
+| 2026-12-16 | Demo reset runs at 00:05 Europe/Lisbon with the recurring scheduler, not 03:00 UTC; the demo banner reads "data resets daily at 00:05 Lisbon time" | One scheduler and one timezone; owner's choice | — |
+| 2026-12-16 | Demo isolation is asserted at startup by a marker row in the connected DB: demo mode refuses to start unless the marker exists, and non-demo mode refuses to start if it does | The check is made on the database actually reached, not on a URL string | — |
+| 2026-12-16 | In demo mode, write requests (POST/PUT/PATCH/DELETE) are limited to 60 per minute per client IP, and `POST /auth/demo` to 10 per minute | Visitors can play freely; scripted abuse is bounded | — |
 
 ---
 
