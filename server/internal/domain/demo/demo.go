@@ -90,7 +90,7 @@ type plannedRule struct {
 
 var plannedRules = []plannedRule{
 	{"salary", typeInc, "Salary", "Monthly salary", 185000, 25},
-	{"gym", typeExp, "Health", "Gym membership", 2990, 1},
+	{"gym", typeExp, "Health", "Gym membership", 2990, 10},
 	{"streaming", typeExp, "Subscriptions", "Streaming", 1299, 5},
 	{"internet", typeExp, "Utilities", "Internet", 3990, 8},
 	{"cloud", typeExp, "Subscriptions", "Cloud storage", 299, 12},
@@ -123,7 +123,7 @@ func Generate(seed int64, today time.Time) Dataset {
 			{card, "Card Marketplace", "marketplace", 12000, "#9333ea", "store"},
 			{coaching, "Coaching Platform", "platform", 6000, "#0d9488", "graduation-cap"},
 		},
-		Budgets: []Budget{{firstMonth, 140000}, {thisMonth, 145000}},
+		Budgets: []Budget{{firstMonth, 175000}, {thisMonth, 180000}},
 	}
 	balance := map[string]int64{}
 	for _, s := range d.Sources {
@@ -156,7 +156,7 @@ func Generate(seed int64, today time.Time) Dataset {
 		for day := 1; day <= dim; day++ {
 			if rng.IntN(100) < 75 {
 				for i := 0; i <= rng.IntN(2); i++ {
-					plan(Transaction{Type: typeExp, AmountCents: between(350, 2800), Date: at(day), Source: main, Category: "Food", Note: pick(foodNotes)})
+					plan(Transaction{Type: typeExp, AmountCents: between(350, 1500), Date: at(day), Source: main, Category: "Food", Note: pick(foodNotes)})
 				}
 			}
 		}
@@ -176,7 +176,15 @@ func Generate(seed int64, today time.Time) Dataset {
 	}
 
 	for day := start; !day.After(today); day = day.AddDate(0, 0, 1) {
+		foodToday := false
 		for _, t := range planned[day] {
+			if day.Equal(today) && t.Type == typeExp && t.Rule == "" {
+				// A small, fixed spend today keeps the dashboard's safe-to-spend figure positive on any date.
+				if t.Category != "Food" || t.AmountCents > 900 || foodToday {
+					continue
+				}
+				foodToday = true
+			}
 			if t.Type == typeExp && balance[t.Source] < t.AmountCents {
 				continue
 			}
