@@ -122,7 +122,7 @@ Status legend: `⬜ Not started` · `🟡 In progress` · `✅ Done` · `⛔ Blo
 | 9 | Mobile app — foundation & quick-add | ✅ Done | 2026-12-16 | ADR-0011; device check pending (§9) |
 | 10 | Mobile app — feature parity | ✅ Done | 2026-12-16 | ADR-0012; EAS APK build pending (§9) |
 | 11 | Demo mode & seed data | ✅ Done | 2026-12-16 | ADR-0013 |
-| 12 | Local use & web UI/UX polish | 🟡 In progress | 2026-12-16 | Local only; real data entered by hand |
+| 12 | Local use & web UI/UX polish | ✅ Done | 2026-12-16 | ADR-0014; real-data entry and Lighthouse with it moved to §9 |
 | 13 | Deployment, IaC & CI/CD | ⏸ Deferred | 2026-12-16 | Deferred by the owner: local use first (§8) |
 | 14 | Portfolio polish | ⏸ Deferred | 2026-12-16 | Needs the live demo and APK links from Phase 13 |
 | B1+ | Backlog phases (optional, §7) | ⏸ Deferred | — | |
@@ -1088,7 +1088,7 @@ Until Phase 13 the local `kakeibo` database is the only copy of the owner's real
 **Tasks**
 - [x] Local "daily use" setup: `make dev` + `pnpm --filter @kakeibo/web dev` start the private instance on the `kakeibo` database; the owner account comes from `OWNER_EMAIL` / `OWNER_PASSWORD` in the local `.env` (set by the owner; Claude can't read `.env*`). Document the start/stop steps in the README.
 - [x] Protect the hand-entered data: a `make backup` target (`pg_dump` of `kakeibo` to a git-ignored `backups/` folder) and a `make restore` target; confirm no `make` target, test or script drops or truncates `kakeibo`.
-- [ ] The owner populates the app by hand (sources, categories, budget, transactions, recurring rules, goals). Friction found while doing it is written down as a UI/UX issue list in this phase's Session log.
+- [ ] The owner populates the app by hand (sources, categories, budget, transactions, recurring rules, goals). Friction found while doing it is written down as a UI/UX issue list in this phase's Session log. **Moved to §9 at closing (owner's choice): not done in this session.**
 - [x] UI/UX review of every web screen (login, dashboard, transactions, sources, categories, budgets, reports, recurring, goals) at 1280 px and 390 px, light and dark: layout, hierarchy, empty states, loading and error states, form ergonomics, keyboard flow, WCAG AA (NFR-07).
 - [x] Agree a prioritised list of improvements with the owner, then implement them (tests first for behaviour changes; visual-only changes are checked with screenshots).
 - [x] Faster logging on web: keyboard-first add-expense flow (shortcut to open, sensible defaults for source, category and date).
@@ -1124,7 +1124,15 @@ Until Phase 13 the local `kakeibo` database is the only copy of the owner's real
   - [x] P3-8 "Skip to content" link; dashboard "View all" target at least 24 px.
   - [x] P3-9 ~~Dashboard is wider than the other pages~~: not an issue. Measured at the same scale every page uses the shell's `max-w-5xl`; the review compared screenshots taken at different scales. Nothing changed.
   - Not agreed: P2-4 (collapse the six filters on small screens, visible From/To labels), moved to §9.
-- _Decisions:_ · _Follow-ups:_
+- _Done (improvements):_ focus return in the dialog primitive (also from menu items); `N` quick add from any page with amount focus and the last-used source and category per type; an Add transaction button on the dashboard; note-first transaction rows; "Spent X €" per day (expenses only, hidden for a day that may continue on the next page); a More menu with Archive and Delete on source cards; a skip link; a 65×32 px "View all" target. Checked in the browser on the demo seed; `make test lint` green (121 web tests); `make gen` shows no drift.
+- _Decisions:_ backups by `pg_dump` in the compose container, an automatic backup before every migration of the real DB, restore into a scratch DB by default, the real DB recognised by its URL path `/kakeibo`; `make` loads `.env` with shell variables winning; quick add owned by the shell; the source default is the last-used one only, not "the only active source" (ADR-0014).
+- _Deviations:_
+  - The Makefile targets were checked by hand, not tests first. The live `migrate-down` refusal after the last guard fix was not rerun (the safety check blocked a command aimed at the real DB); the guard's input was checked on sample URLs instead.
+  - Two review findings were wrong (P1-1, P3-9). A duplicate chart table was committed with failing tests and then reverted (`57329d4`, reverted in `0dbdf7e`/`656ec65`).
+  - `make gen` needs `MSYS_NO_PATHCONV=1` when run from Git Bash on Windows; the docker `-w /src` argument is otherwise rewritten.
+  - The `ui-reviewer` subagent has no browser tools in this setup; the review was done in the main session with Claude in Chrome.
+  - The owner's own data entry and the Lighthouse run with that data did not happen in this session; both are in §9.
+- _Follow-ups:_ see §9: real-data entry and the friction list from it, Lighthouse on the dashboard with real data, a Lisbon-midnight test for the drawer's default date, a drawer-level test for focus return after `N` + Escape, `MSYS_NO_PATHCONV` for `make gen` on Windows, and give `ui-reviewer` a browser tool.
 
 ---
 
@@ -1270,6 +1278,9 @@ Each one is a single-session phase. Add it to the tracker when you pick it up.
 | 2026-12-16 | Demo isolation is asserted at startup by a marker row in the connected DB: demo mode refuses to start unless the marker exists, and non-demo mode refuses to start if it does | The check is made on the database actually reached, not on a URL string | — |
 | 2026-12-16 | In demo mode, write requests (POST/PUT/PATCH/DELETE) are limited to 60 per minute per client IP, and `POST /auth/demo` to 10 per minute | Visitors can play freely; scripted abuse is bounded | — |
 | 2026-12-16 | Deployment and the mobile app are deferred. New Phase 12 "Local use & web UI/UX polish" (local only, real data entered by hand, web only); the old Phase 12 (deployment) becomes 13 and the old Phase 13 (portfolio polish) becomes 14, both `⏸ Deferred`. Sessions skip deferred phases. ADRs written before this date that say "Phase 12" mean the deployment phase, now Phase 13 | Owner's choice: use the app and refine its UX before paying for and maintaining cloud infra | — |
+| 2026-12-16 | Local backups: `make backup`, an automatic `pre-migrate-` backup before `make migrate` on the real DB (last 20 kept), `make restore` into a scratch DB unless `DB=kakeibo FORCE=1` | The local DB is the only copy of the owner's data until Phase 13; owner's choice to back up before migrate | ADR-0014 |
+| 2026-12-16 | Web quick add: `N` opens the new transaction drawer from any page; the amount gets focus; the last-used source and category per type are prefilled while still active | Owner's choice from the Phase 12 review | ADR-0014 |
+| 2026-12-16 | Phase 12 closed as Done with the owner's real-data entry and the Lighthouse run on that data moved to §9 | Owner's choice; everything else in the phase met its criteria | — |
 
 ---
 
@@ -1325,6 +1336,12 @@ Each one is a single-session phase. Add it to the tracker when you pick it up.
 - [ ] Test the `demo-db` and `dev` Makefile targets (`DEMO_MODE=true make dev`) where `make` is installed.
 - [ ] Show the demo banner on every mobile screen, not only Home.
 - [ ] Web, small screens: the six Transactions filters fill the first screen at 390 px; collapse them behind a "Filters" button with an active count, and give the date filters visible From/To labels (Phase 12 review; not picked by the owner for Phase 12).
+- [ ] Phase 12 carry-over: the owner enters their real data by hand (sources, categories, budget, transactions, recurring rules, goals) and records the friction found as a UI/UX list.
+- [ ] Phase 12 carry-over: Lighthouse on the dashboard with the owner's local data (accessibility ≥ 95; run by hand in Chrome DevTools).
+- [ ] Web test: the new transaction drawer's default date near Lisbon midnight (fake clock at 23:30 UTC in winter and in summer).
+- [ ] Web test: Escape on the drawer opened with `N` returns focus to the element focused before.
+- [ ] `make gen` on Windows Git Bash: set `MSYS_NO_PATHCONV=1` for the sqlc `docker run` (its `-w /src` is rewritten to a Windows path).
+- [ ] Give the `ui-reviewer` subagent a browser tool (Playwright MCP) or drop it from the toolkit; in Phase 12 it had only Read, Grep and Glob.
 - [ ] `cmd/seed` marks an empty, unmarked database as the demo database on first run (operator intent, fails closed afterwards: normal mode refuses to start on it). Consider a `--new-demo-db` flag. The demo database must be migrated before it is seeded (ADR-0013).
 - [ ] Demo isolation: the "no other users" check in `Reset` is not serialised against user creation; Reset's test only asserts another user's sources survive (not their transactions, goals, tokens); `cmd/seed` and the demo wiring in `cmd/api/main.go` (reset at start and at 00:05, a failed reset skips catch-up) have no tests.
 - [ ] Demo rate limits trust `Fly-Client-IP` (ADR-0004); off Fly or with a reachable origin it can be forged. Keep the demo behind Fly's proxy only.
