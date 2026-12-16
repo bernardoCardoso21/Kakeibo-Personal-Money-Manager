@@ -118,7 +118,7 @@ Status legend: `⬜ Not started` · `🟡 In progress` · `✅ Done` · `⛔ Blo
 | 6 | Savings goals | ✅ Done | 2026-12-14 | ADR-0008 |
 | 7 | Web app — foundation & CRUD screens | ✅ Done | 2026-12-14 | ADR-0009; browser review done in Phase 8 |
 | 8 | Web app — dashboard, reports & charts | ✅ Done | 2026-12-15 | ADR-0010 |
-| 9 | Mobile app — foundation & quick-add | ⬜ Not started | — | |
+| 9 | Mobile app — foundation & quick-add | 🟡 In progress | 2026-12-16 | |
 | 10 | Mobile app — feature parity | ⬜ Not started | — | |
 | 11 | Demo mode & seed data | ⬜ Not started | — | |
 | 12 | Deployment, IaC & CI/CD | ⬜ Not started | — | |
