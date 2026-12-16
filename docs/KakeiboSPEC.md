@@ -1306,7 +1306,7 @@ Each one is a single-session phase. Add it to the tracker when you pick it up.
 - [ ] Mobile: the Budget screen's week value is 7 times the day value; use `/summary/week` for the exact derived value (§4.3 remainder cents and month boundaries).
 - [ ] Mobile tests: the tab bar, the Reports swipe gesture itself (only the helper and buttons are tested), and the animated bar values (reanimated is mocked in Jest).
 - [ ] `apps/mobile` keeps `zod` only for a type import in `lib/forms.ts`; it can become a type-only dependency through `@kakeibo/shared`.
-- [ ] Add `DEMO_MODE=false` to `.env.example` (blocked for Claude by the `Read(./.env*)` deny rule in Phase 11).
+- [x] Add `DEMO_MODE=false` to `.env.example` (Phase 12) (blocked for Claude by the `Read(./.env*)` deny rule in Phase 11).
 - [ ] Phase 13: run the demo as its own deployment with its own `DATABASE_URL`, seed it once with `cmd/seed`, and route `/config` and `/auth/demo` to the API (ADR-0013); migrate before seeding.
 - [ ] Demo limits are in memory per instance; add a per-user transaction count cap if the public demo is abused (ADR-0013).
 - [ ] Test the `demo-db` and `dev` Makefile targets (`DEMO_MODE=true make dev`) where `make` is installed.

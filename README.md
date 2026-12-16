@@ -30,7 +30,7 @@ curl localhost:8080/healthz   # {"status":"ok"}
 
 The local `kakeibo` database holds your real data, in the Docker volume `pgdata`.
 
-1. Put `OWNER_EMAIL`, `OWNER_PASSWORD`, `JWT_SECRET` and `JOB_SECRET` in `.env` (never in `.env.example`).
+1. `cp .env.example .env` and fill in `OWNER_EMAIL`, `OWNER_PASSWORD`, `JWT_SECRET` and `JOB_SECRET` (`openssl rand -hex 32`). `make` loads `.env`; variables set in the shell win over it. Never put real values in `.env.example`, which is committed.
 2. Start the API: `make dev`. Start the web app in a second terminal: `pnpm --filter @kakeibo/web dev`, then open the URL Vite prints.
 3. Stop with `Ctrl+C` in both terminals. `make db-down` stops Postgres and keeps the data. **Never run `docker compose down -v`**: it deletes the volume.
 

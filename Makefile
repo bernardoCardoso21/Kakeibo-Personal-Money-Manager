@@ -1,8 +1,16 @@
+ENV_KEYS := PORT APP_TIMEZONE DATABASE_URL JWT_SECRET JOB_SECRET OWNER_EMAIL OWNER_PASSWORD COOKIE_SECURE DEMO_MODE
+
+# Load .env, but let variables set in the shell (e.g. DEMO_MODE=true make dev) win over it.
+$(foreach k,$(ENV_KEYS),$(if $(filter environment,$(origin $(k))),$(eval SHELL_$(k) := $($(k)))))
+-include .env
+$(foreach k,$(ENV_KEYS),$(if $(SHELL_$(k)),$(eval $(k) := $(SHELL_$(k)))))
 DATABASE_URL ?= postgres://kakeibo:kakeibo@localhost:5432/kakeibo?sslmode=disable
 
 ifeq ($(DEMO_MODE),true)
 DATABASE_URL := postgres://kakeibo:kakeibo@localhost:5432/kakeibo_demo?sslmode=disable
 endif
+
+export $(ENV_KEYS)
 
 .PHONY: demo-db dev test e2e lint lint-api gen db-up db-down migrate migrate-down check-fast backup pre-migrate-backup restore
 
