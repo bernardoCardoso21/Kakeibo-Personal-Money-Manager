@@ -56,7 +56,7 @@ describe('TransactionsPage', () => {
     );
     renderPage();
     expect(
-      await screen.findByRole('button', { name: /^Food/ }),
+      await screen.findByRole('button', { name: /^Lunch/ }),
     ).toBeInTheDocument();
     expect(screen.getByText(/-12,50\s€/)).toBeInTheDocument();
     expect(screen.getByText('Transfer')).toBeInTheDocument();
@@ -82,7 +82,7 @@ describe('TransactionsPage', () => {
     );
     renderPage();
     await userEvent.click(
-      await screen.findByRole('button', { name: /^Delete Food/ }),
+      await screen.findByRole('button', { name: /^Delete Lunch/ }),
     );
     await userEvent.click(await screen.findByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(restored).toBeDefined());
@@ -161,5 +161,66 @@ describe('TransactionsPage', () => {
     expect(
       screen.queryByRole('button', { name: 'Load more' }),
     ).not.toBeInTheDocument();
+  });
+
+  it('leads each row with the note, and with the category when there is none', async () => {
+    server.use(
+      http.get(`${API}/transactions`, () =>
+        HttpResponse.json({
+          items: [expense, { ...expense, id: 't3', note: undefined }],
+        }),
+      ),
+    );
+    renderPage();
+    const lunch = await screen.findByRole('button', { name: /^Lunch/ });
+    expect(lunch).toHaveTextContent(/Food · Bank 1/);
+    expect(
+      screen.getByRole('button', { name: /^Food Bank 1/ }),
+    ).toBeInTheDocument();
+  });
+
+  it('shows what was spent on each day next to its heading', async () => {
+    const income = {
+      ...expense,
+      id: 't4',
+      type: 'income' as const,
+      amount: eur(100000),
+      incomeKind: 'regular' as const,
+    };
+    server.use(
+      http.get(`${API}/transactions`, () =>
+        HttpResponse.json({
+          items: [
+            expense,
+            { ...expense, id: 't5', amount: eur(300) },
+            income,
+            transfer,
+            { ...expense, id: 't6', date: '2026-12-13', amount: eur(999) },
+          ],
+        }),
+      ),
+    );
+    renderPage();
+    const day14 = await screen.findByRole('region', { name: /14 December/ });
+    expect(day14).toHaveTextContent(/Spent 15,50\s€/);
+    const day13 = screen.getByRole('region', { name: /13 December/ });
+    expect(day13).toHaveTextContent(/Spent 9,99\s€/);
+  });
+
+  it('leaves out the total of the last day while more pages are to load', async () => {
+    server.use(
+      http.get(`${API}/transactions`, () =>
+        HttpResponse.json({
+          items: [{ ...expense, id: 't7', date: '2026-12-15' }, expense],
+          nextCursor: 'c',
+        }),
+      ),
+    );
+    renderPage();
+    const day15 = await screen.findByRole('region', { name: /15 December/ });
+    expect(day15).toHaveTextContent(/Spent 12,50\s€/);
+    expect(
+      screen.getByRole('region', { name: /14 December/ }),
+    ).not.toHaveTextContent(/Spent/);
   });
 });
