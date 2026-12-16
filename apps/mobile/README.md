@@ -48,10 +48,10 @@ The More tab shows which API URL the app is using. The phone needs to reach port
 npm i -g eas-cli
 eas login
 eas init                       # first time only: links the project and writes the project id into app.json
-eas build -p android --profile preview --env EXPO_PUBLIC_API_URL=https://<your-api-host>
+eas build -p android --profile preview
 ```
 
-`EXPO_PUBLIC_API_URL` is read at build time, so a preview APK must be built against an API the phone can reach (a deployed API arrives in Phase 12, or your computer's LAN address for now). `eas build` prints a link to download and install the APK.
+`EXPO_PUBLIC_API_URL` is read at build time. Add it to the profile's `env` block in `eas.json` (the CLI has no `--env` flag), and use an `https://` API: Android release builds block plain `http://`. For testing on your home Wi-Fi, the `preview-lan` profile allows cleartext and points at this computer's LAN address (edit it in `eas.json`; the phone must be on the same network and the firewall must allow port 8080). `eas build` prints a link to download and install the APK.
 
 ## Notes
 
