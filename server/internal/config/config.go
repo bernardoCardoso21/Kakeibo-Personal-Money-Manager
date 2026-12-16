@@ -51,6 +51,13 @@ func Load() (Config, error) {
 	if err != nil {
 		errs = append(errs, fmt.Errorf("COOKIE_SECURE: %w", err))
 	}
+	cfg.DemoMode, err = strconv.ParseBool(getenv("DEMO_MODE", "false"))
+	if err != nil {
+		errs = append(errs, fmt.Errorf("DEMO_MODE: %w", err))
+	}
+	if cfg.DemoMode {
+		cfg.OwnerEmail, cfg.OwnerPassword = "", ""
+	}
 	return cfg, errors.Join(errs...)
 }
 
