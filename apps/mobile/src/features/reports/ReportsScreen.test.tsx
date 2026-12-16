@@ -36,7 +36,11 @@ describe('ReportsScreen', () => {
       screen.getByRole('button', { name: 'Previous period' }),
     );
     expect(await screen.findByText('November 2026')).toBeOnTheScreen();
-    expect(screen.getByText(formatMoney(70000))).toBeOnTheScreen();
+    expect(
+      await screen.findByText(
+        `${formatMoney(70000)} of ${formatMoney(150000)}`,
+      ),
+    ).toBeOnTheScreen();
   });
 
   it('does not go past the current period', async () => {
@@ -49,7 +53,7 @@ describe('ReportsScreen', () => {
     await renderWithApi(<ReportsScreen today={today} />, routes());
     await screen.findByText('December 2026');
     await fireEvent.press(screen.getByRole('tab', { name: 'Week' }));
-    expect(await screen.findByText(/14 Dec/)).toBeOnTheScreen();
+    expect(await screen.findByText(/Week 51/)).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('tab', { name: 'Day' }));
     expect(
       await screen.findByText(/Wednesday, 16 December 2026/),

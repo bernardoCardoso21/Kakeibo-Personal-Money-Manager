@@ -41,8 +41,8 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
-        name="budgets"
-        options={{ title: 'Budgets', tabBarIcon: icon('pie-chart-outline') }}
+        name="reports"
+        options={{ title: 'Reports', tabBarIcon: icon('pie-chart-outline') }}
       />
       <Tabs.Screen
         name="more"

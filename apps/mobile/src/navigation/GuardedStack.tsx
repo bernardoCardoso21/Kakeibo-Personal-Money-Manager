@@ -7,6 +7,7 @@ export function GuardedStack({ signedIn }: { signedIn: boolean }) {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="add" options={{ presentation: 'modal' }} />
         <Stack.Screen name="transaction/[id]" />
+        <Stack.Screen name="budget" />
       </Stack.Protected>
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="login" />
