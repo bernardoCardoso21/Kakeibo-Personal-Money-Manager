@@ -6,14 +6,10 @@ const load = (cleartext: string | undefined) => {
   if (cleartext === undefined) delete process.env.ALLOW_CLEARTEXT;
   else process.env.ALLOW_CLEARTEXT = cleartext;
   try {
-    let config: { plugins: Plugin[] } = { plugins: [] };
-    jest.isolateModules(() => {
-      const build = require('../app.config.js') as (ctx: {
-        config: unknown;
-      }) => { plugins: Plugin[] };
-      config = build({ config: appJson.expo });
-    });
-    return config;
+    const build = jest.requireActual('../app.config.js') as (ctx: {
+      config: unknown;
+    }) => { plugins: Plugin[] };
+    return build({ config: appJson.expo });
   } finally {
     if (previous === undefined) delete process.env.ALLOW_CLEARTEXT;
     else process.env.ALLOW_CLEARTEXT = previous;

@@ -13,6 +13,10 @@
       "distribution": "internal",
       "android": { "buildType": "apk" }
     },
+    "preview-lan": {
+      "extends": "preview",
+      "env": { "ALLOW_CLEARTEXT": "1" }
+    },
     "production": {
       "autoIncrement": true
     }

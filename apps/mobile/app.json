@@ -17,7 +17,9 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       }
     },
-    "ios": { "bundleIdentifier": "app.kakeibo.mobile" },
+    "ios": {
+      "bundleIdentifier": "app.kakeibo.mobile"
+    },
     "plugins": [
       "expo-router",
       "expo-secure-store",
@@ -29,6 +31,17 @@
           "imageWidth": 76
         }
       ]
-    ]
+    ],
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "f04a8fca-5320-490a-b137-aa9ef38c1d89"
+      }
+    },
+    "owner": "bcstark21"
   }
 }
