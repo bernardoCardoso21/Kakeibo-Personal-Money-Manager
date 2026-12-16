@@ -193,3 +193,33 @@ func TestGenerateSetsABudgetForTheCurrentMonth(t *testing.T) {
 	}
 	t.Fatal("no budget for the current month")
 }
+
+func TestGenerateLeavesSomethingSafeToSpendEveryDay(t *testing.T) {
+	for now := day(2026, time.January, 1); now.Before(day(2027, time.March, 1)); now = now.AddDate(0, 0, 1) {
+		d := demo.Generate(1, now)
+		month := day(now.Year(), now.Month(), 1)
+		var effective, spentOther, spentToday int64
+		for _, b := range d.Budgets {
+			if b.Month.Equal(month) {
+				effective = b.AmountCents
+			}
+		}
+		for _, tx := range d.Transactions {
+			if tx.Date.Before(month) {
+				continue
+			}
+			switch {
+			case tx.Type == "income" && tx.AddsToBudget:
+				effective += tx.AmountCents
+			case tx.Type == "expense" && tx.Date.Equal(now):
+				spentToday += tx.AmountCents
+			case tx.Type == "expense":
+				spentOther += tx.AmountCents
+			}
+		}
+		daysLeft := int64(day(now.Year(), now.Month()+1, 0).Day() - now.Day() + 1)
+		if safe := (effective-spentOther)/daysLeft - spentToday; safe < 500 {
+			t.Errorf("today=%s: safe to spend %d cents, want at least 500", now.Format("2006-01-02"), safe)
+		}
+	}
+}
