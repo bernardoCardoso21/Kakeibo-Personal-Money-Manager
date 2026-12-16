@@ -19,7 +19,7 @@ PRE_MIGRATE_KEEP := 20
 PSQL := docker compose exec -T postgres psql -U kakeibo -v ON_ERROR_STOP=1
 
 # The local kakeibo database holds the owner's only copy of their real data.
-REAL_DB := $(findstring /kakeibo?,$(DATABASE_URL))
+REAL_DB := $(filter %/kakeibo,$(firstword $(subst ?, ,$(DATABASE_URL))))
 
 dev: db-up demo-db migrate
 	@if [ "$(DEMO_MODE)" = "true" ]; then cd server && DATABASE_URL="$(DATABASE_URL)" go run ./cmd/seed; fi
