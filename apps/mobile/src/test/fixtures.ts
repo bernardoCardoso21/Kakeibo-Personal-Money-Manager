@@ -35,3 +35,58 @@ export function dashboard(
     ...overrides,
   };
 }
+
+export function category(
+  id: string,
+  name: string,
+  sortOrder: number,
+  extra: Partial<Schemas['Category']> = {},
+): Schemas['Category'] {
+  return {
+    id,
+    name,
+    kind: 'expense',
+    color: '#16a34a',
+    icon: 'tag',
+    isSystem: false,
+    sortOrder,
+    ...extra,
+  };
+}
+
+export function source(
+  id: string,
+  name: string,
+  extra: Partial<Schemas['Source']> = {},
+): Schemas['Source'] {
+  return {
+    id,
+    name,
+    kind: 'bank',
+    openingBalance: eur(0),
+    balance: eur(0),
+    color: '#000000',
+    icon: 'landmark',
+    createdAt: '2026-12-01T00:00:00Z',
+    updatedAt: '2026-12-01T00:00:00Z',
+    ...extra,
+  };
+}
+
+export function transaction(
+  id: string,
+  extra: Partial<Schemas['Transaction']> = {},
+): Schemas['Transaction'] {
+  return {
+    id,
+    type: 'expense',
+    amount: eur(1000),
+    date: '2026-12-15',
+    sourceId: 's1',
+    categoryId: 'food',
+    addsToBudget: false,
+    createdAt: '2026-12-15T10:00:00Z',
+    updatedAt: '2026-12-15T10:00:00Z',
+    ...extra,
+  };
+}

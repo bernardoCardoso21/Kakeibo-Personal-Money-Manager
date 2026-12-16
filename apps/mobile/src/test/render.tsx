@@ -7,7 +7,12 @@ import type { ReactElement } from 'react';
 export type Route = (request: Request) => unknown | Promise<unknown>;
 
 export interface FakeApi {
-  calls: Array<{ method: string; path: string; body: unknown }>;
+  calls: Array<{
+    method: string;
+    path: string;
+    query: Record<string, string>;
+    body: unknown;
+  }>;
 }
 
 const json = (status: number, body: unknown) =>
@@ -19,11 +24,12 @@ const json = (status: number, body: unknown) =>
 export function fakeFetch(routes: Record<string, Route>, api: FakeApi) {
   return async (input: RequestInfo | URL, init?: RequestInit) => {
     const request = input instanceof Request ? input : new Request(input, init);
-    const { pathname } = new URL(request.url);
+    const { pathname, searchParams } = new URL(request.url);
     const text = await request.clone().text();
     api.calls.push({
       method: request.method,
       path: pathname,
+      query: Object.fromEntries(searchParams),
       body: text ? JSON.parse(text) : undefined,
     });
     const route = routes[`${request.method} ${pathname}`];
