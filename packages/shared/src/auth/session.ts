@@ -8,6 +8,13 @@ import { unwrap } from '../hooks/api';
 export type User = Schemas['User'];
 export type ClientKind = Schemas['ClientKind'];
 
+export class SessionUnavailableError extends Error {
+  constructor() {
+    super('The server could not be reached to restore the session');
+    this.name = 'SessionUnavailableError';
+  }
+}
+
 export interface TokenStore {
   get(): Promise<string | null>;
   set(token: string): Promise<void>;
@@ -52,6 +59,7 @@ export function createSession({
   }
 
   async function keep(token: Schemas['TokenResponse']) {
+    refreshRejected = false;
     accessToken = token.accessToken;
     if (tokenStore && token.refreshToken)
       await tokenStore.set(token.refreshToken);
@@ -77,7 +85,6 @@ export function createSession({
           return null;
         }
         if (!response.ok) return null;
-        refreshRejected = false;
         await keep((await response.json()) as Schemas['TokenResponse']);
         return accessToken ?? null;
       } catch {
@@ -135,15 +142,25 @@ export function createSession({
       }
     },
     bootstrap() {
-      bootstrapping ??= (async () => {
-        if (!(await refresh())) return null;
+      if (bootstrapping) return bootstrapping;
+      const run = (async () => {
+        if (!(await refresh())) {
+          // A stored token the server never got to judge: offline, not signed out.
+          if (tokenStore && !refreshRejected && (await tokenStore.get()))
+            throw new SessionUnavailableError();
+          return null;
+        }
         try {
           return await loadUser();
         } catch {
           return null;
         }
       })();
-      return bootstrapping;
+      bootstrapping = run;
+      run.catch(() => {
+        if (bootstrapping === run) bootstrapping = null;
+      });
+      return run;
     },
     onExpired(listener) {
       expiredListeners.add(listener);

@@ -10,7 +10,7 @@ import {
   useUpdateTransaction,
 } from '@kakeibo/shared';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { ErrorState, Loading } from '@/components/ui';
 import { errorMessage } from '@/lib/errors';
@@ -69,6 +69,7 @@ export function QuickAddForm({
   const [date, setDate] = useState(transaction?.date ?? today);
   const [note, setNote] = useState(transaction?.note ?? '');
   const [formError, setFormError] = useState<string | null>(null);
+  const inFlight = useRef(false);
 
   const loadError = categories.error ?? sources.error;
   if (loadError) {
@@ -93,7 +94,8 @@ export function QuickAddForm({
   const saving = create.isPending || update.isPending;
 
   async function save() {
-    if (!draft) return;
+    if (!draft || inFlight.current) return;
+    inFlight.current = true;
     setFormError(null);
     try {
       if (transaction) {
@@ -111,6 +113,8 @@ export function QuickAddForm({
       onSaved();
     } catch (error) {
       setFormError(errorMessage(error));
+    } finally {
+      inFlight.current = false;
     }
   }
 

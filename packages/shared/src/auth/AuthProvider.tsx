@@ -8,15 +8,17 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import type { Session, User } from './session';
+import { SessionUnavailableError, type Session, type User } from './session';
 
-export type AuthStatus = 'loading' | 'authenticated' | 'unauthenticated';
+export type AuthStatus =
+  'loading' | 'authenticated' | 'unauthenticated' | 'offline';
 
 export interface AuthState {
   status: AuthStatus;
   user: User | null;
   login(email: string, password: string): Promise<void>;
   logout(): Promise<void>;
+  retry(): Promise<void>;
 }
 
 const AuthContext = createContext<AuthState | null>(null);
@@ -32,13 +34,29 @@ export function AuthProvider({
   const [status, setStatus] = useState<AuthStatus>('loading');
   const [user, setUser] = useState<User | null>(null);
 
+  const restore = useCallback(
+    async (isActive: () => boolean = () => true) => {
+      try {
+        const restored = await session.bootstrap();
+        if (!isActive()) return;
+        setUser(restored);
+        setStatus(restored ? 'authenticated' : 'unauthenticated');
+      } catch (error) {
+        if (!isActive()) return;
+        setUser(null);
+        setStatus(
+          error instanceof SessionUnavailableError
+            ? 'offline'
+            : 'unauthenticated',
+        );
+      }
+    },
+    [session],
+  );
+
   useEffect(() => {
     let active = true;
-    session.bootstrap().then((restored) => {
-      if (!active) return;
-      setUser(restored);
-      setStatus(restored ? 'authenticated' : 'unauthenticated');
-    });
+    void restore(() => active);
     const off = session.onExpired(() => {
       queryClient.clear();
       setUser(null);
@@ -48,7 +66,9 @@ export function AuthProvider({
       active = false;
       off();
     };
-  }, [session, queryClient]);
+  }, [session, queryClient, restore]);
+
+  const retry = useCallback(() => restore(), [restore]);
 
   const login = useCallback(
     async (email: string, password: string) => {
@@ -70,8 +90,8 @@ export function AuthProvider({
   }, [session, queryClient]);
 
   const value = useMemo(
-    () => ({ status, user, login, logout }),
-    [status, user, login, logout],
+    () => ({ status, user, login, logout, retry }),
+    [status, user, login, logout, retry],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

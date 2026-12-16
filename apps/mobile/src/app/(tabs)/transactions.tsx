@@ -1,10 +1,9 @@
-import { todayLocal } from '@kakeibo/shared';
 import { router } from 'expo-router';
-import { useState } from 'react';
 import { TransactionsList } from '@/features/transactions/TransactionsList';
+import { useToday } from '@/lib/useToday';
 
 export default function TransactionsTab() {
-  const [today] = useState(() => todayLocal());
+  const today = useToday();
   return (
     <TransactionsList
       today={today}
