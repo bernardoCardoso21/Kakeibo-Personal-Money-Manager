@@ -306,4 +306,44 @@ describe('TransactionDrawer defaults for a new entry', () => {
     await screen.findByRole('option', { name: 'Bank 1' });
     expect(screen.getByLabelText('Source')).toHaveValue('');
   });
+
+  it('saves with Enter from the amount once source and category are filled in', async () => {
+    await saveExpense('Bank 2');
+    let posted = false;
+    server.use(
+      http.post(`${API}/transactions`, () => {
+        posted = true;
+        return HttpResponse.json({ id: 't' }, { status: 201 });
+      }),
+    );
+    const onOpenChange = vi.fn();
+    renderWithApi(<TransactionDrawer open onOpenChange={onOpenChange} />);
+    await ready();
+    await waitFor(() =>
+      expect(screen.getByLabelText('Category')).toHaveValue(food.id),
+    );
+    await userEvent.type(screen.getByLabelText('Amount'), '2,00{Enter}');
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+    expect(posted).toBe(true);
+  });
+
+  it('ignores a remembered category that is no longer listed', async () => {
+    await saveExpense('Bank 2');
+    server.use(
+      http.get(`${API}/categories`, () =>
+        HttpResponse.json({
+          items: [
+            {
+              ...food,
+              id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+              name: 'Groceries',
+            },
+          ],
+        }),
+      ),
+    );
+    renderWithApi(<TransactionDrawer open onOpenChange={() => {}} />);
+    await screen.findByRole('option', { name: 'Groceries' });
+    expect(screen.getByLabelText('Category')).toHaveValue('');
+  });
 });
