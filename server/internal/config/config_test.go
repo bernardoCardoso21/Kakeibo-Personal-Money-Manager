@@ -18,6 +18,7 @@ func setBase(t *testing.T) {
 	t.Setenv("OWNER_EMAIL", "")
 	t.Setenv("OWNER_PASSWORD", "")
 	t.Setenv("JOB_SECRET", "")
+	t.Setenv("DEMO_MODE", "")
 }
 
 func TestLoadDefaults(t *testing.T) {
@@ -91,5 +92,31 @@ func TestLoadJobSecret(t *testing.T) {
 	}
 	if string(cfg.JobSecret) != goodSecret {
 		t.Errorf("JobSecret = %q", cfg.JobSecret)
+	}
+}
+
+func TestLoadDemoModeIgnoresOwnerBootstrap(t *testing.T) {
+	setBase(t)
+	t.Setenv("OWNER_EMAIL", "owner@example.com")
+	t.Setenv("OWNER_PASSWORD", "pw")
+	cfg, err := config.Load()
+	if err != nil || cfg.DemoMode || cfg.OwnerEmail == "" {
+		t.Fatalf("normal mode: demo=%v owner=%q err=%v", cfg.DemoMode, cfg.OwnerEmail, err)
+	}
+	t.Setenv("DEMO_MODE", "true")
+	cfg, err = config.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !cfg.DemoMode || cfg.OwnerEmail != "" || cfg.OwnerPassword != "" {
+		t.Fatalf("demo mode: demo=%v owner=%q/%q, want owner credentials dropped", cfg.DemoMode, cfg.OwnerEmail, cfg.OwnerPassword)
+	}
+}
+
+func TestLoadRejectsBadDemoMode(t *testing.T) {
+	setBase(t)
+	t.Setenv("DEMO_MODE", "sure")
+	if _, err := config.Load(); err == nil || !strings.Contains(err.Error(), "DEMO_MODE") {
+		t.Fatalf("err = %v, want mention of DEMO_MODE", err)
 	}
 }

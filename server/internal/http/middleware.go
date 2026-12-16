@@ -25,6 +25,8 @@ var publicPaths = map[string]bool{
 	"/auth/login":   true,
 	"/auth/refresh": true,
 	"/auth/logout":  true,
+	"/auth/demo":    true,
+	"/config":       true,
 }
 
 type userKey struct{}
@@ -95,6 +97,37 @@ func limitLogin(l *auth.Limiter) func(nethttp.Handler) nethttp.Handler {
 			next.ServeHTTP(w, r)
 		})
 	}
+}
+
+// limitDemo throttles a public demo: POST /auth/demo on its own budget, and every other write
+// (outside /auth and the job endpoint) on a shared per-client budget. Reads are never limited.
+func limitDemo(logins, writes *auth.Limiter) func(nethttp.Handler) nethttp.Handler {
+	return func(next nethttp.Handler) nethttp.Handler {
+		return nethttp.HandlerFunc(func(w nethttp.ResponseWriter, r *nethttp.Request) {
+			var l *auth.Limiter
+			switch {
+			case r.Method == nethttp.MethodPost && r.URL.Path == "/auth/demo":
+				l = logins
+			case isWrite(r.Method) && !strings.HasPrefix(r.URL.Path, "/auth/") && r.URL.Path != jobPath:
+				l = writes
+			}
+			if l != nil {
+				if ok, retry := l.Allow(clientIP(r)); !ok {
+					writeTooManyRequests(w, retry)
+					return
+				}
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
+}
+
+func isWrite(method string) bool {
+	switch method {
+	case nethttp.MethodPost, nethttp.MethodPut, nethttp.MethodPatch, nethttp.MethodDelete:
+		return true
+	}
+	return false
 }
 
 // clientIP trusts Fly-Client-IP (set by the Fly.io proxy) and otherwise uses the TCP peer.

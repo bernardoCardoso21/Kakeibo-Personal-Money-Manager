@@ -19,6 +19,7 @@ type Config struct {
 	Location      *time.Location
 	CookieSecure  bool
 	JobSecret     []byte
+	DemoMode      bool
 }
 
 func Load() (Config, error) {

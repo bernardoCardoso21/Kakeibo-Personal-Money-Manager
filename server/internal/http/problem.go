@@ -42,7 +42,7 @@ func writeUnauthorized(w nethttp.ResponseWriter) {
 func writeTooManyRequests(w nethttp.ResponseWriter, retryAfter time.Duration) {
 	secs := int((retryAfter + time.Second - 1) / time.Second)
 	w.Header().Set("Retry-After", strconv.Itoa(max(secs, 1)))
-	writeProblem(w, nethttp.StatusTooManyRequests, "Too many login attempts; try again later.")
+	writeProblem(w, nethttp.StatusTooManyRequests, "Too many requests; try again later.")
 }
 
 // requestError handles undecodable bodies and parameters.

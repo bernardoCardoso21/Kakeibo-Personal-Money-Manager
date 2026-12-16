@@ -51,6 +51,12 @@ func (o *Options) setDefaults() error {
 	if o.LoginWindow == 0 {
 		o.LoginWindow = time.Minute
 	}
+	if o.WriteLimit == 0 {
+		o.WriteLimit = 60
+	}
+	if o.DemoLoginLimit == 0 {
+		o.DemoLoginLimit = 10
+	}
 	if o.ExpectedIncome == nil {
 		o.ExpectedIncome = service.RecurringIncome{}
 	}
@@ -65,7 +71,7 @@ func New(pool *pgxpool.Pool, opts Options) (http.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
-	return apphttp.NewRouter(apphttp.Deps{
+	deps := apphttp.Deps{
 		API: &apphttp.API{
 			Auth:         service.NewAuth(pool, tokens, opts.RefreshTTL, opts.Now),
 			Sources:      service.NewSources(pool, opts.Now, opts.Location),
@@ -75,10 +81,16 @@ func New(pool *pgxpool.Pool, opts Options) (http.Handler, error) {
 			Recurring:    service.NewRecurring(pool, opts.Now, opts.Location),
 			Goals:        service.NewGoals(pool, opts.Now, opts.Location),
 			CookieSecure: opts.CookieSecure,
+			DemoMode:     opts.DemoMode,
 		},
 		Tokens:    tokens,
 		Login:     auth.NewLimiter(opts.LoginLimit, opts.LoginWindow, opts.Now),
 		JobSecret: opts.JobSecret,
 		Ready:     pool.Ping,
-	}), nil
+	}
+	if opts.DemoMode {
+		deps.DemoLogins = auth.NewLimiter(opts.DemoLoginLimit, opts.LoginWindow, opts.Now)
+		deps.DemoWrites = auth.NewLimiter(opts.WriteLimit, opts.LoginWindow, opts.Now)
+	}
+	return apphttp.NewRouter(deps), nil
 }

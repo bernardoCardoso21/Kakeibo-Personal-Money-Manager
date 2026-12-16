@@ -23,6 +23,7 @@ type API struct {
 	Recurring    *service.Recurring
 	Goals        *service.Goals
 	CookieSecure bool
+	DemoMode     bool
 }
 
 func (a *API) Login(ctx context.Context, req gen.LoginRequestObject) (gen.LoginResponseObject, error) {
@@ -40,7 +41,23 @@ func (a *API) Login(ctx context.Context, req gen.LoginRequestObject) (gen.LoginR
 }
 
 func (a *API) DemoLogin(ctx context.Context, req gen.DemoLoginRequestObject) (gen.DemoLoginResponseObject, error) {
-	return nil, errNotImplemented
+	if !a.DemoMode {
+		return nil, service.ErrNotFound
+	}
+	var client *gen.ClientKind
+	if req.Body != nil {
+		client = req.Body.Client
+	}
+	mobile, err := isMobile(client)
+	if err != nil {
+		return nil, err
+	}
+	s, err := a.Auth.DemoLogin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	body, cookie := a.tokenResponse(s, mobile)
+	return gen.DemoLogin200JSONResponse{Body: body, Headers: gen.DemoLogin200ResponseHeaders{SetCookie: cookie}}, nil
 }
 
 func (a *API) RefreshToken(ctx context.Context, req gen.RefreshTokenRequestObject) (gen.RefreshTokenResponseObject, error) {

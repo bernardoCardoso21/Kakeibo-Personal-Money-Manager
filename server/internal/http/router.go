@@ -17,6 +17,9 @@ type Deps struct {
 	API    *API
 	Tokens *auth.TokenIssuer
 	Login  *auth.Limiter
+	// DemoLogins and DemoWrites throttle a public demo; nil means unlimited.
+	DemoLogins *auth.Limiter
+	DemoWrites *auth.Limiter
 	// JobSecret authenticates POST /internal/jobs/recurring:run; empty disables it.
 	JobSecret []byte
 	// Ready reports whether dependencies (the database) are reachable; nil means always ready.
@@ -40,11 +43,15 @@ func NewRouter(d Deps) nethttp.Handler {
 	if d.Login != nil {
 		r.Use(limitLogin(d.Login))
 	}
+	if d.DemoLogins != nil && d.DemoWrites != nil {
+		r.Use(limitDemo(d.DemoLogins, d.DemoWrites))
+	}
 	if d.API != nil {
 		r.Use(clearCookieOnLogout(d.API.CookieSecure))
 	}
 	r.Get("/healthz", healthz)
 	r.Get("/readyz", readyz(d.Ready))
+	r.Get("/config", clientConfig(d.API != nil && d.API.DemoMode))
 	r.Get("/openapi.yaml", openAPIDocument)
 	r.Get("/docs", docs)
 
@@ -59,6 +66,13 @@ func NewRouter(d Deps) nethttp.Handler {
 
 func healthz(w nethttp.ResponseWriter, _ *nethttp.Request) {
 	writeStatus(w, nethttp.StatusOK, "ok")
+}
+
+func clientConfig(demoMode bool) nethttp.HandlerFunc {
+	return func(w nethttp.ResponseWriter, _ *nethttp.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]bool{"demoMode": demoMode})
+	}
 }
 
 func readyz(ready func(context.Context) error) nethttp.HandlerFunc {
