@@ -118,7 +118,7 @@ Status legend: `⬜ Not started` · `🟡 In progress` · `✅ Done` · `⛔ Blo
 | 6 | Savings goals | ✅ Done | 2026-12-14 | ADR-0008 |
 | 7 | Web app — foundation & CRUD screens | ✅ Done | 2026-12-14 | ADR-0009; browser review done in Phase 8 |
 | 8 | Web app — dashboard, reports & charts | ✅ Done | 2026-12-15 | ADR-0010 |
-| 9 | Mobile app — foundation & quick-add | 🟡 In progress | 2026-12-16 | |
+| 9 | Mobile app — foundation & quick-add | ✅ Done | 2026-12-16 | ADR-0011; device check pending (§9) |
 | 10 | Mobile app — feature parity | ⬜ Not started | — | |
 | 11 | Demo mode & seed data | ⬜ Not started | — | |
 | 12 | Deployment, IaC & CI/CD | ⬜ Not started | — | |
@@ -964,7 +964,12 @@ GET    /healthz   GET /readyz   GET /docs   GET /openapi.yaml
 - **Before closing:** Test on a real device via Expo Go before `/finish-phase`.
 
 **Session log**
-- _Date:_ · _Done:_ · _Decisions:_ · _Deviations:_ · _Follow-ups:_
+- _Date:_ 2026-12-16
+- _Done:_ Expo SDK 58 app in `apps/mobile` (Expo Router, NativeWind, TS strict, jest-expo + RNTL). `createSession` and `AuthProvider` moved to `packages/shared` with a `client` kind and a `TokenStore`; mobile keeps the refresh token in SecureStore and the access token in memory. Login, a signed-in route guard over every screen but Login, and an offline screen with Retry when a stored session can't reach the API. Tabs Home (safe-to-spend, month spent, net worth), Transactions, a centre Add button, Budgets (read-only month status) and More (account, API URL, logout). Quick-add: keypad first, category chips ranked by use in the last 90 days, last-used active source, today in Europe/Lisbon, ‹ › day stepper, optional note; a new expense is the amount plus two taps (chip, Save), and Save ignores a second tap in flight. The same form edits an expense. Transactions list grouped by day with pull-to-refresh, infinite scroll, swipe (and accessibility actions) to edit or delete, and an 8-second Undo. 71 mobile tests, 136 shared; `make test lint` green; `make gen` shows no drift; `expo export --platform android` bundles and expo-doctor passes 20/20.
+- _Verification:_ against a fresh API, a curl run of the mobile flow showed the refresh token in the body, rotation, a 401 on reusing the old token, and an expense created with the mobile token listed for a web login. **Not run on a device or emulator in this session** (no Android SDK on the machine); the owner chose to close the phase with that check as a follow-up.
+- _Decisions:_ see §8 rows dated 2026-12-16 and ADR-0011: shared session with a token store; ranking and default source from recent expenses on the device; React pinned to 19.3.0 workspace-wide (`pnpm.overrides`); offline start-up shows Retry instead of Login.
+- _Deviations:_ Edit on mobile covers expenses only; incomes, transfers and adjustments can be deleted (editing them is Phase 10). Undo re-creates the transaction with a new id, as on web (ADR-0009); adjustments can't be restored. Jest renders the swipe wrapper inert (Reanimated 4 / Gesture Handler 3 need native runtimes), so the gesture is checked on device only. Typed routes are off. `make gen` needs `MSYS_NO_PATHCONV=1` under Git Bash on Windows (the sqlc `docker run -w /src` path gets rewritten).
+- _Follow-ups:_ added to §9 (device check, review minors, missing tests).
 
 ---
 
@@ -1203,3 +1208,10 @@ Each one is a single-session phase. Add it to the tracker when you pick it up.
 - [ ] Check the Recharts daily chart renders bars and the budget line (Playwright screenshot or DOM check; jsdom draws nothing).
 - [ ] E2E: assert `income-remaining` and `allocated` on the dashboard, cover the safe-to-spend clamp and "spent on other days" terms (§4.3), and take "today" from the server so a run across Lisbon midnight or a month end does not fail.
 - [ ] Web tests for resuming a rule successfully, the "Ended" and "Reached" badges, and opening the create/edit dialogs from the Recurring and Goals pages.
+- [ ] Phase 9 device check: run the app in Expo Go and on an Android emulator against `make dev`, sign in, add an expense and see it on web after refresh; check swipe, SecureStore persistence across restarts, the offline screen, and `todayLocal` under Hermes (Phase 9 closed without it, ADR-0011).
+- [ ] Mobile: a logout during an in-flight refresh can write a server-revoked token back to SecureStore; a failed SecureStore write after rotation goes unnoticed and later ends in a logout.
+- [ ] Mobile: Undo can be double-tapped; Undo is offered when the category or source is archived (restore gets 409); edit mode shows no checked chip for an archived category or source, and an archived source fails on save without saying why up front; no message when Save is impossible (no active sources or expense categories).
+- [ ] Mobile: the quick-add form keeps its default date if left open past Lisbon midnight.
+- [ ] Mobile tests: pull-to-refresh and `fetchNextPage` on the transactions list, the tab bar (order, centre Add opens `/add`), and the swipe buttons (they also need `role` and accessibility labels).
+- [ ] Remove the unused `zod` dependency from `apps/mobile`; note in ADR-0011 that the React override moves with Expo's supported React version.
+- [ ] Before an EAS release build: the API URL must be HTTPS (Android blocks cleartext in release builds).
