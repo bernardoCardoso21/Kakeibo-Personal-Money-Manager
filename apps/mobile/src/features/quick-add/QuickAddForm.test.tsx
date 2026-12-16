@@ -201,4 +201,26 @@ describe('QuickAddForm', () => {
       note: null,
     });
   });
+
+  it('saves once when Save is tapped twice quickly', async () => {
+    const { api } = await renderWithApi(
+      <QuickAddForm today={today} onSaved={jest.fn()} />,
+      routes({
+        'POST /transactions': () =>
+          new Promise((resolve) =>
+            setTimeout(() => resolve(new Response('{}', { status: 201 })), 50),
+          ),
+      }),
+    );
+    await screen.findByRole('radio', { name: 'Fun' });
+    await type(['5']);
+    await fireEvent.press(screen.getByRole('radio', { name: 'Fun' }));
+    const save = screen.getByRole('button', { name: 'Save expense' });
+    await Promise.all([fireEvent.press(save), fireEvent.press(save)]);
+    await waitFor(() =>
+      expect(api.calls.filter((c) => c.method === 'POST')).toHaveLength(1),
+    );
+    await new Promise((r) => setTimeout(r, 100));
+    expect(api.calls.filter((c) => c.method === 'POST')).toHaveLength(1);
+  });
 });

@@ -1,7 +1,11 @@
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { createSession, type TokenStore } from './session';
+import {
+  createSession,
+  SessionUnavailableError,
+  type TokenStore,
+} from './session';
 
 const API = 'http://api.test';
 const server = setupServer();
@@ -291,7 +295,7 @@ describe('createSession (mobile)', () => {
     expect(store.value()).toBeNull();
   });
 
-  it('keeps the stored token when the refresh fails for another reason', async () => {
+  it('reports the API as unreachable at bootstrap and keeps the stored token', async () => {
     server.use(
       http.post(
         `${API}/auth/refresh`,
@@ -304,8 +308,32 @@ describe('createSession (mobile)', () => {
       client: 'mobile',
       tokenStore: store,
     });
-    expect(await session.bootstrap()).toBeNull();
+    await expect(session.bootstrap()).rejects.toBeInstanceOf(
+      SessionUnavailableError,
+    );
     expect(store.value()).toBe('r1');
+  });
+
+  it('bootstraps again after the API was unreachable', async () => {
+    let up = false;
+    server.use(
+      http.post(`${API}/auth/refresh`, () =>
+        up
+          ? HttpResponse.json(mobileToken('t2', 'r2'))
+          : new HttpResponse(null, { status: 503 }),
+      ),
+      http.get(`${API}/me`, () => HttpResponse.json(me)),
+    );
+    const session = createSession({
+      baseUrl: API,
+      client: 'mobile',
+      tokenStore: memoryStore('r1'),
+    });
+    await expect(session.bootstrap()).rejects.toBeInstanceOf(
+      SessionUnavailableError,
+    );
+    up = true;
+    expect((await session.bootstrap())?.id).toBe('u1');
   });
 
   it('logout sends the stored token and clears it even when the API fails', async () => {
@@ -325,5 +353,35 @@ describe('createSession (mobile)', () => {
     await session.logout();
     expect(body).toEqual({ client: 'mobile', refreshToken: 'r1' });
     expect(store.value()).toBeNull();
+  });
+
+  it('does not end a new login when a later refresh fails for another reason', async () => {
+    let refreshStatus = 401;
+    server.use(
+      http.post(`${API}/auth/refresh`, () =>
+        refreshStatus === 401
+          ? problem(401, 'revoked')
+          : new HttpResponse(null, { status: 503 }),
+      ),
+      http.post(`${API}/auth/login`, () =>
+        HttpResponse.json(mobileToken('t1', 'r1')),
+      ),
+      http.get(`${API}/me`, () => HttpResponse.json(me)),
+      http.get(`${API}/sources`, () => problem(401, 'expired')),
+    );
+    const session = createSession({
+      baseUrl: API,
+      client: 'mobile',
+      tokenStore: memoryStore('r0'),
+    });
+    const expired = vi.fn();
+    session.onExpired(expired);
+    await session.client.GET('/sources');
+    expect(expired).toHaveBeenCalledTimes(1);
+
+    await session.login('a@b.pt', 'pw');
+    refreshStatus = 503;
+    await session.client.GET('/sources');
+    expect(expired).toHaveBeenCalledTimes(1);
   });
 });
