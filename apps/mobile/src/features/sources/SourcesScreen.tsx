@@ -9,7 +9,10 @@ import {
   useArchiveSource,
   useCreateSource,
   useCreateTransfer,
+  centsToInput,
   useSources,
+  useUnarchiveSource,
+  useUpdateSource,
 } from '@kakeibo/shared';
 import { useState } from 'react';
 import { RefreshControl, ScrollView, Text, View } from 'react-native';
@@ -23,6 +26,7 @@ type Source = Schemas['Source'];
 type Mode =
   | { type: 'list' }
   | { type: 'create' }
+  | { type: 'edit'; source: Source }
   | { type: 'transfer' }
   | { type: 'reconcile'; source: Source };
 
@@ -35,8 +39,10 @@ const KINDS = [
 ] as const;
 
 export function SourcesScreen({ today }: { today: string }) {
-  const sources = useSources();
+  const [showArchived, setShowArchived] = useState(false);
+  const sources = useSources({ includeArchived: showArchived });
   const archive = useArchiveSource();
+  const unarchive = useUnarchiveSource();
   const [mode, setMode] = useState<Mode>({ type: 'list' });
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -52,12 +58,16 @@ export function SourcesScreen({ today }: { today: string }) {
   const back = () => setMode({ type: 'list' });
 
   if (mode.type === 'create') return <SourceForm onDone={back} />;
+  if (mode.type === 'edit')
+    return <SourceForm source={mode.source} onDone={back} />;
   if (mode.type === 'transfer')
     return <TransferForm sources={items} today={today} onDone={back} />;
   if (mode.type === 'reconcile')
     return <ReconcileForm source={mode.source} today={today} onDone={back} />;
 
-  const total = items.reduce((sum, s) => sum + s.balance.amountCents, 0);
+  const total = items
+    .filter((s) => !s.archivedAt)
+    .reduce((sum, s) => sum + s.balance.amountCents, 0);
 
   return (
     <ScrollView
@@ -90,6 +100,11 @@ export function SourcesScreen({ today }: { today: string }) {
           />
         </View>
       </View>
+      <Button
+        label={showArchived ? 'Hide archived' : 'Show archived'}
+        variant="secondary"
+        onPress={() => setShowArchived((v) => !v)}
+      />
       <FormError message={actionError} />
       {items.map((s) => (
         <Card key={s.id}>
@@ -102,29 +117,57 @@ export function SourcesScreen({ today }: { today: string }) {
             </Text>
           </View>
           <View className="flex-row gap-2 pt-2">
-            <View className="flex-1">
-              <Button
-                label="Reconcile"
-                accessibilityLabel={`Reconcile ${s.name}`}
-                variant="secondary"
-                onPress={() => setMode({ type: 'reconcile', source: s })}
-              />
-            </View>
-            <View className="flex-1">
-              <Button
-                label="Archive"
-                accessibilityLabel={`Archive ${s.name}`}
-                variant="danger"
-                onPress={async () => {
-                  setActionError(null);
-                  try {
-                    await archive.mutateAsync(s.id);
-                  } catch (error) {
-                    setActionError(errorMessage(error));
-                  }
-                }}
-              />
-            </View>
+            {s.archivedAt ? (
+              <View className="flex-1">
+                <Button
+                  label="Restore"
+                  accessibilityLabel={`Restore ${s.name}`}
+                  variant="secondary"
+                  onPress={async () => {
+                    setActionError(null);
+                    try {
+                      await unarchive.mutateAsync(s.id);
+                    } catch (error) {
+                      setActionError(errorMessage(error));
+                    }
+                  }}
+                />
+              </View>
+            ) : (
+              <>
+                <View className="flex-1">
+                  <Button
+                    label="Edit"
+                    accessibilityLabel={`Edit ${s.name}`}
+                    variant="secondary"
+                    onPress={() => setMode({ type: 'edit', source: s })}
+                  />
+                </View>
+                <View className="flex-1">
+                  <Button
+                    label="Reconcile"
+                    accessibilityLabel={`Reconcile ${s.name}`}
+                    variant="secondary"
+                    onPress={() => setMode({ type: 'reconcile', source: s })}
+                  />
+                </View>
+                <View className="flex-1">
+                  <Button
+                    label="Archive"
+                    accessibilityLabel={`Archive ${s.name}`}
+                    variant="danger"
+                    onPress={async () => {
+                      setActionError(null);
+                      try {
+                        await archive.mutateAsync(s.id);
+                      } catch (error) {
+                        setActionError(errorMessage(error));
+                      }
+                    }}
+                  />
+                </View>
+              </>
+            )}
           </View>
         </Card>
       ))}
@@ -132,11 +175,22 @@ export function SourcesScreen({ today }: { today: string }) {
   );
 }
 
-function SourceForm({ onDone }: { onDone: () => void }) {
+function SourceForm({
+  source,
+  onDone,
+}: {
+  source?: Source;
+  onDone: () => void;
+}) {
   const create = useCreateSource();
-  const [name, setName] = useState('');
-  const [kind, setKind] = useState<(typeof KINDS)[number]['value']>('bank');
-  const [openingBalance, setOpeningBalance] = useState('');
+  const update = useUpdateSource();
+  const [name, setName] = useState(source?.name ?? '');
+  const [kind, setKind] = useState<(typeof KINDS)[number]['value']>(
+    source?.kind ?? 'bank',
+  );
+  const [openingBalance, setOpeningBalance] = useState(
+    source ? centsToInput(source.openingBalance.amountCents) : '',
+  );
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -146,11 +200,13 @@ function SourceForm({ onDone }: { onDone: () => void }) {
     setErrors({});
     setFormError(null);
     try {
-      await create.mutateAsync({
+      const body = {
         name: parsed.data.name,
         kind: parsed.data.kind,
         openingBalance: money(parsed.data.openingBalanceCents),
-      });
+      };
+      if (source) await update.mutateAsync({ id: source.id, ...body });
+      else await create.mutateAsync(body);
       savedHaptic();
       onDone();
     } catch (error) {
@@ -159,7 +215,7 @@ function SourceForm({ onDone }: { onDone: () => void }) {
   }
 
   return (
-    <FormShell title="New source" onCancel={onDone}>
+    <FormShell title={source ? 'Edit source' : 'New source'} onCancel={onDone}>
       <Field
         label="Name"
         value={name}
@@ -184,7 +240,7 @@ function SourceForm({ onDone }: { onDone: () => void }) {
       <Button
         label="Save"
         accessibilityLabel="Save source"
-        disabled={create.isPending}
+        disabled={create.isPending || update.isPending}
         onPress={() => void save()}
       />
     </FormShell>
@@ -204,6 +260,7 @@ function TransferForm({
   const [fromSourceId, setFrom] = useState('');
   const [toSourceId, setTo] = useState('');
   const [amount, setAmount] = useState('');
+  const [note, setNote] = useState('');
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const options = sources.map((s) => ({ value: s.id, label: s.name }));
@@ -214,6 +271,7 @@ function TransferForm({
       toSourceId,
       amount,
       date: today,
+      note,
     });
     if (parsed.errors) return setErrors(parsed.errors);
     setErrors({});
@@ -258,6 +316,7 @@ function TransferForm({
         keyboardType="decimal-pad"
         error={errors.amount}
       />
+      <Field label="Note" value={note} onChangeText={setNote} />
       <FormError message={formError} />
       <Button
         label="Save"

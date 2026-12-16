@@ -7,7 +7,9 @@ import {
   useCreateContribution,
   useCreateGoal,
   useDeleteGoal,
+  centsToInput,
   useGoals,
+  useUpdateGoal,
 } from '@kakeibo/shared';
 import { useState } from 'react';
 import { RefreshControl, ScrollView, Text, View } from 'react-native';
@@ -19,11 +21,15 @@ import { parseForm, type FieldErrors } from '@/lib/forms';
 
 type Goal = Schemas['Goal'];
 type Mode =
-  { type: 'list' } | { type: 'create' } | { type: 'contribute'; goal: Goal };
+  | { type: 'list' }
+  | { type: 'create' }
+  | { type: 'edit'; goal: Goal }
+  | { type: 'contribute'; goal: Goal };
 
 export function GoalsScreen({ today }: { today: string }) {
   const goals = useGoals();
   const remove = useDeleteGoal();
+  const update = useUpdateGoal();
   const [mode, setMode] = useState<Mode>({ type: 'list' });
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -37,6 +43,7 @@ export function GoalsScreen({ today }: { today: string }) {
     );
   const back = () => setMode({ type: 'list' });
   if (mode.type === 'create') return <GoalForm onDone={back} />;
+  if (mode.type === 'edit') return <GoalForm goal={mode.goal} onDone={back} />;
   if (mode.type === 'contribute')
     return <ContributionForm goal={mode.goal} today={today} onDone={back} />;
 
@@ -102,6 +109,29 @@ export function GoalsScreen({ today }: { today: string }) {
             </View>
             <View className="flex-1">
               <Button
+                label="Edit"
+                accessibilityLabel={`Edit ${g.name}`}
+                variant="secondary"
+                onPress={() => setMode({ type: 'edit', goal: g })}
+              />
+            </View>
+            <View className="flex-1">
+              <Button
+                label="Archive"
+                accessibilityLabel={`Archive ${g.name}`}
+                variant="secondary"
+                onPress={async () => {
+                  setActionError(null);
+                  try {
+                    await update.mutateAsync({ id: g.id, archived: true });
+                  } catch (error) {
+                    setActionError(errorMessage(error));
+                  }
+                }}
+              />
+            </View>
+            <View className="flex-1">
+              <Button
                 label="Delete"
                 accessibilityLabel={`Delete ${g.name}`}
                 variant="danger"
@@ -122,11 +152,14 @@ export function GoalsScreen({ today }: { today: string }) {
   );
 }
 
-function GoalForm({ onDone }: { onDone: () => void }) {
+function GoalForm({ goal, onDone }: { goal?: Goal; onDone: () => void }) {
   const create = useCreateGoal();
-  const [name, setName] = useState('');
-  const [target, setTarget] = useState('');
-  const [deadline, setDeadline] = useState('');
+  const update = useUpdateGoal();
+  const [name, setName] = useState(goal?.name ?? '');
+  const [target, setTarget] = useState(
+    goal ? centsToInput(goal.target.amountCents) : '',
+  );
+  const [deadline, setDeadline] = useState(goal?.deadline ?? '');
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -136,11 +169,19 @@ function GoalForm({ onDone }: { onDone: () => void }) {
     setErrors({});
     setFormError(null);
     try {
-      await create.mutateAsync({
-        name: parsed.data.name,
-        target: money(parsed.data.targetCents),
-        deadline: parsed.data.deadline,
-      });
+      if (goal)
+        await update.mutateAsync({
+          id: goal.id,
+          name: parsed.data.name,
+          target: money(parsed.data.targetCents),
+          deadline: parsed.data.deadline ?? null,
+        });
+      else
+        await create.mutateAsync({
+          name: parsed.data.name,
+          target: money(parsed.data.targetCents),
+          deadline: parsed.data.deadline,
+        });
       savedHaptic();
       onDone();
     } catch (error) {
@@ -149,7 +190,7 @@ function GoalForm({ onDone }: { onDone: () => void }) {
   }
 
   return (
-    <FormShell title="New goal" onCancel={onDone}>
+    <FormShell title={goal ? 'Edit goal' : 'New goal'} onCancel={onDone}>
       <Field
         label="Name"
         value={name}
@@ -174,7 +215,7 @@ function GoalForm({ onDone }: { onDone: () => void }) {
       <Button
         label="Save"
         accessibilityLabel="Save goal"
-        disabled={create.isPending}
+        disabled={create.isPending || update.isPending}
         onPress={() => void save()}
       />
     </FormShell>
@@ -195,6 +236,7 @@ function ContributionForm({
     'contribute',
   );
   const [amount, setAmount] = useState('');
+  const [note, setNote] = useState('');
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -203,6 +245,7 @@ function ContributionForm({
       direction,
       amount,
       date: today,
+      note,
     });
     if (parsed.errors) return setErrors(parsed.errors);
     setErrors({});
@@ -239,6 +282,7 @@ function ContributionForm({
         keyboardType="decimal-pad"
         error={errors.amount}
       />
+      <Field label="Note" value={note} onChangeText={setNote} />
       <FormError message={formError} />
       <Button
         label="Save"
