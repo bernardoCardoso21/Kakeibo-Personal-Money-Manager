@@ -22,6 +22,7 @@ import {
 } from './ui/dialog';
 import { DemoBanner } from '@/features/demo/DemoBanner';
 import { QuickAddProvider } from '@/features/transactions/QuickAdd';
+import { MAIN_ID, SkipLink } from './SkipLink';
 import { ThemeToggle } from './ThemeToggle';
 
 const NAV = [
@@ -88,6 +89,7 @@ export function AppShell() {
 
   return (
     <div className="min-h-dvh md:grid md:grid-cols-[15rem_1fr]">
+      <SkipLink />
       <aside className="sticky top-0 hidden h-dvh flex-col justify-between gap-6 border-r bg-card p-4 md:flex">
         <div className="grid gap-6">
           <p className="px-3 text-lg font-semibold">Kakeibo</p>
@@ -120,7 +122,11 @@ export function AppShell() {
             </div>
           </SheetContent>
         </Dialog>
-        <main className="mx-auto w-full max-w-5xl flex-1 p-4 md:p-8">
+        <main
+          id={MAIN_ID}
+          tabIndex={-1}
+          className="mx-auto w-full max-w-5xl flex-1 p-4 outline-none md:p-8"
+        >
           <QuickAddProvider>
             <Outlet />
           </QuickAddProvider>

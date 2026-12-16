@@ -173,7 +173,7 @@ function Recent() {
         <CardTitle id="recent-title">Recent transactions</CardTitle>
         <Link
           to="/transactions"
-          className="text-sm font-medium text-primary underline-offset-4 hover:underline"
+          className="-my-1 inline-flex min-h-8 items-center px-2 text-sm font-medium text-primary underline-offset-4 hover:underline"
         >
           View all
         </Link>
