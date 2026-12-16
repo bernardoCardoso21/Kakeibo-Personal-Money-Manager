@@ -1,17 +1,41 @@
 import { Pressable, Text, View } from 'react-native';
 import { Card } from '@/components/ui';
 
+export type MoreRoute = '/sources' | '/budget';
+
+const LINKS: Array<[string, MoreRoute]> = [
+  ['Sources', '/sources'],
+  ['Budget', '/budget'],
+];
+
 export function MoreView({
   email,
   apiUrl,
   onLogout,
+  onOpen,
 }: {
   email: string;
   apiUrl: string;
   onLogout: () => void;
+  onOpen: (path: MoreRoute) => void;
 }) {
   return (
     <View className="gap-3 p-4">
+      <Card>
+        {LINKS.map(([label, path]) => (
+          <Pressable
+            key={path}
+            role="button"
+            accessibilityLabel={label}
+            onPress={() => onOpen(path)}
+            className="py-2 active:opacity-60"
+          >
+            <Text className="text-base text-zinc-900 dark:text-zinc-50">
+              {label}
+            </Text>
+          </Pressable>
+        ))}
+      </Card>
       <Card>
         <Text className="text-sm text-zinc-500">Signed in as</Text>
         <Text className="text-base text-zinc-900 dark:text-zinc-50">
