@@ -18,3 +18,6 @@ graphify-out/
 # Playwright
 apps/web/test-results/
 apps/web/playwright-report/
+
+# Local database backups (real data)
+backups/

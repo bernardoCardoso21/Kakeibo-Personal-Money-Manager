@@ -1086,8 +1086,8 @@ Until Phase 13 the local `kakeibo` database is the only copy of the owner's real
 **Goal:** the owner runs Kakeibo locally every day with their real data, and the web app's UI/UX is improved from that use. No deployment, no mobile work.
 
 **Tasks**
-- [ ] Local "daily use" setup: `make dev` + `pnpm --filter @kakeibo/web dev` start the private instance on the `kakeibo` database; the owner account comes from `OWNER_EMAIL` / `OWNER_PASSWORD` in the local `.env` (set by the owner; Claude can't read `.env*`). Document the start/stop steps in the README.
-- [ ] Protect the hand-entered data: a `make backup` target (`pg_dump` of `kakeibo` to a git-ignored `backups/` folder) and a `make restore` target; confirm no `make` target, test or script drops or truncates `kakeibo`.
+- [x] Local "daily use" setup: `make dev` + `pnpm --filter @kakeibo/web dev` start the private instance on the `kakeibo` database; the owner account comes from `OWNER_EMAIL` / `OWNER_PASSWORD` in the local `.env` (set by the owner; Claude can't read `.env*`). Document the start/stop steps in the README.
+- [x] Protect the hand-entered data: a `make backup` target (`pg_dump` of `kakeibo` to a git-ignored `backups/` folder) and a `make restore` target; confirm no `make` target, test or script drops or truncates `kakeibo`.
 - [ ] The owner populates the app by hand (sources, categories, budget, transactions, recurring rules, goals). Friction found while doing it is written down as a UI/UX issue list in this phase's Session log.
 - [ ] UI/UX review of every web screen (login, dashboard, transactions, sources, categories, budgets, reports, recurring, goals) at 1280 px and 390 px, light and dark: layout, hierarchy, empty states, loading and error states, form ergonomics, keyboard flow, WCAG AA (NFR-07).
 - [ ] Agree a prioritised list of improvements with the owner, then implement them (tests first for behaviour changes; visual-only changes are checked with screenshots).

@@ -4,7 +4,14 @@ ifeq ($(DEMO_MODE),true)
 DATABASE_URL := postgres://kakeibo:kakeibo@localhost:5432/kakeibo_demo?sslmode=disable
 endif
 
-.PHONY: demo-db dev test e2e lint lint-api gen db-up db-down migrate migrate-down check-fast
+.PHONY: demo-db dev test e2e lint lint-api gen db-up db-down migrate migrate-down check-fast backup pre-migrate-backup restore
+
+BACKUP_DIR := backups
+PRE_MIGRATE_KEEP := 20
+PSQL := docker compose exec -T postgres psql -U kakeibo -v ON_ERROR_STOP=1
+
+# The local kakeibo database holds the owner's only copy of their real data.
+REAL_DB := $(findstring /kakeibo?,$(DATABASE_URL))
 
 dev: db-up demo-db migrate
 	@if [ "$(DEMO_MODE)" = "true" ]; then cd server && DATABASE_URL="$(DATABASE_URL)" go run ./cmd/seed; fi
@@ -42,11 +49,24 @@ db-up:
 db-down:
 	docker compose down
 
-migrate:
+migrate: pre-migrate-backup
 	cd server && DATABASE_URL="$(DATABASE_URL)" go run ./cmd/migrate up
 
 migrate-down:
+	@if [ -n "$(REAL_DB)" ] && [ "$(CONFIRM)" != "kakeibo" ]; then echo "migrate-down: this wipes the real kakeibo database; run 'make backup' and pass CONFIRM=kakeibo"; exit 1; fi
 	cd server && DATABASE_URL="$(DATABASE_URL)" go run ./cmd/migrate reset
+
+backup:
+	@mkdir -p $(BACKUP_DIR)
+	@f="$(BACKUP_DIR)/$(or $(BACKUP_PREFIX),kakeibo)-$$(date +%Y%m%d-%H%M%S).dump"; 	docker compose exec -T postgres pg_dump -U kakeibo -d kakeibo -Fc > "$$f" && test -s "$$f" && echo "backup: $$f" 	|| { rm -f "$$f"; echo "backup failed"; exit 1; }
+
+pre-migrate-backup: db-up
+	@if [ -n "$(REAL_DB)" ]; then 	"$(MAKE)" --no-print-directory backup BACKUP_PREFIX=pre-migrate && 	ls -1t $(BACKUP_DIR)/pre-migrate-*.dump | tail -n +$$(($(PRE_MIGRATE_KEEP) + 1)) | xargs -r rm -f; 	fi
+
+# make restore FILE=backups/x.dump [DB=kakeibo_restore]; DB=kakeibo also needs FORCE=1 and backs up first.
+restore: db-up
+	@test -f "$(FILE)" || { echo "usage: make restore FILE=backups/<file>.dump [DB=kakeibo_restore] [FORCE=1]"; exit 1; }
+	@db="$(or $(DB),kakeibo_restore)"; 	echo "$$db" | grep -Eq '^[a-z_][a-z0-9_]*$$' || { echo "restore: invalid database name $$db"; exit 1; }; 	if [ "$$db" = "kakeibo" ]; then 	  [ "$(FORCE)" = "1" ] || { echo "restore: overwriting kakeibo needs FORCE=1 (stop the API first)"; exit 1; }; 	  "$(MAKE)" --no-print-directory backup BACKUP_PREFIX=pre-restore || exit 1; 	fi; 	$(PSQL) -d postgres -c "DROP DATABASE IF EXISTS $$db WITH (FORCE)" -c "CREATE DATABASE $$db" && 	docker compose exec -T postgres pg_restore -U kakeibo -d "$$db" --no-owner --exit-on-error < "$(FILE)" && 	echo "restored $(FILE) into $$db"
 
 check-fast:
 	cd server && go build ./... && go vet ./...
