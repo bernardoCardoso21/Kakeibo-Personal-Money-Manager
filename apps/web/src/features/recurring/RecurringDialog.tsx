@@ -25,7 +25,7 @@ import {
 } from '@/components/ui/dialog';
 import { Field } from '@/components/ui/field';
 import { Input, NativeSelect } from '@/components/ui/input';
-import { WEEKDAYS } from './schedule';
+import { WEEKDAYS } from '@kakeibo/shared';
 
 type Rule = Schemas['RecurringRule'];
 

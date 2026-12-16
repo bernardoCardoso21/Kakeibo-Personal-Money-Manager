@@ -148,3 +148,26 @@ export function goal(
     ...extra,
   };
 }
+
+export function recurringRule(
+  id: string,
+  extra: Partial<Schemas['RecurringRule']> = {},
+): Schemas['RecurringRule'] {
+  return {
+    id,
+    type: 'expense',
+    amount: eur(1299),
+    sourceId: 's1',
+    categoryId: 'subs',
+    note: 'Netflix',
+    frequency: 'monthly',
+    interval: 1,
+    dayOfMonth: 5,
+    startDate: '2026-01-05',
+    nextRunDate: '2027-01-05',
+    paused: false,
+    createdAt: '2026-01-01T00:00:00Z',
+    updatedAt: '2026-01-01T00:00:00Z',
+    ...extra,
+  };
+}

@@ -18,7 +18,7 @@ import { shortDate, signedAmount } from '@/lib/amounts';
 import { useLookups } from '@/lib/lookups';
 import { cn } from '@/lib/utils';
 import { RecurringDialog } from './RecurringDialog';
-import { describeSchedule, isEnded } from './schedule';
+import { describeSchedule, isEnded } from '@kakeibo/shared';
 
 type Rule = Schemas['RecurringRule'];
 
