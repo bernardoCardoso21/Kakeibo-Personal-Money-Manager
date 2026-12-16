@@ -1089,9 +1089,9 @@ Until Phase 13 the local `kakeibo` database is the only copy of the owner's real
 - [x] Local "daily use" setup: `make dev` + `pnpm --filter @kakeibo/web dev` start the private instance on the `kakeibo` database; the owner account comes from `OWNER_EMAIL` / `OWNER_PASSWORD` in the local `.env` (set by the owner; Claude can't read `.env*`). Document the start/stop steps in the README.
 - [x] Protect the hand-entered data: a `make backup` target (`pg_dump` of `kakeibo` to a git-ignored `backups/` folder) and a `make restore` target; confirm no `make` target, test or script drops or truncates `kakeibo`.
 - [ ] The owner populates the app by hand (sources, categories, budget, transactions, recurring rules, goals). Friction found while doing it is written down as a UI/UX issue list in this phase's Session log.
-- [ ] UI/UX review of every web screen (login, dashboard, transactions, sources, categories, budgets, reports, recurring, goals) at 1280 px and 390 px, light and dark: layout, hierarchy, empty states, loading and error states, form ergonomics, keyboard flow, WCAG AA (NFR-07).
-- [ ] Agree a prioritised list of improvements with the owner, then implement them (tests first for behaviour changes; visual-only changes are checked with screenshots).
-- [ ] Faster logging on web: keyboard-first add-expense flow (shortcut to open, sensible defaults for source, category and date).
+- [x] UI/UX review of every web screen (login, dashboard, transactions, sources, categories, budgets, reports, recurring, goals) at 1280 px and 390 px, light and dark: layout, hierarchy, empty states, loading and error states, form ergonomics, keyboard flow, WCAG AA (NFR-07).
+- [x] Agree a prioritised list of improvements with the owner, then implement them (tests first for behaviour changes; visual-only changes are checked with screenshots).
+- [x] Faster logging on web: keyboard-first add-expense flow (shortcut to open, sensible defaults for source, category and date).
 
 **Acceptance criteria**
 - The owner can stop and restart the stack (including `docker compose down` without `-v`) and their data is still there; a backup can be restored into a fresh database.
@@ -1116,13 +1116,13 @@ Until Phase 13 the local `kakeibo` database is the only copy of the owner's real
 - _Deviations:_ the Makefile targets have no test harness, so they were checked by hand instead of tests first.
 - _UI/UX issues found_ (review on the `kakeibo_demo` seed with Claude in Chrome, 1280 px and a 390 px frame, light and dark; dashboard and Reports numbers match the API; no contrast failures, no horizontal overflow, every control named). Agreed with the owner:
   - [x] P1-1 ~~Reports daily chart has no text alternative~~: not an issue. The chart is `aria-hidden` and the card already has a "Show as table" disclosure with the same daily amounts; the review script missed it. Nothing changed.
-  - [ ] P1-2 Closing a dialog with Escape leaves focus on `<body>`: return focus to the button that opened it, in every dialog.
-  - [ ] P2-3 Keyboard-first add: `N` opens the add dialog anywhere, focus on amount, last-used source and category prefilled, Enter saves, an Add button on the dashboard.
-  - [ ] P2-5 Transaction rows lead with the note (fallback: category), with category and source below, as on the dashboard.
-  - [ ] P3-6 Each day header in Transactions shows the day's total.
-  - [ ] P3-7 Source cards keep Edit and Reconcile; Archive and Delete move into a "More" menu.
-  - [ ] P3-8 "Skip to content" link; dashboard "View all" target at least 24 px.
-  - [ ] P3-9 Dashboard uses the same container width as the other pages.
+  - [x] P1-2 Closing a dialog with Escape leaves focus on `<body>`: return focus to the button that opened it, in every dialog.
+  - [x] P2-3 Keyboard-first add: `N` opens the add dialog anywhere, focus on amount, last-used source and category prefilled, Enter saves, an Add button on the dashboard.
+  - [x] P2-5 Transaction rows lead with the note (fallback: category), with category and source below, as on the dashboard.
+  - [x] P3-6 Each day header in Transactions shows the day's total.
+  - [x] P3-7 Source cards keep Edit and Reconcile; Archive and Delete move into a "More" menu.
+  - [x] P3-8 "Skip to content" link; dashboard "View all" target at least 24 px.
+  - [x] P3-9 ~~Dashboard is wider than the other pages~~: not an issue. Measured at the same scale every page uses the shell's `max-w-5xl`; the review compared screenshots taken at different scales. Nothing changed.
   - Not agreed: P2-4 (collapse the six filters on small screens, visible From/To labels), moved to §9.
 - _Decisions:_ · _Follow-ups:_
 
