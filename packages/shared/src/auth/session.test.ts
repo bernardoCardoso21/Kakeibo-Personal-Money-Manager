@@ -1,7 +1,13 @@
 import { http, HttpResponse } from 'msw';
-import { describe, expect, it, vi } from 'vitest';
-import { API, server } from '@/test/server';
-import { createSession } from './session';
+import { setupServer } from 'msw/node';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { createSession, type TokenStore } from './session';
+
+const API = 'http://api.test';
+const server = setupServer();
+beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
+afterEach(() => server.resetHandlers());
+afterAll(() => server.close());
 
 const me = {
   id: 'u1',
@@ -186,5 +192,138 @@ describe('createSession', () => {
     await session.login('a@b.pt', 'pw');
     await session.logout();
     expect(session.getAccessToken()).toBeUndefined();
+  });
+});
+
+function memoryStore(initial: string | null = null) {
+  let value = initial;
+  const store: TokenStore & { value(): string | null } = {
+    get: async () => value,
+    set: async (token) => {
+      value = token;
+    },
+    clear: async () => {
+      value = null;
+    },
+    value: () => value,
+  };
+  return store;
+}
+
+const mobileToken = (accessToken: string, refreshToken: string) => ({
+  ...token(accessToken),
+  refreshToken,
+});
+
+describe('createSession (mobile)', () => {
+  it('logs in as a mobile client and stores the refresh token', async () => {
+    server.use(
+      http.post(`${API}/auth/login`, async ({ request }) => {
+        expect(await request.json()).toMatchObject({ client: 'mobile' });
+        return HttpResponse.json(mobileToken('t1', 'r1'));
+      }),
+      http.get(`${API}/me`, () => HttpResponse.json(me)),
+    );
+    const store = memoryStore();
+    const session = createSession({
+      baseUrl: API,
+      client: 'mobile',
+      tokenStore: store,
+    });
+    await session.login('a@b.pt', 'pw');
+    expect(store.value()).toBe('r1');
+    expect(session.getAccessToken()).toBe('t1');
+  });
+
+  it('refreshes with the stored token and stores the rotated one', async () => {
+    let body: unknown;
+    server.use(
+      http.post(`${API}/auth/refresh`, async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json(mobileToken('t2', 'r2'));
+      }),
+      http.get(`${API}/me`, () => HttpResponse.json(me)),
+    );
+    const store = memoryStore('r1');
+    const session = createSession({
+      baseUrl: API,
+      client: 'mobile',
+      tokenStore: store,
+    });
+    expect((await session.bootstrap())?.id).toBe('u1');
+    expect(body).toEqual({ client: 'mobile', refreshToken: 'r1' });
+    expect(store.value()).toBe('r2');
+    expect(session.getAccessToken()).toBe('t2');
+  });
+
+  it('bootstrap returns null without a request when no token is stored', async () => {
+    let refreshes = 0;
+    server.use(
+      http.post(`${API}/auth/refresh`, () => {
+        refreshes++;
+        return HttpResponse.json(mobileToken('t', 'r'));
+      }),
+    );
+    const session = createSession({
+      baseUrl: API,
+      client: 'mobile',
+      tokenStore: memoryStore(),
+    });
+    expect(await session.bootstrap()).toBeNull();
+    expect(refreshes).toBe(0);
+  });
+
+  it('clears the stored token and notifies when the refresh is rejected', async () => {
+    server.use(
+      http.post(`${API}/auth/refresh`, () => problem(401, 'revoked')),
+      http.get(`${API}/sources`, () => problem(401, 'expired')),
+    );
+    const store = memoryStore('r1');
+    const session = createSession({
+      baseUrl: API,
+      client: 'mobile',
+      tokenStore: store,
+    });
+    const expired = vi.fn();
+    session.onExpired(expired);
+    await session.client.GET('/sources');
+    expect(expired).toHaveBeenCalledTimes(1);
+    expect(store.value()).toBeNull();
+  });
+
+  it('keeps the stored token when the refresh fails for another reason', async () => {
+    server.use(
+      http.post(
+        `${API}/auth/refresh`,
+        () => new HttpResponse(null, { status: 503 }),
+      ),
+    );
+    const store = memoryStore('r1');
+    const session = createSession({
+      baseUrl: API,
+      client: 'mobile',
+      tokenStore: store,
+    });
+    expect(await session.bootstrap()).toBeNull();
+    expect(store.value()).toBe('r1');
+  });
+
+  it('logout sends the stored token and clears it even when the API fails', async () => {
+    let body: unknown;
+    server.use(
+      http.post(`${API}/auth/logout`, async ({ request }) => {
+        body = await request.json();
+        return new HttpResponse(null, { status: 500 });
+      }),
+    );
+    const store = memoryStore('r1');
+    const session = createSession({
+      baseUrl: API,
+      client: 'mobile',
+      tokenStore: store,
+    });
+    await session.logout();
+    expect(body).toEqual({ client: 'mobile', refreshToken: 'r1' });
+    expect(store.value()).toBeNull();
   });
 });
