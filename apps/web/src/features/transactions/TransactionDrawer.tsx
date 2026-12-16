@@ -16,7 +16,7 @@ import {
   type TransferFormInput,
   type TransferFormValues,
 } from '@kakeibo/shared';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
 import { errorMessage, FormActions, FormError } from '@/components/form';
@@ -30,6 +30,7 @@ import {
 import { Field } from '@/components/ui/field';
 import { Input, NativeSelect, Textarea } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { readLastUsed, writeLastUsed } from './lastUsed';
 
 type Transaction = Schemas['Transaction'];
 type Source = Schemas['Source'];
@@ -71,6 +72,7 @@ function DrawerBody({
 }) {
   const sources = useSources({ includeArchived: !!transaction });
   const [tab, setTab] = useState<Kind>('expense');
+  const [switchedTab, setSwitchedTab] = useState(false);
 
   if (sources.isError)
     return <FormError message={errorMessage(sources.error)} />;
@@ -97,7 +99,10 @@ function DrawerBody({
   return (
     <Tabs
       value={tab}
-      onValueChange={(v) => setTab(v as Kind)}
+      onValueChange={(v) => {
+        setTab(v as Kind);
+        setSwitchedTab(true);
+      }}
       className="grid gap-4"
     >
       <TabsList>
@@ -106,7 +111,12 @@ function DrawerBody({
         <TabsTrigger value="transfer">Transfer</TabsTrigger>
       </TabsList>
       <TabsContent value="expense">
-        <EntryForm type="expense" sources={sources.data} onDone={onDone} />
+        <EntryForm
+          type="expense"
+          sources={sources.data}
+          onDone={onDone}
+          autoFocus={!switchedTab}
+        />
       </TabsContent>
       <TabsContent value="income">
         <EntryForm type="income" sources={sources.data} onDone={onDone} />
@@ -136,11 +146,13 @@ function EntryForm({
   sources,
   transaction,
   onDone,
+  autoFocus = false,
 }: {
   type: 'expense' | 'income';
   sources: Source[];
   transaction?: Transaction;
   onDone: () => void;
+  autoFocus?: boolean;
 }) {
   const categories = useCategories({
     kind: type,
@@ -149,10 +161,13 @@ function EntryForm({
   const create = useCreateTransaction();
   const update = useUpdateTransaction();
   const [formError, setFormError] = useState<string | null>(null);
+  const [lastUsed] = useState(() => (transaction ? {} : readLastUsed(type)));
   const {
     register,
     control,
     handleSubmit,
+    getValues,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<TransactionFormInput, unknown, TransactionFormValues>({
     resolver: zodResolver(transactionFormSchema),
@@ -160,7 +175,10 @@ function EntryForm({
       type,
       amount: transaction ? centsToInput(transaction.amount.amountCents) : '',
       date: transaction?.date ?? todayLocal(),
-      sourceId: transaction?.sourceId ?? '',
+      sourceId:
+        transaction?.sourceId ??
+        sources.find((s) => s.id === lastUsed.sourceId)?.id ??
+        '',
       categoryId: transaction?.categoryId ?? '',
       incomeKind: transaction?.incomeKind,
       addsToBudget: transaction ? transaction.addsToBudget : true,
@@ -168,6 +186,15 @@ function EntryForm({
     },
   });
   const incomeKind = useWatch({ control, name: 'incomeKind' });
+
+  // Categories load after the form, so the remembered one is filled in when they arrive.
+  useEffect(() => {
+    const remembered = categories.data?.find(
+      (c) => c.id === lastUsed.categoryId,
+    );
+    if (remembered && getValues('categoryId') === '')
+      setValue('categoryId', remembered.id);
+  }, [categories.data, lastUsed.categoryId, getValues, setValue]);
 
   const submit = handleSubmit(async (values) => {
     setFormError(null);
@@ -204,6 +231,10 @@ function EntryForm({
               }
             : {}),
         });
+        writeLastUsed(type, {
+          sourceId: values.sourceId,
+          categoryId: values.categoryId,
+        });
       }
       toast.success(transaction ? 'Transaction updated' : 'Transaction saved');
       onDone();
@@ -222,6 +253,7 @@ function EntryForm({
       >
         <Input
           id={`${type}-amount`}
+          autoFocus={autoFocus}
           inputMode="decimal"
           autoComplete="off"
           placeholder="0,00"

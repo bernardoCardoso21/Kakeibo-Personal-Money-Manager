@@ -132,7 +132,7 @@ export function TransactionsPage() {
       <PageHeader
         title="Transactions"
         actions={
-          <Button onClick={() => setEditing('new')}>
+          <Button onClick={() => setEditing('new')} aria-keyshortcuts="N">
             <Plus /> Add transaction
           </Button>
         }

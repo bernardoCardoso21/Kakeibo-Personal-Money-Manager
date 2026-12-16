@@ -6,11 +6,14 @@ import {
   useTransactions,
 } from '@kakeibo/shared';
 import { Link } from '@tanstack/react-router';
+import { Plus } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { errorMessage, FormError } from '@/components/form';
 import { Meter } from '@/components/Meter';
 import { PageHeader } from '@/components/page';
+import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { useQuickAdd } from '@/features/transactions/QuickAdd';
 import { shortDate, signedAmount } from '@/lib/amounts';
 import { useLookups } from '@/lib/lookups';
 import { cn } from '@/lib/utils';
@@ -219,12 +222,18 @@ function Recent() {
 export function DashboardPage() {
   const dashboard = useDashboard();
   const d = dashboard.data;
+  const quickAdd = useQuickAdd();
 
   return (
     <div>
       <PageHeader
         title="Dashboard"
         description={d ? periodLabel('day', d.today) : undefined}
+        actions={
+          <Button onClick={quickAdd.open} aria-keyshortcuts="N">
+            <Plus /> Add transaction
+          </Button>
+        }
       />
       {dashboard.isError ? (
         <FormError message={errorMessage(dashboard.error)} />

@@ -21,6 +21,7 @@ import {
   SheetContent,
 } from './ui/dialog';
 import { DemoBanner } from '@/features/demo/DemoBanner';
+import { QuickAddProvider } from '@/features/transactions/QuickAdd';
 import { ThemeToggle } from './ThemeToggle';
 
 const NAV = [
@@ -120,7 +121,9 @@ export function AppShell() {
           </SheetContent>
         </Dialog>
         <main className="mx-auto w-full max-w-5xl flex-1 p-4 md:p-8">
-          <Outlet />
+          <QuickAddProvider>
+            <Outlet />
+          </QuickAddProvider>
         </main>
       </div>
     </div>
