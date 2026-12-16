@@ -200,3 +200,17 @@ func TestDemoLogin(t *testing.T) {
 		t.Fatalf("password login as the demo user: %v, want ErrUnauthorized", err)
 	}
 }
+
+func TestCheckDemoIsolationBeforeMigrations(t *testing.T) {
+	pool := testdb.New(t)
+	ctx := context.Background()
+	if _, err := pool.Exec(ctx, "DROP TABLE demo_marker"); err != nil {
+		t.Fatal(err)
+	}
+	if err := service.CheckDemoIsolation(ctx, pool, true); !errors.Is(err, service.ErrNotDemoDatabase) {
+		t.Fatalf("demo mode before migrations: %v, want ErrNotDemoDatabase", err)
+	}
+	if err := service.CheckDemoIsolation(ctx, pool, false); err != nil {
+		t.Fatalf("normal mode before migrations: %v", err)
+	}
+}
