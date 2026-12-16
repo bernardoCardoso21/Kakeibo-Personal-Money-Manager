@@ -1165,6 +1165,7 @@ Each one is a single-session phase. Add it to the tracker when you pick it up.
 | 2026-12-16 | `createSession` and `AuthProvider` live in `packages/shared`; mobile passes `client: 'mobile'` and a SecureStore token store | One tested refresh path for web and mobile | ADR-0011 |
 | 2026-12-16 | Quick-add ranks categories and picks the default source from the last 90 days of expenses on the device; no API change | Uses data the API already serves and works across devices | ADR-0011 |
 | 2026-12-16 | React pinned to 19.3.0 across the workspace (`pnpm.overrides`); mobile edit is expense-only in Phase 9 | One React copy for Expo and shared hooks; other types get editing in Phase 10 | ADR-0011 |
+| 2026-12-16 | Mobile start-up with a stored refresh token and an unreachable API shows an offline screen with Retry, not Login | Found by the final review: losing signal shouldn't sign the user out or start a new token family | ADR-0011 |
 
 ---
 
