@@ -70,14 +70,14 @@ describe('restoreRequest', () => {
     });
     const main = transaction('b', {
       type: 'income',
-      incomeKind: 'main',
+      incomeKind: 'regular',
       addsToBudget: true,
     });
     expect(restoreRequest(extra)).toMatchObject({
       body: { incomeKind: 'extra', addsToBudget: false },
     });
     const mainBody = restoreRequest(main);
-    expect(mainBody).toMatchObject({ body: { incomeKind: 'main' } });
+    expect(mainBody).toMatchObject({ body: { incomeKind: 'regular' } });
     expect(mainBody?.body).not.toHaveProperty('addsToBudget');
   });
 
