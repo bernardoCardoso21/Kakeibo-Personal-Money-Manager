@@ -9,13 +9,20 @@ export const DialogClose = DialogPrimitive.Close;
 
 type ContentProps = ComponentProps<typeof DialogPrimitive.Content>;
 
+// A dialog opened from a menu item returns to the menu's button: the item is gone once the menu closes.
+function openerOf(active: Element | null): HTMLElement | null {
+  const menu = active?.closest('[role=menu]');
+  const trigger = menu?.getAttribute('aria-labelledby');
+  const target = trigger ? document.getElementById(trigger) : active;
+  return target instanceof HTMLElement ? target : null;
+}
+
 // The dialogs are opened through state, not a Radix Trigger, so Radix has nothing to refocus on close.
 function useReturnFocus({ onOpenAutoFocus, onCloseAutoFocus }: ContentProps) {
   const opener = useRef<HTMLElement | null>(null);
   return {
     onOpenAutoFocus: (event: Event) => {
-      const active = document.activeElement;
-      opener.current = active instanceof HTMLElement ? active : null;
+      opener.current = openerOf(document.activeElement);
       onOpenAutoFocus?.(event);
     },
     onCloseAutoFocus: (event: Event) => {

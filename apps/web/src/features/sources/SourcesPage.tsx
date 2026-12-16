@@ -9,6 +9,7 @@ import {
 import {
   Archive,
   ArchiveRestore,
+  Ellipsis,
   Pencil,
   Plus,
   Scale,
@@ -20,6 +21,12 @@ import { errorMessage, FormError } from '@/components/form';
 import { ConfirmDialog, EmptyState, PageHeader } from '@/components/page';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Card, CardContent } from '@/components/ui/card';
 import { AdjustDialog } from './AdjustDialog';
 import { SOURCE_KINDS, SourceDialog } from './SourceDialog';
@@ -143,27 +150,40 @@ export function SourcesPage() {
                       >
                         <Scale /> Reconcile
                       </Button>
+                    </>
+                  )}
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
                       <Button
                         variant="ghost"
                         size="sm"
-                        onClick={() =>
-                          run(
-                            () => archive.mutateAsync(source.id),
-                            'Source archived',
-                          )
-                        }
+                        className="ml-auto"
+                        aria-label={`More actions for ${source.name}`}
                       >
-                        <Archive /> Archive
+                        <Ellipsis />
                       </Button>
-                    </>
-                  )}
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setDeleting(source)}
-                  >
-                    <Trash2 /> Delete
-                  </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent>
+                      {source.archivedAt ? null : (
+                        <DropdownMenuItem
+                          onSelect={() =>
+                            run(
+                              () => archive.mutateAsync(source.id),
+                              'Source archived',
+                            )
+                          }
+                        >
+                          <Archive /> Archive
+                        </DropdownMenuItem>
+                      )}
+                      <DropdownMenuItem
+                        className="text-destructive data-highlighted:text-destructive"
+                        onSelect={() => setDeleting(source)}
+                      >
+                        <Trash2 /> Delete
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                 </div>
               </CardContent>
             </Card>
