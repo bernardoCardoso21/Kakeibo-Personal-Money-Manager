@@ -1,11 +1,15 @@
 import { Pressable, Text, View } from 'react-native';
 import { Card } from '@/components/ui';
 
-export type MoreRoute = '/sources' | '/budget';
+export type MoreRoute =
+  '/sources' | '/budget' | '/recurring' | '/goals' | '/categories';
 
 const LINKS: Array<[string, MoreRoute]> = [
   ['Sources', '/sources'],
   ['Budget', '/budget'],
+  ['Recurring', '/recurring'],
+  ['Goals', '/goals'],
+  ['Categories', '/categories'],
 ];
 
 export function MoreView({

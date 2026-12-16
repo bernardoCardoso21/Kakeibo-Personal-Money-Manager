@@ -9,6 +9,9 @@ export function GuardedStack({ signedIn }: { signedIn: boolean }) {
         <Stack.Screen name="transaction/[id]" />
         <Stack.Screen name="budget" />
         <Stack.Screen name="sources" />
+        <Stack.Screen name="recurring" />
+        <Stack.Screen name="goals" />
+        <Stack.Screen name="categories" />
       </Stack.Protected>
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="login" />
