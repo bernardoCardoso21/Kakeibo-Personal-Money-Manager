@@ -11,3 +11,5 @@ export * from './hooks/budgets';
 export * from './hooks/dashboard';
 export * from './hooks/recurring';
 export * from './hooks/goals';
+export * from './auth/session';
+export * from './auth/AuthProvider';

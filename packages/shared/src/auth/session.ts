@@ -3,9 +3,16 @@ import {
   type ApiClient,
   type Schemas,
 } from '@kakeibo/api-client';
-import { unwrap } from '@kakeibo/shared';
+import { unwrap } from '../hooks/api';
 
 export type User = Schemas['User'];
+export type ClientKind = Schemas['ClientKind'];
+
+export interface TokenStore {
+  get(): Promise<string | null>;
+  set(token: string): Promise<void>;
+  clear(): Promise<void>;
+}
 
 export interface Session {
   client: ApiClient;
@@ -19,9 +26,13 @@ export interface Session {
 export function createSession({
   baseUrl,
   fetch: baseFetch,
+  client: clientKind = 'web',
+  tokenStore,
 }: {
   baseUrl: string;
   fetch?: typeof globalThis.fetch;
+  client?: ClientKind;
+  tokenStore?: TokenStore;
 }): Session {
   let accessToken: string | undefined;
   let refreshing: Promise<string | null> | null = null;
@@ -34,27 +45,41 @@ export function createSession({
   const isAuthRequest = (request: Request) =>
     new URL(request.url).pathname.includes('/auth/');
 
+  async function authBody(): Promise<Schemas['RefreshRequest'] | null> {
+    if (!tokenStore) return { client: clientKind };
+    const refreshToken = await tokenStore.get();
+    return refreshToken ? { client: clientKind, refreshToken } : null;
+  }
+
+  async function keep(token: Schemas['TokenResponse']) {
+    accessToken = token.accessToken;
+    if (tokenStore && token.refreshToken)
+      await tokenStore.set(token.refreshToken);
+  }
+
   function refresh(): Promise<string | null> {
     refreshing ??= (async () => {
       try {
+        const body = await authBody();
+        if (!body) return null;
         const response = await send(
           new Request(`${baseUrl}/auth/refresh`, {
             method: 'POST',
             credentials: 'include',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ client: 'web' }),
+            body: JSON.stringify(body),
           }),
         );
         if (response.status === 401 || response.status === 403) {
           refreshRejected = true;
           accessToken = undefined;
+          await tokenStore?.clear();
           return null;
         }
         if (!response.ok) return null;
         refreshRejected = false;
-        const data = (await response.json()) as Schemas['TokenResponse'];
-        accessToken = data.accessToken;
-        return accessToken;
+        await keep((await response.json()) as Schemas['TokenResponse']);
+        return accessToken ?? null;
       } catch {
         return null;
       } finally {
@@ -94,17 +119,19 @@ export function createSession({
     async login(email, password) {
       const token = await unwrap(
         client.POST('/auth/login', {
-          body: { email, password, client: 'web' },
+          body: { email, password, client: clientKind },
         }),
       );
-      accessToken = token.accessToken;
+      await keep(token);
       return loadUser();
     },
     async logout() {
       try {
-        await client.POST('/auth/logout', { body: { client: 'web' } });
+        const body = await authBody();
+        if (body) await client.POST('/auth/logout', { body });
       } finally {
         accessToken = undefined;
+        await tokenStore?.clear();
       }
     },
     bootstrap() {

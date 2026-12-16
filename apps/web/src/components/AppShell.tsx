@@ -12,7 +12,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { useAuth } from '@/features/auth/AuthProvider';
+import { useAuth } from '@kakeibo/shared';
 import { Button } from './ui/button';
 import {
   Dialog,

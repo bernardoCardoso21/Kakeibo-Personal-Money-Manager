@@ -1,6 +1,6 @@
 import { createFileRoute, redirect, useRouter } from '@tanstack/react-router';
 import { useEffect } from 'react';
-import { useAuth } from '@/features/auth/AuthProvider';
+import { useAuth } from '@kakeibo/shared';
 import { LoginForm } from '@/features/auth/LoginForm';
 import { safeRedirect } from '@/lib/redirect';
 

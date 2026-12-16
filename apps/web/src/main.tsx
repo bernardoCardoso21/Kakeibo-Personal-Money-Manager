@@ -4,7 +4,7 @@ import { createRouter, RouterProvider } from '@tanstack/react-router';
 import { StrictMode, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Toaster } from '@/components/ui/sonner';
-import { AuthProvider, useAuth } from '@/features/auth/AuthProvider';
+import { AuthProvider, useAuth } from '@kakeibo/shared';
 import { session } from '@/lib/session';
 import { routeTree } from './routeTree.gen';
 import './index.css';
