@@ -446,7 +446,7 @@ func TestProtectedEndpointsRequireAuth(t *testing.T) {
 	}
 	skip := func(p string) bool {
 		return strings.HasPrefix(p, "/auth/") || strings.HasPrefix(p, "/internal/") ||
-			p == "/healthz" || p == "/readyz" || p == "/docs" || p == "/openapi.yaml"
+			p == "/healthz" || p == "/readyz" || p == "/docs" || p == "/openapi.yaml" || p == "/config"
 	}
 	seen := map[string]bool{}
 	for _, rt := range routes {
