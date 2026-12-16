@@ -12,7 +12,7 @@ This file is the single source of truth for the project. It is designed so that 
 At the start of every session:
 
 1. Read `SPEC.md` (this file) and `CLAUDE.md`.
-2. Open the **Progress Tracker** (§1) and pick the **first phase that is not `✅ Done`**. Work on **that phase only**.
+2. Open the **Progress Tracker** (§1) and pick the **first phase that is neither `✅ Done` nor `⏸ Deferred`**. Work on **that phase only**.
 3. Set its status to `🟡 In progress` and commit the change (`chore(spec): start phase N`).
 4. Enter plan mode. Propose the plan for the phase based on its *Tasks* and *Acceptance criteria*, then wait for approval.
 5. Work **tests-first** with two commits per unit of work:
@@ -80,8 +80,8 @@ Permission deny rules: `Read(./.env*)`, `Read(**/secrets/**)`. Permission **ask*
 |--------|----------|---------|
 | **Context7** (current library docs) | `claude mcp add context7 -- npx -y @upstash/context7-mcp` | every phase that uses a library you or Claude may not know well (oapi-codegen, sqlc, TanStack, Expo, NativeWind) |
 | **Playwright** (drive a browser) | `claude mcp add playwright -- npx @playwright/mcp@latest` | Phases 7, 8, 11, 13 |
-| **GitHub** (optional) | see GitHub's MCP server docs | Phases 12–13 (releases, Actions logs) |
-| **Neon** (optional) | see Neon's MCP server docs | Phase 12 (branches, connection strings) |
+| **GitHub** (optional) | see GitHub's MCP server docs | Phases 13–14 (releases, Actions logs) |
+| **Neon** (optional) | see Neon's MCP server docs | Phase 13 (branches, connection strings) |
 
 ### Phase overview
 | # | Model | Effort | Key Claude Code tools |
@@ -98,8 +98,9 @@ Permission deny rules: `Read(./.env*)`, `Read(**/secrets/**)`. Permission **ask*
 | 9 | Opus 5.5 | medium | Context7 (Expo), plan mode |
 | 10 | Sonnet 5.5 | medium | Context7, optional parallel worktrees |
 | 11 | Sonnet 5.5 | medium | spec-reviewer (isolation focus) |
-| 12 | Opus 5.5 | high | ask-permission rules, GitHub/Neon MCP |
-| 13 | Sonnet 5.5 | low | Playwright MCP (screenshots), docs-checker |
+| 12 | Opus 5.5 | medium | ui-reviewer, Playwright MCP / Claude in Chrome, ui-ux-pro-max skill, dataviz guidance |
+| 13 | Opus 5.5 | high | ask-permission rules, GitHub/Neon MCP |
+| 14 | Sonnet 5.5 | low | Playwright MCP (screenshots), docs-checker |
 
 ---
 
@@ -121,8 +122,9 @@ Status legend: `⬜ Not started` · `🟡 In progress` · `✅ Done` · `⛔ Blo
 | 9 | Mobile app — foundation & quick-add | ✅ Done | 2026-12-16 | ADR-0011; device check pending (§9) |
 | 10 | Mobile app — feature parity | ✅ Done | 2026-12-16 | ADR-0012; EAS APK build pending (§9) |
 | 11 | Demo mode & seed data | ✅ Done | 2026-12-16 | ADR-0013 |
-| 12 | Deployment, IaC & CI/CD | ⬜ Not started | — | |
-| 13 | Portfolio polish | ⬜ Not started | — | |
+| 12 | Local use & web UI/UX polish | ⬜ Not started | — | Local only; real data entered by hand |
+| 13 | Deployment, IaC & CI/CD | ⏸ Deferred | 2026-12-16 | Deferred by the owner: local use first (§8) |
+| 14 | Portfolio polish | ⏸ Deferred | 2026-12-16 | Needs the live demo and APK links from Phase 13 |
 | B1+ | Backlog phases (optional, §7) | ⏸ Deferred | — | |
 
 ---
@@ -134,6 +136,8 @@ A personal money manager for one person (the owner). It tracks balances across s
 There are two deployments of the same code:
 - **Private instance:** the owner's real data, behind auth.
 - **Public demo instance:** seeded with fake data, reset every night, linked from the GitHub README and the CV.
+
+> **Current focus (2026-12-16):** both cloud deployments and the mobile app are deferred. The owner runs the app locally (`make dev` + the web app), enters real data by hand and works on the web UI/UX (Phase 12). Deployment (Phase 13), portfolio polish (Phase 14), and mobile device checks and APK builds resume later.
 
 ### 2.1 Goals
 - Fast daily logging (adding an expense on mobile takes 5 seconds or less).
@@ -306,7 +310,7 @@ balance(source) = opening_balance
 | Lint/format | golangci-lint, gofumpt; ESLint + Prettier; `tsc --noEmit` | |
 | CI/CD | **GitHub Actions** | lint, test, codegen drift check, build, deploy |
 | Hosting | **Fly.io** (API + web static) ×2 apps (private, demo); **Neon** Postgres ×2 databases | ~€0–5/month |
-| IaC | **Terraform** (Neon provider; Fly via `fly.toml` + flyctl in CI, or the Fly Terraform provider if it is stable — decide in Phase 12) | |
+| IaC | **Terraform** (Neon provider; Fly via `fly.toml` + flyctl in CI, or the Fly Terraform provider if it is stable — decide in Phase 13) | |
 | API docs | **Scalar** (or Redoc) served at `/docs` from the OpenAPI file | |
 
 ### 5.2 Repository layout
@@ -392,9 +396,12 @@ GET    /healthz   GET /readyz   GET /docs   GET /openapi.yaml
 ### 5.5 Environments
 | Env | API | DB | Data |
 |-----|-----|----|------|
-| local | `make dev` | docker Postgres | dev seed |
-| private | `kakeibo-api.fly.dev` (or custom domain) | Neon `kakeibo-prod` | real |
-| demo | `kakeibo-demo.fly.dev` | Neon `kakeibo-demo` | fake, reset nightly, `DEMO_MODE=true` |
+| local | `make dev` | docker Postgres `kakeibo` (volume `pgdata`) | the owner's real data, entered by hand (Phase 12) |
+| local demo | `DEMO_MODE=true make dev` | docker Postgres `kakeibo_demo` | fake, `cmd/seed` |
+| private | `kakeibo-api.fly.dev` (or custom domain) | Neon `kakeibo-prod` | real — deferred (Phase 13) |
+| demo | `kakeibo-demo.fly.dev` | Neon `kakeibo-demo` | fake, reset nightly, `DEMO_MODE=true` — deferred (Phase 13) |
+
+Until Phase 13 the local `kakeibo` database is the only copy of the owner's real data. Tests and E2E never touch it (Go tests use testcontainers, Playwright uses `kakeibo_e2e`).
 
 ---
 
@@ -766,7 +773,7 @@ GET    /healthz   GET /readyz   GET /docs   GET /openapi.yaml
     - A schedule edit no longer skips today's occurrence when the old schedule had nothing due today.
     - Update and Resume read the clock once; the unscoped due-rule query is recorded as an exception; comments that only restated the code were removed.
     - One of the new tests was wrong at first: its rule started after the date under test. It was corrected in the fix commit.
-- _Follow-ups:_ see §9: `JOB_SECRET` in `.env.example`, the dashboard snapshot race test and a RunDue error-isolation test, plus the cron workflow in Phase 12.
+- _Follow-ups:_ see §9: `JOB_SECRET` in `.env.example`, the dashboard snapshot race test and a RunDue error-isolation test, plus the cron workflow in Phase 13.
 
 ---
 
@@ -1075,7 +1082,42 @@ GET    /healthz   GET /readyz   GET /docs   GET /openapi.yaml
 
 ---
 
-### Phase 12 — Deployment, IaC & CI/CD
+### Phase 12 — Local use & web UI/UX polish
+**Goal:** the owner runs Kakeibo locally every day with their real data, and the web app's UI/UX is improved from that use. No deployment, no mobile work.
+
+**Tasks**
+- [ ] Local "daily use" setup: `make dev` + `pnpm --filter @kakeibo/web dev` start the private instance on the `kakeibo` database; the owner account comes from `OWNER_EMAIL` / `OWNER_PASSWORD` in the local `.env` (set by the owner; Claude can't read `.env*`). Document the start/stop steps in the README.
+- [ ] Protect the hand-entered data: a `make backup` target (`pg_dump` of `kakeibo` to a git-ignored `backups/` folder) and a `make restore` target; confirm no `make` target, test or script drops or truncates `kakeibo`.
+- [ ] The owner populates the app by hand (sources, categories, budget, transactions, recurring rules, goals). Friction found while doing it is written down as a UI/UX issue list in this phase's Session log.
+- [ ] UI/UX review of every web screen (login, dashboard, transactions, sources, categories, budgets, reports, recurring, goals) at 1280 px and 390 px, light and dark: layout, hierarchy, empty states, loading and error states, form ergonomics, keyboard flow, WCAG AA (NFR-07).
+- [ ] Agree a prioritised list of improvements with the owner, then implement them (tests first for behaviour changes; visual-only changes are checked with screenshots).
+- [ ] Faster logging on web: keyboard-first add-expense flow (shortcut to open, sensible defaults for source, category and date).
+
+**Acceptance criteria**
+- The owner can stop and restart the stack (including `docker compose down` without `-v`) and their data is still there; a backup can be restored into a fresh database.
+- Every agreed improvement is implemented, or moved to §9 with a reason.
+- `make test lint` green; Lighthouse accessibility ≥ 95 on the dashboard with the owner's local data.
+
+**🤖 Claude Code**
+- **Model / effort:** Opus 5.5 (`/model opus`) · `/effort medium`
+- **Mode:** Plan mode for the improvement list; default mode while implementing
+- **Skills & commands:** `/start-phase`, `/finish-phase`, `ui-ux-pro-max`, `dataviz` (for chart changes)
+- **Subagents:** `ui-reviewer` (screenshots at both widths, accessibility, numbers vs API)
+- **MCP:** Playwright · Claude in Chrome (review against the owner's local data) · Context7 (web stack)
+- **Kickoff prompt:**
+  ```
+  /start-phase. Local use only: no deploy, no mobile. Set up backup/restore for the local kakeibo DB first, then review every web screen and propose a prioritised UI/UX improvement list before changing anything.
+  ```
+- **Before closing:** Back up the local DB before running anything that touches the database.
+
+**Session log**
+- _Date:_ · _Done:_ · _Decisions:_ · _Deviations:_ · _UI/UX issues found:_ · _Follow-ups:_
+
+---
+
+### Phase 13 — Deployment, IaC & CI/CD
+**Status:** ⏸ Deferred (2026-12-16). The owner runs the app locally for now (Phase 12); mobile release builds (`mobile.yml`, EAS APK) are deferred with it.
+
 **Goal:** both instances run in the cloud with automated deploys.
 
 **Tasks**
@@ -1098,7 +1140,7 @@ GET    /healthz   GET /readyz   GET /docs   GET /openapi.yaml
 - **Model / effort:** Opus 5.5 (`/model opus`) · `/effort high` — infra and secrets; mistakes are costly
 - **Mode:** Plan mode. Keep the `ask` rules for `fly deploy`, `terraform apply` and `git push`, and approve each one yourself
 - **Skills & commands:** `/start-phase`, `/finish-phase`
-- **Subagents:** `spec-reviewer` checking every workflow against Phase 12 tasks
+- **Subagents:** `spec-reviewer` checking every workflow against Phase 13 tasks
 - **MCP:** GitHub MCP (Actions logs, releases) · Neon MCP (optional, for branches and connection strings) · Context7 (Fly.io, Terraform Neon provider)
 - **Kickoff prompt:**
   ```
@@ -1111,7 +1153,9 @@ GET    /healthz   GET /readyz   GET /docs   GET /openapi.yaml
 
 ---
 
-### Phase 13 — Portfolio polish
+### Phase 14 — Portfolio polish
+**Status:** ⏸ Deferred (2026-12-16) until Phase 13 provides the live demo and APK links.
+
 **Goal:** the repo impresses a reviewer in under 2 minutes.
 
 **Tasks**
@@ -1212,6 +1256,7 @@ Each one is a single-session phase. Add it to the tracker when you pick it up.
 | 2026-12-16 | Demo reset runs at 00:05 Europe/Lisbon with the recurring scheduler, not 03:00 UTC; the demo banner reads "data resets daily at 00:05 Lisbon time" | One scheduler and one timezone; owner's choice | — |
 | 2026-12-16 | Demo isolation is asserted at startup by a marker row in the connected DB: demo mode refuses to start unless the marker exists, and non-demo mode refuses to start if it does | The check is made on the database actually reached, not on a URL string | — |
 | 2026-12-16 | In demo mode, write requests (POST/PUT/PATCH/DELETE) are limited to 60 per minute per client IP, and `POST /auth/demo` to 10 per minute | Visitors can play freely; scripted abuse is bounded | — |
+| 2026-12-16 | Deployment and the mobile app are deferred. New Phase 12 "Local use & web UI/UX polish" (local only, real data entered by hand, web only); the old Phase 12 (deployment) becomes 13 and the old Phase 13 (portfolio polish) becomes 14, both `⏸ Deferred`. Sessions skip deferred phases. ADRs written before this date that say "Phase 12" mean the deployment phase, now Phase 13 | Owner's choice: use the app and refine its UX before paying for and maintaining cloud infra | — |
 
 ---
 
@@ -1227,9 +1272,9 @@ Each one is a single-session phase. Add it to the tracker when you pick it up.
 - [x] Expose `demoMode` via `/me` or `/config` in Phase 11: `GET /config` (ADR-0013).
 - [ ] Log a startup warning when the users table is empty and `OWNER_EMAIL` / `OWNER_PASSWORD` are missing (today bootstrap skips silently).
 - [ ] If user deletion is ever added: a still-valid access token for a deleted user should get 401, not a 500 from the `users` foreign key.
-- [ ] CI coverage gate for NFR-04 (domain/service ≥ 85%, Go overall ≥ 75%) — Phase 12.
+- [ ] CI coverage gate for NFR-04 (domain/service ≥ 85%, Go overall ≥ 75%) — Phase 13.
 - [ ] Web client must serialise `/auth/refresh` calls across tabs; concurrent refreshes trip reuse detection. Phase 7 serialises within one tab only (ADR-0004, ADR-0009).
-- [ ] CORS allow-list (NFR-06) if the web app is served from a different origin than the API; Phase 7 uses a same-origin dev proxy, so decide in Phase 12 (ADR-0009).
+- [ ] CORS allow-list (NFR-06) if the web app is served from a different origin than the API; Phase 7 uses a same-origin dev proxy, so decide in Phase 13 (ADR-0009).
 - [x] Replace the bearer requirement on `/internal/jobs/recurring:run` with the `X-Job-Secret` check (Phase 5).
 - [ ] Category unarchive endpoint (`POST /categories/{id}/unarchive`) if archived custom categories need restoring (FR-22).
 - [x] Measure `GET /transactions?q=` against NFR-05 in Phase 4; add a `pg_trgm` index on note and category name if it is slow (ADR-0005). Measured p95 ≈ 31 ms with 10k transactions (`KAKEIBO_PERF=1`); no index needed yet.
@@ -1240,29 +1285,29 @@ Each one is a single-session phase. Add it to the tracker when you pick it up.
 - [ ] Test that the dashboard reads expected income in its snapshot (needs a concurrent post; deferred from Phase 4 and 5).
 - [ ] Test that one failing rule doesn't stop `RunDue` posting the others (needs fault injection).
 - [ ] A user's total across goals (`AllocatedToGoals`) can still pass `BIGINT` with thousands of maximum-size goals; include goals in the Phase 11 demo volume cap (ADR-0008).
-- [ ] GitHub Actions cron calling `POST /internal/jobs/recurring:run` with `X-Job-Secret` as the Fly.io sleep fallback (Phase 12, ADR-0007).
+- [ ] GitHub Actions cron calling `POST /internal/jobs/recurring:run` with `X-Job-Secret` as the Fly.io sleep fallback (Phase 13, ADR-0007).
 - [x] Browser review of the Phase 7 screens (1280 px and 390 px, light and dark, console, numbers vs API): done in Phase 8 with Claude in Chrome and Playwright.
 - [ ] Tests for the remaining shared hooks (update/delete transaction, transfers, categories, archive/unarchive, `usePutBudget`, `useSummary`, filter propagation) and for the shell (protected redirect, logout, theme toggle).
-- [ ] Production routing for SPA paths that share a prefix with API routes (`/sources`, `/transactions`, …) (Phase 12, ADR-0009).
-- [ ] Run Lighthouse on the dashboard in CI (accessibility ≥ 95, performance ≥ 90), signed in with seeded data (Phase 12; Phase 8 ran it by hand, ADR-0010).
+- [ ] Production routing for SPA paths that share a prefix with API routes (`/sources`, `/transactions`, …) (Phase 13, ADR-0009).
+- [ ] Run Lighthouse on the dashboard in CI (accessibility ≥ 95, performance ≥ 90), signed in with seeded data (Phase 13; Phase 8 ran it by hand, ADR-0010).
 - [ ] Broaden the E2E: an income and a recurring income (received and expected segments, status change), and the Day/Week switcher with prev/next on Reports.
 - [ ] Check the Recharts daily chart renders bars and the budget line (Playwright screenshot or DOM check; jsdom draws nothing).
 - [ ] E2E: assert `income-remaining` and `allocated` on the dashboard, cover the safe-to-spend clamp and "spent on other days" terms (§4.3), and take "today" from the server so a run across Lisbon midnight or a month end does not fail.
 - [ ] Web tests for resuming a rule successfully, the "Ended" and "Reached" badges, and opening the create/edit dialogs from the Recurring and Goals pages.
-- [ ] Phase 9 device check: run the app in Expo Go and on an Android emulator against `make dev`, sign in, add an expense and see it on web after refresh; check swipe, SecureStore persistence across restarts, the offline screen, and `todayLocal` under Hermes (Phase 9 closed without it, ADR-0011).
+- [ ] (Deferred with mobile, 2026-12-16) Phase 9 device check: run the app in Expo Go and on an Android emulator against `make dev`, sign in, add an expense and see it on web after refresh; check swipe, SecureStore persistence across restarts, the offline screen, and `todayLocal` under Hermes (Phase 9 closed without it, ADR-0011).
 - [ ] Mobile: a logout during an in-flight refresh can write a server-revoked token back to SecureStore; a failed SecureStore write after rotation goes unnoticed and later ends in a logout.
 - [ ] Mobile: Undo can be double-tapped; Undo is offered when the category or source is archived (restore gets 409); edit mode shows no checked chip for an archived category or source, and an archived source fails on save without saying why up front; no message when Save is impossible (no active sources or expense categories).
 - [ ] Mobile: the quick-add form keeps its default date if left open past Lisbon midnight.
 - [ ] Mobile tests: pull-to-refresh and `fetchNextPage` on the transactions list, the tab bar (order, centre Add opens `/add`), and the swipe buttons (they also need `role` and accessibility labels).
 - [ ] Remove the unused `zod` dependency from `apps/mobile`; note in ADR-0011 that the React override moves with Expo's supported React version.
 - [ ] Before an EAS release build: the API URL must be HTTPS (Android blocks cleartext in release builds).
-- [ ] Phase 10: build the preview APK (`eas init`, then `eas build -p android --profile preview --env EXPO_PUBLIC_API_URL=...`) and install it; run the optional Maestro flow (quick-add, then Home bar updates); repeat the Phase 9 device check with the new screens.
+- [ ] (Deferred with mobile, 2026-12-16) Phase 10: build the preview APK (`eas init`, then `eas build -p android --profile preview --env EXPO_PUBLIC_API_URL=...`) and install it; run the optional Maestro flow (quick-add, then Home bar updates); repeat the Phase 9 device check with the new screens.
 - [ ] Mobile: category unarchive (needs an API endpoint), icon choice for categories, confirmation before archive and delete (goals, recurring, sources), a reconcile difference preview, and a free-money figure on the Goals screen.
 - [ ] Mobile: the Budget screen's week value is 7 times the day value; use `/summary/week` for the exact derived value (§4.3 remainder cents and month boundaries).
 - [ ] Mobile tests: the tab bar, the Reports swipe gesture itself (only the helper and buttons are tested), and the animated bar values (reanimated is mocked in Jest).
 - [ ] `apps/mobile` keeps `zod` only for a type import in `lib/forms.ts`; it can become a type-only dependency through `@kakeibo/shared`.
 - [ ] Add `DEMO_MODE=false` to `.env.example` (blocked for Claude by the `Read(./.env*)` deny rule in Phase 11).
-- [ ] Phase 12: run the demo as its own deployment with its own `DATABASE_URL`, seed it once with `cmd/seed`, and route `/config` and `/auth/demo` to the API (ADR-0013); migrate before seeding.
+- [ ] Phase 13: run the demo as its own deployment with its own `DATABASE_URL`, seed it once with `cmd/seed`, and route `/config` and `/auth/demo` to the API (ADR-0013); migrate before seeding.
 - [ ] Demo limits are in memory per instance; add a per-user transaction count cap if the public demo is abused (ADR-0013).
 - [ ] Test the `demo-db` and `dev` Makefile targets (`DEMO_MODE=true make dev`) where `make` is installed.
 - [ ] Show the demo banner on every mobile screen, not only Home.
