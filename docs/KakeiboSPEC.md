@@ -1111,7 +1111,20 @@ Until Phase 13 the local `kakeibo` database is the only copy of the owner's real
 - **Before closing:** Back up the local DB before running anything that touches the database.
 
 **Session log**
-- _Date:_ · _Done:_ · _Decisions:_ · _Deviations:_ · _UI/UX issues found:_ · _Follow-ups:_
+- _Date:_ 2026-12-16
+- _Done:_ `make backup`, automatic `pre-migrate-` backup before `make migrate` (last 20 kept), `make restore` into a scratch DB (`kakeibo` only with `FORCE=1`), `make migrate-down` guard for `kakeibo`, `make` loads `.env` (shell variables win), README "Daily local use". Verified by hand: restore round trip matches row counts, data survives `docker compose down` without `-v`, guards refuse.
+- _Deviations:_ the Makefile targets have no test harness, so they were checked by hand instead of tests first.
+- _UI/UX issues found_ (review on the `kakeibo_demo` seed with Claude in Chrome, 1280 px and a 390 px frame, light and dark; dashboard and Reports numbers match the API; no contrast failures, no horizontal overflow, every control named). Agreed with the owner:
+  - [ ] P1-1 Reports daily chart has no text alternative (WCAG 1.1.1): add a `role="img"` label with a summary and a visually hidden table of daily amounts.
+  - [ ] P1-2 Closing a dialog with Escape leaves focus on `<body>`: return focus to the button that opened it, in every dialog.
+  - [ ] P2-3 Keyboard-first add: `N` opens the add dialog anywhere, focus on amount, last-used source and category prefilled, Enter saves, an Add button on the dashboard.
+  - [ ] P2-5 Transaction rows lead with the note (fallback: category), with category and source below, as on the dashboard.
+  - [ ] P3-6 Each day header in Transactions shows the day's total.
+  - [ ] P3-7 Source cards keep Edit and Reconcile; Archive and Delete move into a "More" menu.
+  - [ ] P3-8 "Skip to content" link; dashboard "View all" target at least 24 px.
+  - [ ] P3-9 Dashboard uses the same container width as the other pages.
+  - Not agreed: P2-4 (collapse the six filters on small screens, visible From/To labels), moved to §9.
+- _Decisions:_ · _Follow-ups:_
 
 ---
 
@@ -1311,6 +1324,7 @@ Each one is a single-session phase. Add it to the tracker when you pick it up.
 - [ ] Demo limits are in memory per instance; add a per-user transaction count cap if the public demo is abused (ADR-0013).
 - [ ] Test the `demo-db` and `dev` Makefile targets (`DEMO_MODE=true make dev`) where `make` is installed.
 - [ ] Show the demo banner on every mobile screen, not only Home.
+- [ ] Web, small screens: the six Transactions filters fill the first screen at 390 px; collapse them behind a "Filters" button with an active count, and give the date filters visible From/To labels (Phase 12 review; not picked by the owner for Phase 12).
 - [ ] `cmd/seed` marks an empty, unmarked database as the demo database on first run (operator intent, fails closed afterwards: normal mode refuses to start on it). Consider a `--new-demo-db` flag. The demo database must be migrated before it is seeded (ADR-0013).
 - [ ] Demo isolation: the "no other users" check in `Reset` is not serialised against user creation; Reset's test only asserts another user's sources survive (not their transactions, goals, tokens); `cmd/seed` and the demo wiring in `cmd/api/main.go` (reset at start and at 00:05, a failed reset skips catch-up) have no tests.
 - [ ] Demo rate limits trust `Fly-Client-IP` (ADR-0004); off Fly or with a reachable origin it can be forged. Keep the demo behind Fly's proxy only.
