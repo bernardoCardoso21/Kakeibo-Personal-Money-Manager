@@ -19,7 +19,10 @@ describe('eas.json', () => {
   it('has a LAN test profile that opts in to cleartext traffic', () => {
     expect(easJson.build['preview-lan']).toMatchObject({
       extends: 'preview',
-      env: { ALLOW_CLEARTEXT: '1' },
+      env: {
+        ALLOW_CLEARTEXT: '1',
+        EXPO_PUBLIC_API_URL: expect.stringMatching(/^http:\/\//),
+      },
     });
     expect(easJson.build.preview).not.toHaveProperty('env.ALLOW_CLEARTEXT');
   });
