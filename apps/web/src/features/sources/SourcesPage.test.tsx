@@ -54,9 +54,8 @@ describe('SourcesPage', () => {
       }),
     );
     renderPage();
-    await userEvent.click(
-      await screen.findByRole('button', { name: 'Archive' }),
-    );
+    await openMenu();
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Archive' }));
     await waitFor(() => expect(archived).toBe(true));
   });
 
@@ -79,9 +78,8 @@ describe('SourcesPage', () => {
       ),
     );
     renderPage();
-    await userEvent.click(
-      await screen.findByRole('button', { name: 'Delete' }),
-    );
+    await openMenu();
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Delete' }));
     const dialog = await screen.findByRole('dialog');
     await userEvent.click(
       Array.from(dialog.querySelectorAll('button')).find(
@@ -90,4 +88,51 @@ describe('SourcesPage', () => {
     );
     expect(await screen.findByText('archive it instead')).toBeInTheDocument();
   });
+
+  it('keeps Edit and Reconcile on the card and the rest in a menu', async () => {
+    server.use(
+      http.get(`${API}/sources`, () => HttpResponse.json({ items: [bank1] })),
+    );
+    renderPage();
+    expect(
+      await screen.findByRole('button', { name: 'Edit' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Reconcile' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Archive' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Delete' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('returns focus to the menu button when the delete is cancelled', async () => {
+    server.use(
+      http.get(`${API}/sources`, () => HttpResponse.json({ items: [bank1] })),
+    );
+    renderPage();
+    await openMenu();
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Delete' }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(
+      Array.from(dialog.querySelectorAll('button')).find(
+        (b) => b.textContent === 'Cancel',
+      )!,
+    );
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: `More actions for ${bank1.name}` }),
+      ).toHaveFocus(),
+    );
+  });
 });
+
+async function openMenu() {
+  await userEvent.click(
+    await screen.findByRole('button', {
+      name: `More actions for ${bank1.name}`,
+    }),
+  );
+}
