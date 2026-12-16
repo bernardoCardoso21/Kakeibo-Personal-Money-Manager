@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 
 export function Field({
   label,
@@ -146,5 +146,25 @@ export function Section({
       </Text>
       {children}
     </View>
+  );
+}
+
+export function FormShell({
+  title,
+  children,
+  onCancel,
+}: {
+  title: string;
+  children: ReactNode;
+  onCancel: () => void;
+}) {
+  return (
+    <ScrollView
+      contentContainerClassName="gap-4 p-4"
+      keyboardShouldPersistTaps="handled"
+    >
+      <Section title={title}>{children}</Section>
+      <Button label="Cancel" variant="secondary" onPress={onCancel} />
+    </ScrollView>
   );
 }

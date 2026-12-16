@@ -13,7 +13,7 @@ import {
 } from '@kakeibo/shared';
 import { useState } from 'react';
 import { RefreshControl, ScrollView, Text, View } from 'react-native';
-import { Button, Choice, Field, FormError, Section } from '@/components/form';
+import { Button, Choice, Field, FormError, FormShell } from '@/components/form';
 import { Card, ErrorState, Loading } from '@/components/ui';
 import { errorMessage } from '@/lib/errors';
 import { parseForm, type FieldErrors } from '@/lib/forms';
@@ -127,26 +127,6 @@ export function SourcesScreen({ today }: { today: string }) {
           </View>
         </Card>
       ))}
-    </ScrollView>
-  );
-}
-
-function FormShell({
-  title,
-  children,
-  onCancel,
-}: {
-  title: string;
-  children: React.ReactNode;
-  onCancel: () => void;
-}) {
-  return (
-    <ScrollView
-      contentContainerClassName="gap-4 p-4"
-      keyboardShouldPersistTaps="handled"
-    >
-      <Section title={title}>{children}</Section>
-      <Button label="Cancel" variant="secondary" onPress={onCancel} />
     </ScrollView>
   );
 }
