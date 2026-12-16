@@ -1,9 +1,8 @@
 import type { Schemas } from '@kakeibo/api-client';
-import { formatMoney, periodLabel } from '@kakeibo/shared';
+import { formatMoney, incomeBarGeometry, periodLabel } from '@kakeibo/shared';
 import { AlertTriangle, CircleCheck, OctagonAlert } from 'lucide-react';
 import { useState } from 'react';
 import { cn } from '@/lib/utils';
-import { incomeBarGeometry } from './incomeBarGeometry';
 
 type Status = Schemas['BudgetStatus'];
 

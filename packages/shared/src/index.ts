@@ -1,6 +1,7 @@
 export * from './dates';
 export * from './periods';
 export * from './money';
+export * from './incomeBarGeometry';
 export * from './schemas';
 export { ApiError, ApiProvider, unwrap, useApi } from './hooks/api';
 export { keys as queryKeys } from './hooks/keys';

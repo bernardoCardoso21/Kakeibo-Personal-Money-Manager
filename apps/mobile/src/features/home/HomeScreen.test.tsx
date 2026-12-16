@@ -16,6 +16,23 @@ describe('HomeScreen', () => {
     ).toBeOnTheScreen();
   });
 
+  it('shows the income bar and net worth split into allocated and free money', async () => {
+    await renderWithApi(<HomeScreen />, {
+      'GET /dashboard': () =>
+        dashboard({
+          allocatedToGoals: { amountCents: 200000, currency: 'EUR' },
+          freeMoney: { amountCents: 1034500, currency: 'EUR' },
+        }),
+    });
+    expect(
+      await screen.findByRole('progressbar', { name: /Income bar/ }),
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByText(`${formatMoney(200000)} in goals`),
+    ).toBeOnTheScreen();
+    expect(screen.getByText(`${formatMoney(1034500)} free`)).toBeOnTheScreen();
+  });
+
   it('shows an error with a retry when the dashboard fails', async () => {
     await renderWithApi(<HomeScreen />, {
       'GET /dashboard': () =>
