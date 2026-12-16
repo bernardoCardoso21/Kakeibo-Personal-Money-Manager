@@ -59,6 +59,8 @@ async function type(keys: string[]) {
 }
 
 describe('QuickAddForm', () => {
+  beforeEach(() => jest.clearAllMocks());
+
   it('saves an expense with the typed amount, the picked chip, the last-used source and today', async () => {
     const onSaved = jest.fn();
     const { api } = await renderWithApi(

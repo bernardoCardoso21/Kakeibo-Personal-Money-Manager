@@ -14,6 +14,7 @@ import { RefreshControl, ScrollView, Text, View } from 'react-native';
 import { Button, Choice, Field, FormError, FormShell } from '@/components/form';
 import { Card, ErrorState, Loading } from '@/components/ui';
 import { errorMessage } from '@/lib/errors';
+import { savedHaptic } from '@/lib/haptics';
 import { parseForm, type FieldErrors } from '@/lib/forms';
 
 type Goal = Schemas['Goal'];
@@ -140,6 +141,7 @@ function GoalForm({ onDone }: { onDone: () => void }) {
         target: money(parsed.data.targetCents),
         deadline: parsed.data.deadline,
       });
+      savedHaptic();
       onDone();
     } catch (error) {
       setFormError(errorMessage(error));
@@ -212,6 +214,7 @@ function ContributionForm({
         date: parsed.data.date,
         note: parsed.data.note,
       });
+      savedHaptic();
       onDone();
     } catch (error) {
       setFormError(errorMessage(error));

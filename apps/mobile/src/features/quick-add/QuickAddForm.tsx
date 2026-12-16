@@ -3,6 +3,7 @@ import {
   addDays,
   centsToInput,
   dayHeading,
+  queryKeys,
   useCategories,
   useCreateTransaction,
   useSources,
@@ -10,11 +11,21 @@ import {
   useUpdateTransaction,
 } from '@kakeibo/shared';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { useQueryClient } from '@tanstack/react-query';
+import * as Haptics from 'expo-haptics';
 import { useRef, useState } from 'react';
-import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import {
+  Alert,
+  Pressable,
+  ScrollView,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { ErrorState, Loading } from '@/components/ui';
 import { errorMessage } from '@/lib/errors';
 import {
+  applyExpenseToDashboard,
   buildExpense,
   defaultSourceId,
   keypadReducer,
@@ -54,6 +65,7 @@ export function QuickAddForm({
     type: 'expense',
     limit: 200,
   });
+  const queryClient = useQueryClient();
   const create = useCreateTransaction();
   const update = useUpdateTransaction();
 
@@ -97,25 +109,53 @@ export function QuickAddForm({
     if (!draft || inFlight.current) return;
     inFlight.current = true;
     setFormError(null);
+    if (!transaction) {
+      saveOptimistically(draft);
+      return;
+    }
     try {
-      if (transaction) {
-        await update.mutateAsync({
-          id: transaction.id,
-          amount: draft.amount,
-          categoryId: draft.categoryId,
-          sourceId: draft.sourceId,
-          date: draft.date,
-          note: draft.note ?? null,
-        });
-      } else {
-        await create.mutateAsync(draft);
-      }
+      await update.mutateAsync({
+        id: transaction.id,
+        amount: draft.amount,
+        categoryId: draft.categoryId,
+        sourceId: draft.sourceId,
+        date: draft.date,
+        note: draft.note ?? null,
+      });
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       onSaved();
     } catch (error) {
       setFormError(errorMessage(error));
     } finally {
       inFlight.current = false;
     }
+  }
+
+  function saveOptimistically(expense: NonNullable<typeof draft>) {
+    const previous = queryClient.getQueryData<Schemas['Dashboard']>(
+      queryKeys.dashboard,
+    );
+    if (previous) {
+      queryClient.setQueryData(
+        queryKeys.dashboard,
+        applyExpenseToDashboard(
+          previous,
+          expense.amount.amountCents,
+          expense.date,
+        ),
+      );
+    }
+    create
+      .mutateAsync(expense)
+      .then(() =>
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success),
+      )
+      .catch((error: unknown) => {
+        if (previous) queryClient.setQueryData(queryKeys.dashboard, previous);
+        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+        Alert.alert('Could not save the expense', errorMessage(error));
+      });
+    onSaved();
   }
 
   return (

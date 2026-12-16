@@ -12,6 +12,7 @@ import { useState } from 'react';
 import { Button, Choice, Field, FormError, FormShell } from '@/components/form';
 import { ErrorState, Loading } from '@/components/ui';
 import { errorMessage } from '@/lib/errors';
+import { savedHaptic } from '@/lib/haptics';
 import { parseForm, type FieldErrors } from '@/lib/forms';
 
 type Transaction = Schemas['Transaction'];
@@ -97,6 +98,7 @@ export function IncomeForm({
           note: d.note,
         });
       }
+      savedHaptic();
       onSaved();
     } catch (error) {
       setFormError(errorMessage(error));

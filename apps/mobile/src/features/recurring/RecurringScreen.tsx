@@ -21,6 +21,7 @@ import { RefreshControl, ScrollView, Text, View } from 'react-native';
 import { Button, Choice, Field, FormError, FormShell } from '@/components/form';
 import { Card, ErrorState, Loading } from '@/components/ui';
 import { errorMessage } from '@/lib/errors';
+import { savedHaptic } from '@/lib/haptics';
 import { parseForm, type FieldErrors } from '@/lib/forms';
 
 type Rule = Schemas['RecurringRule'];
@@ -238,6 +239,7 @@ function RuleForm({
           endDate: d.endDate,
         });
       }
+      savedHaptic();
       onDone();
     } catch (error) {
       setFormError(errorMessage(error));

@@ -94,3 +94,36 @@ export function buildExpense(
 export function recentWindow(today: string): { from: string; to: string } {
   return { from: addDays(today, -(RECENT_DAYS - 1)), to: today };
 }
+
+type Dashboard = Schemas['Dashboard'];
+
+const addCents = (m: Schemas['Money'], delta: number): Schemas['Money'] => ({
+  ...m,
+  amountCents: m.amountCents + delta,
+});
+
+export function applyExpenseToDashboard(
+  dashboard: Dashboard,
+  cents: number,
+  date: string,
+): Dashboard {
+  if (date.slice(0, 7) !== dashboard.today.slice(0, 7)) return dashboard;
+  const safe = dashboard.safeToSpendToday;
+  return {
+    ...dashboard,
+    incomeBar: {
+      ...dashboard.incomeBar,
+      spent: addCents(dashboard.incomeBar.spent, cents),
+      remaining: addCents(dashboard.incomeBar.remaining, -cents),
+    },
+    monthBudget: {
+      ...dashboard.monthBudget,
+      spent: addCents(dashboard.monthBudget.spent, cents),
+      remaining: addCents(dashboard.monthBudget.remaining, -cents),
+    },
+    safeToSpendToday:
+      date === dashboard.today
+        ? { ...safe, amountCents: Math.max(0, safe.amountCents - cents) }
+        : safe,
+  };
+}
