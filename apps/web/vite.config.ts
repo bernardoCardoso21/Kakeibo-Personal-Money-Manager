@@ -6,6 +6,7 @@ import { defineConfig } from 'vitest/config';
 
 const apiPaths = [
   '/auth',
+  '/config',
   '/me',
   '/sources',
   '/categories',
