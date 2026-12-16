@@ -35,6 +35,24 @@ The More tab shows which API URL the app is using. The phone needs to reach port
 | `pnpm typecheck` | `tsc --noEmit`                      |
 | `pnpm lint`      | ESLint                              |
 
+## Building an installable APK (EAS)
+
+`eas.json` has two Android profiles that both produce an `.apk`:
+
+| Profile       | Use                                                   |
+| ------------- | ----------------------------------------------------- |
+| `development` | Development client; connects to Metro on your machine |
+| `preview`     | Standalone APK to install on a phone and test         |
+
+```bash
+npm i -g eas-cli
+eas login
+eas init                       # first time only: links the project and writes the project id into app.json
+eas build -p android --profile preview --env EXPO_PUBLIC_API_URL=https://<your-api-host>
+```
+
+`EXPO_PUBLIC_API_URL` is read at build time, so a preview APK must be built against an API the phone can reach (a deployed API arrives in Phase 12, or your computer's LAN address for now). `eas build` prints a link to download and install the APK.
+
 ## Notes
 
 - Refresh tokens are kept in Expo SecureStore; the access token stays in memory. The app signs in as `client: "mobile"`, so the API returns the refresh token in the body instead of a cookie (ADR-0004, ADR-0011).
