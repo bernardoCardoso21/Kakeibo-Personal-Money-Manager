@@ -95,7 +95,7 @@ describe('QuickAddForm', () => {
       routes(),
     );
     await screen.findByRole('radio', { name: 'Fun' });
-    const group = screen.getByRole('radiogroup', { name: 'Category' });
+    const group = screen.getByTestId('chips-Category');
     expect(
       within(group)
         .getAllByRole('radio')
