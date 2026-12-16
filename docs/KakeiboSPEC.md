@@ -120,7 +120,7 @@ Status legend: `⬜ Not started` · `🟡 In progress` · `✅ Done` · `⛔ Blo
 | 8 | Web app — dashboard, reports & charts | ✅ Done | 2026-12-15 | ADR-0010 |
 | 9 | Mobile app — foundation & quick-add | ✅ Done | 2026-12-16 | ADR-0011; device check pending (§9) |
 | 10 | Mobile app — feature parity | ✅ Done | 2026-12-16 | ADR-0012; EAS APK build pending (§9) |
-| 11 | Demo mode & seed data | 🟡 In progress | 2026-12-16 | |
+| 11 | Demo mode & seed data | ✅ Done | 2026-12-16 | ADR-0013 |
 | 12 | Deployment, IaC & CI/CD | ⬜ Not started | — | |
 | 13 | Portfolio polish | ⬜ Not started | — | |
 | B1+ | Backlog phases (optional, §7) | ⏸ Deferred | — | |
@@ -1027,15 +1027,15 @@ GET    /healthz   GET /readyz   GET /docs   GET /openapi.yaml
 **Goal:** a safe public demo with realistic fake data.
 
 **Tasks**
-- [ ] `server/cmd/seed`: a deterministic fake-data generator (seeded RNG) producing about 6 months of history. Sources: "Main Bank", "Savings Bank", "Card Marketplace", "Coaching Platform". Realistic expenses per category, salary recurring on the 25th, subscriptions, a few extra incomes, 2 goals.
-- [ ] When `DEMO_MODE=true`:
+- [x] `server/cmd/seed`: a deterministic fake-data generator (seeded RNG) producing about 6 months of history. Sources: "Main Bank", "Savings Bank", "Card Marketplace", "Coaching Platform". Realistic expenses per category, salary recurring on the 25th, subscriptions, a few extra incomes, 2 goals.
+- [x] When `DEMO_MODE=true`:
   - the login page shows a **"Try the demo"** button (logs in a demo user with no password field)
-  - a banner says "Demo — data resets daily at 03:00 UTC"
+  - a banner says "Demo — data resets daily at 00:05 Lisbon time" (00:05 per the Decisions log)
   - the reset job truncates and reseeds nightly; dates shift so the data always ends "today"
   - write operations are allowed (so visitors can play) but rate-limited
   - the owner-bootstrap env vars are ignored
-- [ ] The web and mobile apps read `demoMode` from `GET /me` or a `GET /config` endpoint.
-- [ ] Tests: the seed is deterministic, and reset is idempotent.
+- [x] The web and mobile apps read `demoMode` from `GET /me` or a `GET /config` endpoint.
+- [x] Tests: the seed is deterministic, and reset is idempotent.
 
 **Acceptance criteria**
 - `DEMO_MODE=true make dev` → a visitor can explore a fully populated dashboard with one click.
@@ -1054,7 +1054,22 @@ GET    /healthz   GET /readyz   GET /docs   GET /openapi.yaml
 - **Before closing:** `/code-review` asking for a review of the isolation guarantees.
 
 **Session log**
-- _Date:_ · _Done:_ · _Decisions:_ · _Deviations:_ · _Follow-ups:_
+- _Date:_ 2026-12-16
+- _Done:_
+  - `domain/demo.Generate(seed, today)`: a seeded, pure generator with about 6 months of history ending today (4 sources, six expense categories, salary on the 25th, subscriptions, extra incomes, transfers, 2 goals, budgets). Tests cover determinism, shape, history ending today, consistency, the volume cap and a positive safe-to-spend on every day of 14 months.
+  - `service.Demo.Reset`: transactional, idempotent, scoped to the demo user, guarded by the marker. `CheckDemoIsolation` at startup. `Auth.DemoLogin`.
+  - Migration `00005` (`demo_marker`), `cmd/seed`, `DEMO_MODE` config (drops the owner bootstrap), nightly reset in the 00:05 job, `DEMO_MODE=true make dev` on a separate `kakeibo_demo` database.
+  - API: public `GET /config` and `POST /auth/demo` (404 outside demo mode), per-IP rate limits on demo writes and demo logins.
+  - Web and mobile: "Try the demo" button on login, demo banner (web shell, mobile Home), `useConfig`, `demoLogin` in the shared session and auth provider.
+  - Checked by hand: seed, startup isolation in both directions on real Postgres, and a browser click-through (Try the demo, populated dashboard, banner).
+- _Decisions:_ ADR-0013. Three entries added to the Decisions log (reset at 00:05 Lisbon, marker-row isolation, 60 writes and 10 demo logins per minute per IP).
+- _Deviations:_
+  - Banner says 00:05 Lisbon time, not 03:00 UTC (owner's decision).
+  - Config and HTTP tests were committed in the same commit as part of the implementation, not as a separate `test:` commit.
+  - `make` is not installed locally, so Makefile targets were run by hand; the new `demo-db` target is untested.
+  - `.env.example` was not updated (blocked by the `Read(./.env*)` deny rule): add `DEMO_MODE=false`.
+  - The mobile banner shows on Home only, not on every screen.
+- _Follow-ups:_ see §9.
 
 ---
 
@@ -1207,7 +1222,7 @@ Each one is a single-session phase. Add it to the tracker when you pick it up.
 - [x] Implement `GET /readyz` (DB ping) when the pgx pool is wired in Phase 2.
 - [ ] Add more request/response examples to `api/openapi.yaml` as endpoints are implemented.
 - [ ] Check that the OpenAPI request-validation middleware (kin-openapi) handles 3.1 schemas (`type: [T, "null"]`) before relying on it in Phase 2.
-- [ ] Expose `demoMode` via `/me` or `/config` in Phase 11.
+- [x] Expose `demoMode` via `/me` or `/config` in Phase 11: `GET /config` (ADR-0013).
 - [ ] Log a startup warning when the users table is empty and `OWNER_EMAIL` / `OWNER_PASSWORD` are missing (today bootstrap skips silently).
 - [ ] If user deletion is ever added: a still-valid access token for a deleted user should get 401, not a 500 from the `users` foreign key.
 - [ ] CI coverage gate for NFR-04 (domain/service ≥ 85%, Go overall ≥ 75%) — Phase 12.
@@ -1218,7 +1233,7 @@ Each one is a single-session phase. Add it to the tracker when you pick it up.
 - [x] Measure `GET /transactions?q=` against NFR-05 in Phase 4; add a `pg_trgm` index on note and category name if it is slow (ADR-0005). Measured p95 ≈ 31 ms with 10k transactions (`KAKEIBO_PERF=1`); no index needed yet.
 - [x] Replace `service.NoExpectedIncome` with the recurrence-based expected income and fill `upcomingRecurring` on `/dashboard` (Phase 5).
 - [x] Fill `allocatedToGoals` on `/dashboard` from goal contributions (Phase 6, ADR-0008).
-- [ ] Cap per-user transaction volume on the public demo (Phase 11): enough maximum-size transactions push period and balance sums past `BIGINT`, and those endpoints return 500 for that user (ADR-0006).
+- [x] (Phase 11: the seed stays under 1500 transactions and 100 contributions per goal; visitor writes are rate-limited, ADR-0013. A hard per-user cap is still open.) Cap per-user transaction volume on the public demo (Phase 11): enough maximum-size transactions push period and balance sums past `BIGINT`, and those endpoints return 500 for that user (ADR-0006).
 - [x] Add `JOB_SECRET` to `.env.example` (blocked for Claude by the `Read(./.env*)` deny rule in Phase 5; added by the owner in 9795061).
 - [ ] Test that the dashboard reads expected income in its snapshot (needs a concurrent post; deferred from Phase 4 and 5).
 - [ ] Test that one failing rule doesn't stop `RunDue` posting the others (needs fault injection).
@@ -1244,3 +1259,13 @@ Each one is a single-session phase. Add it to the tracker when you pick it up.
 - [ ] Mobile: the Budget screen's week value is 7 times the day value; use `/summary/week` for the exact derived value (§4.3 remainder cents and month boundaries).
 - [ ] Mobile tests: the tab bar, the Reports swipe gesture itself (only the helper and buttons are tested), and the animated bar values (reanimated is mocked in Jest).
 - [ ] `apps/mobile` keeps `zod` only for a type import in `lib/forms.ts`; it can become a type-only dependency through `@kakeibo/shared`.
+- [ ] Add `DEMO_MODE=false` to `.env.example` (blocked for Claude by the `Read(./.env*)` deny rule in Phase 11).
+- [ ] Phase 12: run the demo as its own deployment with its own `DATABASE_URL`, seed it once with `cmd/seed`, and route `/config` and `/auth/demo` to the API (ADR-0013); migrate before seeding.
+- [ ] Demo limits are in memory per instance; add a per-user transaction count cap if the public demo is abused (ADR-0013).
+- [ ] Test the `demo-db` and `dev` Makefile targets (`DEMO_MODE=true make dev`) where `make` is installed.
+- [ ] Show the demo banner on every mobile screen, not only Home.
+- [ ] `cmd/seed` marks an empty, unmarked database as the demo database on first run (operator intent, fails closed afterwards: normal mode refuses to start on it). Consider a `--new-demo-db` flag. The demo database must be migrated before it is seeded (ADR-0013).
+- [ ] Demo isolation: the "no other users" check in `Reset` is not serialised against user creation; Reset's test only asserts another user's sources survive (not their transactions, goals, tokens); `cmd/seed` and the demo wiring in `cmd/api/main.go` (reset at start and at 00:05, a failed reset skips catch-up) have no tests.
+- [ ] Demo rate limits trust `Fly-Client-IP` (ADR-0004); off Fly or with a reachable origin it can be forged. Keep the demo behind Fly's proxy only.
+- [ ] E2E: a Playwright flow for seed, "Try the demo" and a populated dashboard (checked by hand with Claude in Chrome in Phase 11).
+

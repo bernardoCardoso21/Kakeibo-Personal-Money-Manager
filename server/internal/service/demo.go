@@ -233,9 +233,14 @@ func insertDemoData(ctx context.Context, tx pgx.Tx, userID uuid.UUID, data demo.
 // CheckDemoIsolation proves, on the database actually connected, that demo mode and the demo
 // marker agree: demo mode needs the marker, and normal mode must not have it.
 func CheckDemoIsolation(ctx context.Context, pool *pgxpool.Pool, demoMode bool) error {
-	var marked bool
-	if err := pool.QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM demo_marker)").Scan(&marked); err != nil {
+	var hasTable, marked bool
+	if err := pool.QueryRow(ctx, "SELECT to_regclass('demo_marker') IS NOT NULL").Scan(&hasTable); err != nil {
 		return err
+	}
+	if hasTable {
+		if err := pool.QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM demo_marker)").Scan(&marked); err != nil {
+			return err
+		}
 	}
 	switch {
 	case demoMode && !marked:

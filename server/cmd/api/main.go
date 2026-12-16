@@ -40,6 +40,13 @@ func run(logger *slog.Logger) error {
 	}
 	defer pool.Close()
 
+	// Before migrations, so a process pointed at the wrong database changes nothing there.
+	if err := service.CheckDemoIsolation(ctx, pool, cfg.DemoMode); err != nil {
+		if errors.Is(err, service.ErrNotDemoDatabase) {
+			err = fmt.Errorf("%w: run cmd/seed with DEMO_MODE=true against the demo database first", err)
+		}
+		return err
+	}
 	sqlDB := stdlib.OpenDBFromPool(pool)
 	provider, err := migrations.NewProvider(sqlDB)
 	if err != nil {
@@ -50,12 +57,6 @@ func run(logger *slog.Logger) error {
 	}
 	_ = sqlDB.Close()
 
-	if err := service.CheckDemoIsolation(ctx, pool, cfg.DemoMode); err != nil {
-		if errors.Is(err, service.ErrNotDemoDatabase) {
-			err = fmt.Errorf("%w: run cmd/seed with DEMO_MODE=true against the demo database first", err)
-		}
-		return err
-	}
 	created, err := service.BootstrapOwner(ctx, pool, cfg.OwnerEmail, cfg.OwnerPassword)
 	if err != nil {
 		return err
