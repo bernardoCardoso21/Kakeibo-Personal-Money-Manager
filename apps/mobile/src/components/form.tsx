@@ -156,7 +156,7 @@ export function FormShell({
 }: {
   title: string;
   children: ReactNode;
-  onCancel: () => void;
+  onCancel?: () => void;
 }) {
   return (
     <ScrollView
@@ -164,7 +164,9 @@ export function FormShell({
       keyboardShouldPersistTaps="handled"
     >
       <Section title={title}>{children}</Section>
-      <Button label="Cancel" variant="secondary" onPress={onCancel} />
+      {onCancel ? (
+        <Button label="Cancel" variant="secondary" onPress={onCancel} />
+      ) : null}
     </ScrollView>
   );
 }
