@@ -3,7 +3,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ErrorState, Loading } from '@/components/ui';
-import { QuickAddForm } from '@/features/quick-add/QuickAddForm';
+import { TransactionEditor } from '@/features/transactions/TransactionEditor';
 import { errorMessage } from '@/lib/errors';
 
 export default function EditTransactionScreen() {
@@ -15,7 +15,9 @@ export default function EditTransactionScreen() {
       edges={['bottom']}
       className="flex-1 bg-white dark:bg-zinc-950"
     >
-      <Stack.Screen options={{ headerShown: true, title: 'Edit expense' }} />
+      <Stack.Screen
+        options={{ headerShown: true, title: 'Edit transaction' }}
+      />
       {isPending ? (
         <Loading />
       ) : error ? (
@@ -24,7 +26,7 @@ export default function EditTransactionScreen() {
           onRetry={() => void refetch()}
         />
       ) : (
-        <QuickAddForm
+        <TransactionEditor
           today={today}
           transaction={data}
           onSaved={() => router.back()}

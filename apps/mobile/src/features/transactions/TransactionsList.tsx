@@ -126,7 +126,9 @@ export function TransactionsList({
             subtitle={[names.get(item.sourceId), item.note]
               .filter(Boolean)
               .join(' · ')}
-            onEdit={item.type === 'expense' ? () => onEdit(item.id) : undefined}
+            onEdit={
+              item.type === 'adjustment' ? undefined : () => onEdit(item.id)
+            }
             onDelete={() => void remove(item)}
           />
         )}
