@@ -8,6 +8,7 @@ import {
   statusText,
 } from '@/components/ui';
 import { errorMessage } from '@/lib/errors';
+import { DemoBanner } from '@/features/demo/DemoBanner';
 import { IncomeBar } from './IncomeBar';
 
 export function HomeScreen() {
@@ -31,6 +32,7 @@ export function HomeScreen() {
         />
       }
     >
+      <DemoBanner />
       <Card>
         <Text className="text-sm text-zinc-500">Safe to spend today</Text>
         <Text className="text-4xl font-bold text-zinc-900 dark:text-zinc-50">

@@ -2,9 +2,10 @@ import { useAuth } from '@kakeibo/shared';
 import { KeyboardAvoidingView, Platform, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LoginForm } from '@/features/auth/LoginForm';
+import { TryDemoButton } from '@/features/demo/TryDemoButton';
 
 export default function LoginScreen() {
-  const { login } = useAuth();
+  const { login, demoLogin } = useAuth();
   return (
     <SafeAreaView className="flex-1 bg-white dark:bg-zinc-950">
       <KeyboardAvoidingView
@@ -18,6 +19,7 @@ export default function LoginScreen() {
           <Text className="text-base text-zinc-500">Sign in to continue</Text>
         </View>
         <LoginForm onSubmit={({ email, password }) => login(email, password)} />
+        <TryDemoButton onDemo={demoLogin} />
       </KeyboardAvoidingView>
     </SafeAreaView>
   );

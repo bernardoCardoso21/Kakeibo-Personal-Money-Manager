@@ -49,7 +49,7 @@ describe('HomeScreen', () => {
       'GET /config': () => ({ demoMode: true }),
     });
     expect(
-      await screen.findByText('Demo — data resets daily at 00:05 Lisbon time'),
+      await screen.findByText('Demo â€” data resets daily at 00:05 Lisbon time'),
     ).toBeOnTheScreen();
   });
 });
