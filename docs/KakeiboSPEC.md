@@ -1065,6 +1065,8 @@ GET    /healthz   GET /readyz   GET /docs   GET /openapi.yaml
 - _Decisions:_ ADR-0013. Three entries added to the Decisions log (reset at 00:05 Lisbon, marker-row isolation, 60 writes and 10 demo logins per minute per IP).
 - _Deviations:_
   - Banner says 00:05 Lisbon time, not 03:00 UTC (owner's decision).
+  - The `spec-reviewer` found that the isolation check ran after migrations; it now runs first and tolerates a missing `demo_marker` table (fixed test-first).
+  - sqlc's generated `models.go` was stale after migration `00005`; the `finish-phase` drift check caught it and it was regenerated.
   - Config and HTTP tests were committed in the same commit as part of the implementation, not as a separate `test:` commit.
   - `make` is not installed locally, so Makefile targets were run by hand; the new `demo-db` target is untested.
   - `.env.example` was not updated (blocked by the `Read(./.env*)` deny rule): add `DEMO_MODE=false`.

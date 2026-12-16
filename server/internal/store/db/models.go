@@ -23,6 +23,11 @@ type Category struct {
 	UpdatedAt  pgtype.Timestamptz
 }
 
+type DemoMarker struct {
+	ID        bool
+	CreatedAt pgtype.Timestamptz
+}
+
 type GoalContribution struct {
 	ID          uuid.UUID
 	GoalID      uuid.UUID
