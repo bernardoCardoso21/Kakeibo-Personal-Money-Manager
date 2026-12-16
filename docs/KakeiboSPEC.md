@@ -1115,7 +1115,7 @@ Until Phase 13 the local `kakeibo` database is the only copy of the owner's real
 - _Done:_ `make backup`, automatic `pre-migrate-` backup before `make migrate` (last 20 kept), `make restore` into a scratch DB (`kakeibo` only with `FORCE=1`), `make migrate-down` guard for `kakeibo`, `make` loads `.env` (shell variables win), README "Daily local use". Verified by hand: restore round trip matches row counts, data survives `docker compose down` without `-v`, guards refuse.
 - _Deviations:_ the Makefile targets have no test harness, so they were checked by hand instead of tests first.
 - _UI/UX issues found_ (review on the `kakeibo_demo` seed with Claude in Chrome, 1280 px and a 390 px frame, light and dark; dashboard and Reports numbers match the API; no contrast failures, no horizontal overflow, every control named). Agreed with the owner:
-  - [ ] P1-1 Reports daily chart has no text alternative (WCAG 1.1.1): add a `role="img"` label with a summary and a visually hidden table of daily amounts.
+  - [x] P1-1 ~~Reports daily chart has no text alternative~~: not an issue. The chart is `aria-hidden` and the card already has a "Show as table" disclosure with the same daily amounts; the review script missed it. Nothing changed.
   - [ ] P1-2 Closing a dialog with Escape leaves focus on `<body>`: return focus to the button that opened it, in every dialog.
   - [ ] P2-3 Keyboard-first add: `N` opens the add dialog anywhere, focus on amount, last-used source and category prefilled, Enter saves, an Add button on the dashboard.
   - [ ] P2-5 Transaction rows lead with the note (fallback: category), with category and source below, as on the dashboard.
