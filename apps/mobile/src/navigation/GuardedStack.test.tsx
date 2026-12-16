@@ -8,15 +8,19 @@ const routes = (signedIn: boolean) => ({
   login: () => <Text>login screen</Text>,
   add: () => <Text>add screen</Text>,
   'transaction/[id]': () => <Text>edit screen</Text>,
+  sources: () => <Text>sources screen</Text>,
+  budget: () => <Text>budget screen</Text>,
 });
 
 describe('GuardedStack', () => {
-  it.each(['/transaction/t1', '/add'])(
+  it.each(['/transaction/t1', '/add', '/sources', '/budget'])(
     'does not open %s when signed out',
     async (url) => {
       await renderRouter(routes(false), { initialUrl: url });
       expect(screen.queryByText('edit screen')).toBeNull();
       expect(screen.queryByText('add screen')).toBeNull();
+      expect(screen.queryByText('sources screen')).toBeNull();
+      expect(screen.queryByText('budget screen')).toBeNull();
     },
   );
 

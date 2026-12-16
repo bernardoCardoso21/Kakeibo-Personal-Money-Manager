@@ -9,11 +9,29 @@ describe('MoreView', () => {
         email="owner@kakeibo.app"
         apiUrl="http://10.0.2.2:8080"
         onLogout={onLogout}
+        onOpen={jest.fn()}
       />,
     );
     expect(screen.getByText('owner@kakeibo.app')).toBeOnTheScreen();
     expect(screen.getByText('http://10.0.2.2:8080')).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'Log out' }));
     expect(onLogout).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['Sources', '/sources'],
+    ['Budget', '/budget'],
+  ])('opens %s', async (label, path) => {
+    const onOpen = jest.fn();
+    await render(
+      <MoreView
+        email="a@b.c"
+        apiUrl="http://x"
+        onLogout={jest.fn()}
+        onOpen={onOpen}
+      />,
+    );
+    await fireEvent.press(screen.getByRole('button', { name: label }));
+    expect(onOpen).toHaveBeenCalledWith(path);
   });
 });
