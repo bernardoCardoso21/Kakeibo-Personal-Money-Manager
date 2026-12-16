@@ -1,10 +1,12 @@
 import type { Schemas } from '@kakeibo/api-client';
 import { formatMoney } from '@kakeibo/shared';
 import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { API, server } from '@/test/server';
 import { bank1, eur, food, renderWithRouter, salary } from '@/test/utils';
+import { QuickAddProvider } from '@/features/transactions/QuickAdd';
 import { DashboardPage } from './DashboardPage';
 
 const money = (cents: number) => formatMoney(cents).replace(/\s/g, ' ');
@@ -182,5 +184,22 @@ describe('DashboardPage', () => {
     expect(within(recent).getAllByRole('listitem')).toHaveLength(2);
     expect(recent).toHaveTextContent(money(-1250));
     expect(s.limit()).toBe('5');
+  });
+});
+
+describe('DashboardPage quick add', () => {
+  it('opens the new transaction drawer from the header button', async () => {
+    serve();
+    renderWithRouter(
+      <QuickAddProvider>
+        <DashboardPage />
+      </QuickAddProvider>,
+    );
+    const add = await screen.findByRole('button', { name: /add transaction/i });
+    expect(add).toHaveAttribute('aria-keyshortcuts', 'N');
+    await userEvent.click(add);
+    expect(
+      screen.getByRole('dialog', { name: 'New transaction' }),
+    ).toBeInTheDocument();
   });
 });

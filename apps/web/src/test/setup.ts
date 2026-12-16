@@ -29,6 +29,7 @@ Element.prototype.releasePointerCapture ??= () => {};
 beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
 afterEach(() => {
   cleanup();
+  localStorage.clear();
   toast.dismiss();
   server.resetHandlers();
 });

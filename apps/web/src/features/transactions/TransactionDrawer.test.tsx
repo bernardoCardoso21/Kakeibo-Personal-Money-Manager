@@ -249,3 +249,61 @@ describe('TransactionDrawer', () => {
     );
   });
 });
+
+describe('TransactionDrawer defaults for a new entry', () => {
+  async function saveExpense(sourceName: string) {
+    server.use(
+      http.post(`${API}/transactions`, () =>
+        HttpResponse.json({ id: 't' }, { status: 201 }),
+      ),
+    );
+    const onOpenChange = vi.fn();
+    const view = renderWithApi(
+      <TransactionDrawer open onOpenChange={onOpenChange} />,
+    );
+    await ready();
+    await screen.findByRole('option', { name: 'Food' });
+    await userEvent.type(screen.getByLabelText('Amount'), '3,80');
+    await userEvent.selectOptions(screen.getByLabelText('Source'), sourceName);
+    await userEvent.selectOptions(screen.getByLabelText('Category'), 'Food');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+    view.unmount();
+  }
+
+  it('starts on the amount', async () => {
+    renderWithApi(<TransactionDrawer open onOpenChange={() => {}} />);
+    await ready();
+    await waitFor(() => expect(screen.getByLabelText('Amount')).toHaveFocus());
+  });
+
+  it('prefills the source and category used last for that type', async () => {
+    await saveExpense('Bank 2');
+    renderWithApi(<TransactionDrawer open onOpenChange={() => {}} />);
+    await ready();
+    await screen.findByRole('option', { name: 'Food' });
+    expect(screen.getByLabelText('Source')).toHaveValue(bank2.id);
+    await waitFor(() =>
+      expect(screen.getByLabelText('Category')).toHaveValue(food.id),
+    );
+  });
+
+  it('does not carry an expense category over to income', async () => {
+    await saveExpense('Bank 2');
+    renderWithApi(<TransactionDrawer open onOpenChange={() => {}} />);
+    await ready();
+    await userEvent.click(screen.getByRole('tab', { name: 'Income' }));
+    await screen.findByRole('option', { name: 'Salary' });
+    expect(screen.getByLabelText('Category')).toHaveValue('');
+  });
+
+  it('ignores a remembered source that is no longer listed', async () => {
+    await saveExpense('Bank 2');
+    server.use(
+      http.get(`${API}/sources`, () => HttpResponse.json({ items: [bank1] })),
+    );
+    renderWithApi(<TransactionDrawer open onOpenChange={() => {}} />);
+    await screen.findByRole('option', { name: 'Bank 1' });
+    expect(screen.getByLabelText('Source')).toHaveValue('');
+  });
+});
