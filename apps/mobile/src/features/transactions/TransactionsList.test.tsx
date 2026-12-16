@@ -98,4 +98,84 @@ describe('TransactionsList', () => {
     );
     expect(await screen.findByText('No transactions yet')).toBeOnTheScreen();
   });
+
+  it('filters by text, category, source, dates and amount', async () => {
+    const { api } = await renderWithApi(
+      <TransactionsList today={today} onEdit={jest.fn()} />,
+      routes(),
+    );
+    await fireEvent.press(
+      await screen.findByRole('button', { name: 'Filters' }),
+    );
+    await fireEvent.changeText(screen.getByLabelText('Search'), 'lunch');
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Category Food' }),
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Source Bank' }));
+    await fireEvent.changeText(
+      screen.getByLabelText('From (YYYY-MM-DD)'),
+      '2026-12-01',
+    );
+    await fireEvent.changeText(
+      screen.getByLabelText('To (YYYY-MM-DD)'),
+      '2026-12-15',
+    );
+    await fireEvent.changeText(screen.getByLabelText('Min amount'), '5');
+    await fireEvent.changeText(screen.getByLabelText('Max amount'), '50,50');
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Apply filters' }),
+    );
+    await waitFor(() =>
+      expect(api.calls.at(-1)?.query).toMatchObject({
+        q: 'lunch',
+        categoryId: 'food',
+        sourceId: 's1',
+        from: '2026-12-01',
+        to: '2026-12-15',
+        minCents: '500',
+        maxCents: '5050',
+      }),
+    );
+  });
+
+  it('clears the filters', async () => {
+    const { api } = await renderWithApi(
+      <TransactionsList today={today} onEdit={jest.fn()} />,
+      routes(),
+    );
+    await fireEvent.press(
+      await screen.findByRole('button', { name: 'Filters' }),
+    );
+    await fireEvent.changeText(screen.getByLabelText('Search'), 'lunch');
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Apply filters' }),
+    );
+    await waitFor(() => expect(api.calls.at(-1)?.query.q).toBe('lunch'));
+    await fireEvent.press(
+      await screen.findByRole('button', { name: 'Filters' }),
+    );
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Clear filters' }),
+    );
+    await waitFor(() => expect(api.calls.at(-1)?.query.q).toBeUndefined());
+  });
+
+  it('rejects an invalid date without filtering', async () => {
+    const { api } = await renderWithApi(
+      <TransactionsList today={today} onEdit={jest.fn()} />,
+      routes(),
+    );
+    await fireEvent.press(
+      await screen.findByRole('button', { name: 'Filters' }),
+    );
+    await fireEvent.changeText(
+      screen.getByLabelText('From (YYYY-MM-DD)'),
+      '2026-13-40',
+    );
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Apply filters' }),
+    );
+    expect(await screen.findByText('Enter a valid date')).toBeOnTheScreen();
+    expect(api.calls.some((c) => c.query.from === '2026-13-40')).toBe(false);
+  });
 });
