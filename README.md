@@ -28,6 +28,8 @@ curl localhost:8080/healthz   # {"status":"ok"}
 
 ## Daily local use
 
+Step-by-step guide: [docs/running.md](docs/running.md).
+
 The local `kakeibo` database holds your real data, in the Docker volume `pgdata`.
 
 1. `cp .env.example .env` and fill in `OWNER_EMAIL`, `OWNER_PASSWORD`, `JWT_SECRET` and `JOB_SECRET` (`openssl rand -hex 32`). `make` loads `.env`; variables set in the shell win over it. Never put real values in `.env.example`, which is committed.
