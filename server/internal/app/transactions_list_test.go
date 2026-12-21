@@ -11,6 +11,12 @@ import (
 type lsPage struct {
 	Items      []txTransaction `json:"items"`
 	NextCursor *string         `json:"nextCursor"`
+	Totals     *lsTotals       `json:"totals"`
+}
+
+type lsTotals struct {
+	Spent    srcMoney `json:"spent"`
+	Received srcMoney `json:"received"`
 }
 
 func (e *srcEnv) lsPage(query url.Values) lsPage {
@@ -305,4 +311,59 @@ func TestListTransactionsSearchTreatsBackslashLiterally(t *testing.T) {
 			t.Errorf("q=%q: got %v, want %v", query, got, want)
 		}
 	}
+}
+
+func TestListTransactionsTotalsCoverTheWholeFilteredRange(t *testing.T) {
+	t.Parallel()
+	e := newSrcEnvDefault(t)
+	bank := e.create("Bank", "bank", cents(100000))
+	cm := e.create("Cardmarket", "marketplace", nil)
+	food := e.categoryNamed("Food").ID
+	tcgs := e.categoryNamed("TCGs").ID
+	salary := e.categoryNamed("Salary").ID
+
+	e.lsExpense(bank.ID, food, "2026-12-03", 1250, "")
+	e.lsExpense(bank.ID, tcgs, "2026-12-05", 14000, "")
+	e.lsExpense(bank.ID, food, "2026-12-09", 800, "")
+	e.lsExpense(bank.ID, food, "2026-11-20", 500, "")
+	e.txCreate(map[string]any{
+		"type": "income", "amount": eur(200000), "date": "2026-12-01",
+		"sourceId": bank.ID, "categoryId": salary, "incomeKind": "regular",
+	})
+	decodeInto[txTransaction](t, e.a("POST", "/transfers", map[string]any{
+		"fromSourceId": cm.ID, "toSourceId": bank.ID, "amount": eur(3000), "date": "2026-12-04",
+	}), 201)
+
+	tests := []struct {
+		name            string
+		query           url.Values
+		spent, received int64
+	}{
+		{"date range, transfers excluded", q("from", "2026-12-01", "to", "2026-12-31", "limit", "1"), 16050, 200000},
+		{"date range + category", q("from", "2026-12-01", "to", "2026-12-31", "categoryId", food, "limit", "1"), 2050, 0},
+		{"nothing matches", q("from", "2025-01-01", "to", "2025-01-31"), 0, 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			p := e.lsPage(tt.query)
+			if p.Totals == nil {
+				t.Fatal("first page has no totals")
+			}
+			if p.Totals.Spent.AmountCents != tt.spent || p.Totals.Received.AmountCents != tt.received {
+				t.Fatalf("got spent %d received %d, want %d and %d",
+					p.Totals.Spent.AmountCents, p.Totals.Received.AmountCents, tt.spent, tt.received)
+			}
+			if p.Totals.Spent.Currency != "EUR" || p.Totals.Received.Currency != "EUR" {
+				t.Fatalf("currency: %+v", p.Totals)
+			}
+		})
+	}
+
+	t.Run("later pages carry no totals", func(t *testing.T) {
+		first := e.lsPage(q("from", "2026-12-01", "to", "2026-12-31", "limit", "1"))
+		next := e.lsPage(q("from", "2026-12-01", "to", "2026-12-31", "limit", "1", "cursor", *first.NextCursor))
+		if next.Totals != nil {
+			t.Fatalf("totals on a later page: %+v", next.Totals)
+		}
+	})
 }

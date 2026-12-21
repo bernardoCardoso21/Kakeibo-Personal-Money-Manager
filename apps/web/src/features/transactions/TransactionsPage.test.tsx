@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -225,5 +225,48 @@ describe('TransactionsPage', () => {
     expect(
       screen.getByRole('region', { name: /11 December/ }),
     ).not.toHaveTextContent(/Spent/);
+  });
+
+  it('shows spent, received and net for the whole date range', async () => {
+    const seen: Array<string | null> = [];
+    server.use(
+      http.get(`${API}/transactions`, ({ request }) => {
+        const params = new URL(request.url).searchParams;
+        seen.push(params.get('categoryId'));
+        return HttpResponse.json({
+          items: [expense],
+          nextCursor: 'c',
+          totals: params.get('categoryId')
+            ? { spent: eur(2050), received: eur(0) }
+            : { spent: eur(32000), received: eur(120000) },
+        });
+      }),
+    );
+    renderPage();
+    await screen.findByRole('button', { name: /^Lunch/ });
+    expect(screen.queryByRole('status', { name: 'Range total' })).toBeNull();
+
+    fireEvent.change(screen.getByLabelText('From'), {
+      target: { value: '2026-12-01' },
+    });
+    const total = await screen.findByRole('status', { name: 'Range total' });
+    expect(total).toHaveTextContent(/Spent 320,00\s€/);
+    expect(total).toHaveTextContent(
+      /Received 1200,00\s€|Received 1\.200,00\s€/,
+    );
+    expect(total).toHaveTextContent(/Net \+880,00\s€/);
+
+    fireEvent.change(screen.getByLabelText('Category'), {
+      target: { value: food.id },
+    });
+    await waitFor(() =>
+      expect(
+        screen.getByRole('status', { name: 'Range total' }),
+      ).toHaveTextContent(/Spent 20,50\s€/),
+    );
+    const filtered = screen.getByRole('status', { name: 'Range total' });
+    expect(filtered).not.toHaveTextContent(/Received/);
+    expect(filtered).toHaveTextContent(/Net -20,50\s€/);
+    expect(seen).toContain(food.id);
   });
 });
