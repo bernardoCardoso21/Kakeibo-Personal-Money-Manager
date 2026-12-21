@@ -257,6 +257,13 @@ type ListQuery struct {
 type Page struct {
 	Items      []db.Transaction
 	NextCursor *string
+	Totals     *Totals
+}
+
+// Totals sums expenses and incomes over every row the filters match.
+type Totals struct {
+	SpentCents    int64
+	ReceivedCents int64
 }
 
 var likeEscaper = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
@@ -303,11 +310,22 @@ func (s *Transactions) List(ctx context.Context, userID uuid.UUID, lq ListQuery)
 		p.CursorDate = pgtype.Date{Time: c.Date, Valid: true}
 		p.CursorID = uuid.NullUUID{UUID: c.ID, Valid: true}
 	}
-	rows, err := db.New(s.pool).ListTransactions(ctx, p)
+	q := db.New(s.pool)
+	rows, err := q.ListTransactions(ctx, p)
 	if err != nil {
 		return Page{}, err
 	}
 	page := Page{Items: make([]db.Transaction, 0, min(len(rows), limit))}
+	if lq.Cursor == nil {
+		sum, err := q.SumTransactions(ctx, db.SumTransactionsParams{
+			UserID: p.UserID, FromDate: p.FromDate, ToDate: p.ToDate, Type: p.Type, SourceID: p.SourceID,
+			CategoryID: p.CategoryID, MinCents: p.MinCents, MaxCents: p.MaxCents, Pattern: p.Pattern,
+		})
+		if err != nil {
+			return Page{}, err
+		}
+		page.Totals = &Totals{SpentCents: sum.SpentCents, ReceivedCents: sum.ReceivedCents}
+	}
 	for i, r := range rows {
 		if i == limit {
 			last := page.Items[limit-1]

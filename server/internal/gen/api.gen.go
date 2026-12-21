@@ -892,6 +892,18 @@ type TransactionPage struct {
 
 	// NextCursor Absent on the last page.
 	NextCursor *string `json:"nextCursor,omitempty"`
+
+	// Totals Sums over every transaction that matches the filters, not just this page. Only on the first page (no `cursor`). Transfers and adjustments are not counted.
+	Totals *TransactionTotals `json:"totals,omitempty"`
+}
+
+// TransactionTotals Sums over every transaction that matches the filters, not just this page. Only on the first page (no `cursor`). Transfers and adjustments are not counted.
+type TransactionTotals struct {
+	// Received Example: {"amountCents":1234,"currency":"EUR"}
+	Received Money `json:"received"`
+
+	// Spent Example: {"amountCents":1234,"currency":"EUR"}
+	Spent Money `json:"spent"`
 }
 
 // TransactionType defines model for TransactionType.

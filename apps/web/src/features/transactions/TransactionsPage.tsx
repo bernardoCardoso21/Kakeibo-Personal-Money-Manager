@@ -226,6 +226,9 @@ export function TransactionsPage() {
         ) : null}
       </form>
 
+      {(filters.from || filters.to) && list.data?.pages[0]?.totals ? (
+        <RangeTotal totals={list.data.pages[0].totals} />
+      ) : null}
       {list.isError ? <FormError message={errorMessage(list.error)} /> : null}
       {list.isSuccess && items.length === 0 ? (
         <EmptyState
@@ -341,6 +344,30 @@ export function TransactionsPage() {
         />
       ) : null}
     </>
+  );
+}
+
+function RangeTotal({ totals }: { totals: Schemas['TransactionTotals'] }) {
+  const spent = totals.spent.amountCents;
+  const received = totals.received.amountCents;
+  const net = received - spent;
+  return (
+    <p
+      role="status"
+      aria-label="Range total"
+      className="mb-6 flex flex-wrap gap-x-4 gap-y-1 rounded-xl border bg-card px-4 py-3 text-sm"
+    >
+      {spent !== 0 ? (
+        <span className="tabular">Spent {formatMoney(money(spent))}</span>
+      ) : null}
+      {received !== 0 ? (
+        <span className="tabular">Received {formatMoney(money(received))}</span>
+      ) : null}
+      <span className={`tabular font-medium ${net > 0 ? 'text-success' : ''}`}>
+        Net {net > 0 ? '+' : ''}
+        {formatMoney(money(net))}
+      </span>
+    </p>
   );
 }
 

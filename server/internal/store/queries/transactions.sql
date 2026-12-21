@@ -58,3 +58,21 @@ WHERE t.user_id = sqlc.arg(user_id)
        OR (t.date, t.id) < (sqlc.narg(cursor_date)::date, sqlc.narg(cursor_id)::uuid))
 ORDER BY t.date DESC, t.id DESC
 LIMIT sqlc.arg(row_limit);
+
+-- name: SumTransactions :one
+SELECT
+  COALESCE(SUM(t.amount_cents) FILTER (WHERE t.type = 'expense'), 0)::bigint AS spent_cents,
+  COALESCE(SUM(t.amount_cents) FILTER (WHERE t.type = 'income'), 0)::bigint AS received_cents
+FROM transactions t
+LEFT JOIN categories c ON c.user_id = t.user_id AND c.id = t.category_id
+WHERE t.user_id = sqlc.arg(user_id)
+  AND (sqlc.narg(from_date)::date IS NULL OR t.date >= sqlc.narg(from_date)::date)
+  AND (sqlc.narg(to_date)::date IS NULL OR t.date <= sqlc.narg(to_date)::date)
+  AND (sqlc.narg(type)::text IS NULL OR t.type = sqlc.narg(type)::text)
+  AND (sqlc.narg(source_id)::uuid IS NULL
+       OR t.source_id = sqlc.narg(source_id)::uuid OR t.to_source_id = sqlc.narg(source_id)::uuid)
+  AND (sqlc.narg(category_id)::uuid IS NULL OR t.category_id = sqlc.narg(category_id)::uuid)
+  AND (sqlc.narg(min_cents)::bigint IS NULL OR t.amount_cents >= sqlc.narg(min_cents)::bigint)
+  AND (sqlc.narg(max_cents)::bigint IS NULL OR t.amount_cents <= sqlc.narg(max_cents)::bigint)
+  AND (sqlc.narg(pattern)::text IS NULL
+       OR t.note ILIKE sqlc.narg(pattern)::text OR c.name ILIKE sqlc.narg(pattern)::text);

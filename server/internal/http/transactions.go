@@ -102,5 +102,11 @@ func (a *API) ListTransactions(ctx context.Context, req gen.ListTransactionsRequ
 	for i, t := range page.Items {
 		items[i] = toTransaction(t)
 	}
-	return gen.ListTransactions200JSONResponse{Items: items, NextCursor: page.NextCursor}, nil
+	resp := gen.ListTransactions200JSONResponse{Items: items, NextCursor: page.NextCursor}
+	if page.Totals != nil {
+		resp.Totals = &gen.TransactionTotals{
+			Spent: eurMoney(page.Totals.SpentCents), Received: eurMoney(page.Totals.ReceivedCents),
+		}
+	}
+	return resp, nil
 }

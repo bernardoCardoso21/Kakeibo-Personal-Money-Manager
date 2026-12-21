@@ -1373,6 +1373,16 @@ components:
         nextCursor:
           type: string
           description: Absent on the last page.
+        totals:
+          $ref: '#/components/schemas/TransactionTotals'
+
+    TransactionTotals:
+      type: object
+      description: Sums over every transaction that matches the filters, not just this page. Only on the first page (no `cursor`). Transfers and adjustments are not counted.
+      required: [spent, received]
+      properties:
+        spent: { $ref: '#/components/schemas/Money' }
+        received: { $ref: '#/components/schemas/Money' }
 
     BudgetSource:
       type: string

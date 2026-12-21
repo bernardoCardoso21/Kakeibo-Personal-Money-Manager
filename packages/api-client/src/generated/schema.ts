@@ -967,6 +967,12 @@ export interface components {
             items: components["schemas"]["Transaction"][];
             /** @description Absent on the last page. */
             nextCursor?: string;
+            totals?: components["schemas"]["TransactionTotals"];
+        };
+        /** @description Sums over every transaction that matches the filters, not just this page. Only on the first page (no `cursor`). Transfers and adjustments are not counted. */
+        TransactionTotals: {
+            spent: components["schemas"]["Money"];
+            received: components["schemas"]["Money"];
         };
         /**
          * @description Whether the base budget was set for this month, inherited from an earlier month, or not set (0).

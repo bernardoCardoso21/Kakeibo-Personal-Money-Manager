@@ -290,6 +290,59 @@ func (q *Queries) LockTransaction(ctx context.Context, arg LockTransactionParams
 	return i, err
 }
 
+const sumTransactions = `-- name: SumTransactions :one
+SELECT
+  COALESCE(SUM(t.amount_cents) FILTER (WHERE t.type = 'expense'), 0)::bigint AS spent_cents,
+  COALESCE(SUM(t.amount_cents) FILTER (WHERE t.type = 'income'), 0)::bigint AS received_cents
+FROM transactions t
+LEFT JOIN categories c ON c.user_id = t.user_id AND c.id = t.category_id
+WHERE t.user_id = $1
+  AND ($2::date IS NULL OR t.date >= $2::date)
+  AND ($3::date IS NULL OR t.date <= $3::date)
+  AND ($4::text IS NULL OR t.type = $4::text)
+  AND ($5::uuid IS NULL
+       OR t.source_id = $5::uuid OR t.to_source_id = $5::uuid)
+  AND ($6::uuid IS NULL OR t.category_id = $6::uuid)
+  AND ($7::bigint IS NULL OR t.amount_cents >= $7::bigint)
+  AND ($8::bigint IS NULL OR t.amount_cents <= $8::bigint)
+  AND ($9::text IS NULL
+       OR t.note ILIKE $9::text OR c.name ILIKE $9::text)
+`
+
+type SumTransactionsParams struct {
+	UserID     uuid.UUID
+	FromDate   pgtype.Date
+	ToDate     pgtype.Date
+	Type       pgtype.Text
+	SourceID   uuid.NullUUID
+	CategoryID uuid.NullUUID
+	MinCents   pgtype.Int8
+	MaxCents   pgtype.Int8
+	Pattern    pgtype.Text
+}
+
+type SumTransactionsRow struct {
+	SpentCents    int64
+	ReceivedCents int64
+}
+
+func (q *Queries) SumTransactions(ctx context.Context, arg SumTransactionsParams) (SumTransactionsRow, error) {
+	row := q.db.QueryRow(ctx, sumTransactions,
+		arg.UserID,
+		arg.FromDate,
+		arg.ToDate,
+		arg.Type,
+		arg.SourceID,
+		arg.CategoryID,
+		arg.MinCents,
+		arg.MaxCents,
+		arg.Pattern,
+	)
+	var i SumTransactionsRow
+	err := row.Scan(&i.SpentCents, &i.ReceivedCents)
+	return i, err
+}
+
 const updateTransaction = `-- name: UpdateTransaction :one
 UPDATE transactions
 SET amount_cents   = $1,
