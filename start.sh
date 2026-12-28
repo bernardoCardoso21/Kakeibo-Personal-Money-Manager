@@ -17,9 +17,10 @@ compose() { docker compose -p "$PROJECT" -f docker-compose.install.yml "$@"; }
 has_data() { docker volume inspect "${PROJECT}_pgdata" >/dev/null 2>&1; }
 secret() { od -An -v -tx1 -N32 /dev/urandom | tr -d ' \n'; }
 
+# No looser than the sign-in form: the account is created once, so an email it refuses locks the user out.
 email_error() {
-  if ! printf '%s' "$1" | grep -Eq "^[^[:space:]@'\\\\]+@[^[:space:]@'\\\\]+\.[^[:space:]@'\\\\]+$"; then
-    echo "That doesn't look like an email address. Example: ana@example.com"
+  if ! printf '%s' "$1" | LC_ALL=C grep -Eq '^[A-Za-z0-9_+-]+(\.[A-Za-z0-9_+-]+)*@([A-Za-z0-9][A-Za-z0-9-]*\.)+[A-Za-z]{2,}$'; then
+    echo 'Please use an email like ana@example.com, without accents or spaces.'
   fi
 }
 password_error() {
@@ -94,7 +95,8 @@ docker info >/dev/null 2>&1 ||
 if [ ! -f "$ENV_FILE" ]; then
   if has_data; then
     fail "This computer already has Kakeibo data, but the settings file $ENV_FILE is missing from this folder.
-Copy $ENV_FILE from your previous Kakeibo folder into this one and run this again."
+Copy $ENV_FILE from your previous Kakeibo folder into this one and run this again.
+If you no longer have it, docs/install.md explains how to make a new one."
   fi
   setup
 fi

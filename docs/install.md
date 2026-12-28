@@ -63,7 +63,7 @@ Make sure Docker Desktop is open first.
 
 **Then, on every system**
 
-1. The first time, it asks for an email and a password. These are the ones you will sign in with. The email is only a name for your account and nothing is ever sent to it. The password can't contain `'` or `\`.
+1. The first time, it asks for an email and a password. These are the ones you will sign in with. The email is only a name for your account and nothing is ever sent to it, but it has to look like one, such as `ana@example.com`, without accents. The password can't contain `'` or `\`.
 2. Wait. The first start downloads and builds the app, which can take several minutes, and a lot of text goes by. That is normal.
 
 **You should see:** the message "Kakeibo is running at http://localhost:8088", and your browser opening the sign-in page.
@@ -131,21 +131,36 @@ This replaces the data in the app with the data in the backup.
 
 ## 9. If something goes wrong
 
-| What you see                                                   | What to do                                                                                                     |
-| -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| "Docker Desktop is not installed"                              | Do [step 2](#2-install-docker-desktop). If you have just installed it, restart the computer                    |
-| "Docker is not running"                                        | Open Docker Desktop, wait until it says the engine is running, then run **start** again                        |
-| A message that mentions a port                                 | Another program is using port 8088. Close it, or restart the computer, then run **start** again                |
-| "The settings file .env.install is missing"                    | Copy `.env.install` from your previous Kakeibo folder into this one                                            |
-| "The backup failed"                                            | Your data hasn't changed. Check that the disk isn't full, restart Docker Desktop, then run **start** again     |
-| The first start seems stuck                                    | Building can take several minutes. If nothing changes for 15 minutes, close the window and run **start** again |
-| The start fails while downloading                              | Check your internet connection and run **start** again. It continues from where it stopped                     |
-| You forgot your password                                       | Open `.env.install` with a text editor such as Notepad. It's next to `OWNER_PASSWORD`                          |
-| You changed the password in `.env.install` and it doesn't work | The app reads it only the first time it starts. Use the original password                                      |
+| What you see                                                   | What to do                                                                                                                          |
+| -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| "Docker Desktop is not installed"                              | Do [step 2](#2-install-docker-desktop). If you have just installed it, restart the computer                                         |
+| "Docker is not running"                                        | Open Docker Desktop, wait until it says the engine is running, then run **start** again                                             |
+| A message that mentions a port                                 | Another program is using port 8088. Close it, or restart the computer, then run **start** again                                     |
+| "The settings file .env.install is missing"                    | Copy `.env.install` from your previous Kakeibo folder into this one. If you no longer have it, see [below](#if-you-lost-envinstall) |
+| "The backup failed"                                            | Your data hasn't changed. Check that the disk isn't full, restart Docker Desktop, then run **start** again                          |
+| The first start seems stuck                                    | Building can take several minutes. If nothing changes for 15 minutes, close the window and run **start** again                      |
+| The start fails while downloading                              | Check your internet connection and run **start** again. It continues from where it stopped                                          |
+| You forgot your password                                       | Open `.env.install` with a text editor such as Notepad. It's next to `OWNER_PASSWORD`                                               |
+| You changed the password in `.env.install` and it doesn't work | The app reads it only the first time it starts. Use the original password                                                           |
 
 `.env.install` contains your password. Don't share it or upload it anywhere.
 
 Still stuck? Open an issue on the [project page](https://github.com/bernardoCardoso21/Kakeibo-Personal-Money-Manager/issues) with the text you see in the window. Remove your email from it first.
+
+### If you lost `.env.install`
+
+Your data is still there, and so are the email and password you chose. You only need a new settings file:
+
+1. Open a text editor, such as Notepad, and paste these two lines:
+
+   ```text
+   OWNER_EMAIL='me@example.com'
+   JWT_SECRET='replace-this-with-40-or-more-random-letters-and-numbers'
+   ```
+
+2. Replace the email with yours, and the text after `JWT_SECRET=` with at least 40 random letters and numbers. Keep the quotes. You don't need to remember them.
+3. Save it in the Kakeibo folder with the name `.env.install`. In Notepad, choose **All files** under **Save as type**, so it doesn't add `.txt` to the name.
+4. Run **start**, and sign in with your original email and password.
 
 ## 10. Uninstall
 

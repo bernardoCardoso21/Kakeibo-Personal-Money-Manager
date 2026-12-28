@@ -31,9 +31,10 @@ function New-Secret {
     $rng.Dispose()
     -join ($bytes | ForEach-Object { $_.ToString('x2') })
 }
+# No looser than the sign-in form: the account is created once, so an email it refuses locks the user out.
 function Get-EmailError($Email) {
-    if ($Email -notmatch "^[^\s@'\\]+@[^\s@'\\]+\.[^\s@'\\]+$") {
-        "That doesn't look like an email address. Example: ana@example.com"
+    if ($Email -cnotmatch '^[A-Za-z0-9_+-]+(\.[A-Za-z0-9_+-]+)*@([A-Za-z0-9][A-Za-z0-9-]*\.)+[A-Za-z]{2,}\z') {
+        'Please use an email like ana@example.com, without accents or spaces.'
     }
 }
 function Get-PasswordError($Password) {
@@ -99,7 +100,7 @@ if (-not (Test-Docker 'info')) {
 
 if (-not (Test-Path -LiteralPath $EnvFile)) {
     if (Test-Data) {
-        Stop-WithMessage "This computer already has Kakeibo data, but the settings file $EnvFile is missing from this folder.`nCopy $EnvFile from your previous Kakeibo folder into this one and run this again."
+        Stop-WithMessage "This computer already has Kakeibo data, but the settings file $EnvFile is missing from this folder.`nCopy $EnvFile from your previous Kakeibo folder into this one and run this again.`nIf you no longer have it, docs/install.md explains how to make a new one."
     }
     Initialize-Settings
 }
