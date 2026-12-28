@@ -223,3 +223,18 @@ func TestGenerateLeavesSomethingSafeToSpendEveryDay(t *testing.T) {
 		}
 	}
 }
+
+func TestGenerateHasNamedBudgets(t *testing.T) {
+	for now, startWeek := range map[time.Time]time.Time{
+		today:                       day(2026, time.June, 1),
+		day(2027, time.January, 16): day(2026, time.June, 29),
+	} {
+		want := []demo.NamedBudget{
+			{Name: "Groceries", AmountCents: 15000, Period: "weeks", IntervalWeeks: 2, StartWeek: startWeek, Categories: []string{"Food"}},
+			{Name: "Hobbies", AmountCents: 150000, Period: "year", Categories: []string{"TCGs", "Trips"}},
+		}
+		if got := demo.Generate(1, now).NamedBudgets; !reflect.DeepEqual(got, want) {
+			t.Errorf("today=%s: named budgets = %+v, want %+v", now.Format("2006-01-02"), got, want)
+		}
+	}
+}
