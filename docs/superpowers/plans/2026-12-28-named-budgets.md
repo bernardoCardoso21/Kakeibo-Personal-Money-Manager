@@ -97,7 +97,7 @@ func (p RecurringPeriod) Containing(d time.Time) (from, to time.Time, err error)
 | month, February                              | 2027-02-28 | 2027-02-01 – 2027-02-28 |
 | year                                         | 2026-12-31 | 2026-01-01 – 2026-12-31 |
 
-Also assert `errors.Is(err, ErrPeriodOutOfRange)` for 2w on 9999-12-31 and on 0001-01-01.
+Also assert `errors.Is(err, ErrPeriodOutOfRange)` for 2w on 9999-12-31 and for 3 weeks from 2026-12-21 on 0001-01-01. 2w on 0001-01-01 is valid: 0001-01-01 – 0001-01-14.
 
 - [ ] **Step 2:** Run `cd server && go test ./internal/domain/budget/`. Expected: build failure, `RecurringPeriod` undefined. Commit `test: named budget periods`.
 - [ ] **Step 3: Implement.** Week index = floor division of whole days since `StartWeek` by `7·N`; Go truncates toward zero, so negative remainders need adjusting. Count days from Unix seconds rather than `time.Duration`, which overflows after about 292 years.
