@@ -126,7 +126,7 @@ Status legend: `⬜ Not started` · `🟡 In progress` · `✅ Done` · `⛔ Blo
 | 12 | Local use & web UI/UX polish | ✅ Done | 2026-12-16 | ADR-0014; real-data entry and Lighthouse with it moved to §9 |
 | 13 | Deployment, IaC & CI/CD | ⏸ Deferred | 2026-12-16 | Deferred by the owner: local use first (§8) |
 | 14 | Portfolio polish | ⏸ Deferred | 2026-12-16 | Needs the live demo and APK links from Phase 13 |
-| 15 | Showcase & easy install | 🟡 In progress | 2026-12-28 | Taken ahead of 13 and 14 (§8) |
+| 15 | Showcase & easy install | ✅ Done | 2026-12-28 | ADR-0015; taken ahead of 13 and 14 (§8) |
 | B1+ | Backlog phases (optional, §7) | ⏸ Deferred | — | |
 
 ---
@@ -1210,19 +1210,19 @@ Until Phase 13 the local `kakeibo` database is the only copy of the owner's real
 ---
 
 ### Phase 15 — Showcase & easy install
-**Status:** 🟡 In progress (2026-12-28)
+**Status:** ✅ Done (2026-12-28)
 
 **Goal:** friends can see what the app does, and someone who isn't a developer can run a fork of it on their own PC.
 
 **Design:** `docs/superpowers/specs/2026-12-28-showcase-and-easy-install-design.md` · **Plan:** `docs/superpowers/plans/2026-12-28-showcase-and-easy-install.md`
 
 **Tasks**
-- [ ] Containers: API and web images, `docker-compose.install.yml`, Caddy routing for paths shared by pages and the API.
-- [ ] Start and stop scripts for Windows and Mac/Linux: first-run setup, a backup before every start.
-- [ ] `docs/install.md`: install guide for non-developers, with tested restore steps.
-- [ ] `make tour`: recorded tour (GIF) and screenshots from fake demo data.
-- [ ] README that shows the app first.
-- [ ] Final check from a fresh ZIP, and an ADR.
+- [x] Containers: API and web images, `docker-compose.install.yml`, Caddy routing for paths shared by pages and the API.
+- [x] Start and stop scripts for Windows and Mac/Linux: first-run setup, a backup before every start.
+- [x] `docs/install.md`: install guide for non-developers, with tested restore steps.
+- [x] `make tour`: recorded tour (GIF) and screenshots from fake demo data.
+- [x] README that shows the app first.
+- [x] Final check from a fresh ZIP, and an ADR.
 
 **Acceptance criteria**
 - From a downloaded ZIP, with only Docker Desktop, `start` leads to a signed-in app.
@@ -1231,7 +1231,11 @@ Until Phase 13 the local `kakeibo` database is the only copy of the owner's real
 - The README and guide have no broken links, paths or commands.
 
 **Session log**
-- _Date:_ · _Done:_ · _Decisions:_ · _Deviations:_ · _Follow-ups:_
+- _Date:_ 2026-12-28
+- _Done:_ API and web images, `docker-compose.install.yml` and Caddy; start and stop scripts for Windows and Mac/Linux with a backup before every start; `docs/install.md`; `make tour` (GIF and eight screenshots); new README; `make test-install`, also in CI. Tried from a fresh ZIP on Windows with the default settings. The script tests also passed in a Linux container.
+- _Decisions:_ ADR-0015.
+- _Deviations:_ updating uses a new folder instead of extracting over the old one. E2E starts Vite with `--bypass-lock` and its own cache, because Vite's project lock blocked it while `make dev`'s web server ran.
+- _Follow-ups:_ §9.
 
 ---
 
@@ -1375,4 +1379,6 @@ Each one is a single-session phase. Add it to the tracker when you pick it up.
 - [ ] Demo isolation: the "no other users" check in `Reset` is not serialised against user creation; Reset's test only asserts another user's sources survive (not their transactions, goals, tokens); `cmd/seed` and the demo wiring in `cmd/api/main.go` (reset at start and at 00:05, a failed reset skips catch-up) have no tests.
 - [ ] Demo rate limits trust `Fly-Client-IP` (ADR-0004); off Fly or with a reachable origin it can be forged. Keep the demo behind Fly's proxy only.
 - [ ] E2E: a Playwright flow for seed, "Try the demo" and a populated dashboard (checked by hand with Claude in Chrome in Phase 11).
-
+- [ ] Phase 15: try the home install on a real Mac, then remove the note in `docs/install.md`.
+- [ ] Phase 15: the home install always uses Lisbon time; the web and mobile apps assume it too.
+- [ ] There is no way to change or reset the password in the app. Home users can only look it up in `.env.install`.
