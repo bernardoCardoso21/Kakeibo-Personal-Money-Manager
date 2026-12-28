@@ -22,7 +22,6 @@ type RecurringPeriod struct {
 	StartWeek     time.Time
 }
 
-// Containing returns the first and last day of the period that d falls in.
 func (p RecurringPeriod) Containing(d time.Time) (from, to time.Time, err error) {
 	switch p.Kind {
 	case PeriodWeeks:

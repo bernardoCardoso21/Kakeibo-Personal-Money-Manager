@@ -165,7 +165,7 @@ const listNamedBudgets = `-- name: ListNamedBudgets :many
 SELECT id, user_id, name, amount_cents, period, interval_weeks, start_week, archived_at, created_at, updated_at FROM named_budgets
 WHERE user_id = $1
   AND ($2::boolean OR archived_at IS NULL)
-ORDER BY created_at, id
+ORDER BY created_at, lower(name), id
 `
 
 type ListNamedBudgetsParams struct {

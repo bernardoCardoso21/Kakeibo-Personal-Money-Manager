@@ -2,7 +2,7 @@
 SELECT * FROM named_budgets
 WHERE user_id = sqlc.arg(user_id)
   AND (sqlc.arg(include_archived)::boolean OR archived_at IS NULL)
-ORDER BY created_at, id;
+ORDER BY created_at, lower(name), id;
 
 -- name: GetNamedBudget :one
 SELECT * FROM named_budgets
