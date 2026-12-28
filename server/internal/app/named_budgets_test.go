@@ -423,6 +423,25 @@ func TestNamedBudgetArchiveAndDelete(t *testing.T) {
 	}
 }
 
+func TestNamedBudgetListOrderWhenCreatedTogether(t *testing.T) {
+	t.Parallel()
+	e := newSrcEnvDefault(t)
+	food := e.categoryNamed("Food").ID
+	for _, name := range []string{"holidays", "Books", "games", "Dining", "apples", "Fuel", "clothes", "Energy"} {
+		e.nbCreate(name, 1000, nbMonth(), food)
+	}
+	e.exec(`UPDATE named_budgets SET created_at = '2026-12-01T12:00:00Z'`)
+
+	var got []string
+	for _, b := range e.nbList("") {
+		got = append(got, b.Name)
+	}
+	want := []string{"apples", "Books", "clothes", "Dining", "Energy", "Fuel", "games", "holidays"}
+	if !slices.Equal(got, want) {
+		t.Fatalf("list order = %v, want %v", got, want)
+	}
+}
+
 func TestNamedBudgetIsolation(t *testing.T) {
 	t.Parallel()
 	e := newSrcEnvDefault(t)
