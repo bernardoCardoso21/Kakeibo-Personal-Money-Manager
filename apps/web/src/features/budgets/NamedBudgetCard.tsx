@@ -15,7 +15,7 @@ import {
   Pencil,
   Trash2,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { errorMessage, FormError } from '@/components/form';
 import { Meter } from '@/components/Meter';
 import { Badge } from '@/components/ui/badge';
@@ -31,33 +31,39 @@ function statusText({ status, remaining }: NamedBudget): string | undefined {
   return remaining.amountCents < 0 ? 'Over budget' : 'All spent';
 }
 
-function BudgetPeriod({ budget }: { budget: NamedBudget }) {
-  const [date, setDate] = useState<string>();
-  const viewed = useNamedBudget(budget.id, date);
-  // A 404 means the budget was just deleted, so the card is about to go.
+function BudgetPeriod({
+  budget,
+  onGone,
+}: {
+  budget: NamedBudget;
+  onGone: () => void;
+}) {
+  const [page, setPage] = useState<{ date: string; from: NamedBudget }>();
+  const viewed = useNamedBudget(budget.id, page?.date);
+  const previousButton = useRef<HTMLButtonElement>(null);
+  // A 404 means the budget was deleted elsewhere, so the card goes once the list is refreshed.
   const gone = viewed.error instanceof ApiError && viewed.error.status === 404;
+  useEffect(() => {
+    if (gone) onGone();
+  }, [gone, onGone]);
 
-  if (date && viewed.isError && !gone) {
-    return (
-      <div className="grid justify-items-start gap-3">
-        <FormError message={errorMessage(viewed.error)} />
-        <Button size="sm" variant="outline" onClick={() => setDate(undefined)}>
-          Back to current period
-        </Button>
-      </div>
-    );
+  const failed = !!page && viewed.isError && !gone;
+  const shown = page ? (viewed.data ?? page.from) : budget;
+
+  function open(date: string) {
+    if (failed && date === page.date) void viewed.refetch();
+    else setPage({ date, from: shown });
   }
 
-  const shown = (date && viewed.data) || budget;
-  const remainingCents = shown.remaining.amountCents;
   return (
     <>
       <div className="flex items-center justify-between gap-1">
         <Button
+          ref={previousButton}
           variant="outline"
           size="icon"
           aria-label={`Previous period of ${budget.name}`}
-          onClick={() => setDate(addDays(shown.from, -1))}
+          onClick={() => open(addDays(shown.from, -1))}
         >
           <ChevronLeft />
         </Button>
@@ -68,11 +74,36 @@ function BudgetPeriod({ budget }: { budget: NamedBudget }) {
           variant="outline"
           size="icon"
           aria-label={`Next period of ${budget.name}`}
-          onClick={() => setDate(addDays(shown.to, 1))}
+          onClick={() => open(addDays(shown.to, 1))}
         >
           <ChevronRight />
         </Button>
       </div>
+      {failed ? (
+        <div className="grid justify-items-start gap-3">
+          <FormError message={errorMessage(viewed.error)} />
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              setPage(undefined);
+              previousButton.current?.focus();
+            }}
+          >
+            Back to current period
+          </Button>
+        </div>
+      ) : (
+        <PeriodFigures name={budget.name} shown={shown} />
+      )}
+    </>
+  );
+}
+
+function PeriodFigures({ name, shown }: { name: string; shown: NamedBudget }) {
+  const remainingCents = shown.remaining.amountCents;
+  return (
+    <>
       <p className="flex flex-wrap items-baseline justify-between gap-x-2 text-sm text-muted-foreground">
         <span>
           <span className="text-xl font-semibold text-foreground">
@@ -85,7 +116,7 @@ function BudgetPeriod({ budget }: { budget: NamedBudget }) {
       <Meter
         percent={shown.percent}
         status={shown.status}
-        label={`${budget.name} used`}
+        label={`${name} used`}
       />
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
         <span className={cn(remainingCents < 0 && 'text-destructive')}>
@@ -105,12 +136,14 @@ export function NamedBudgetCard({
   onEdit,
   onArchive,
   onDelete,
+  onGone,
 }: {
   budget: NamedBudget;
   categories: Schemas['Category'][];
   onEdit: () => void;
   onArchive: () => void;
   onDelete: () => void;
+  onGone: () => void;
 }) {
   const archived = !!budget.archivedAt;
   const headingId = `named-budget-${budget.id}`;
@@ -170,7 +203,7 @@ export function NamedBudgetCard({
               ) : null}
             </div>
           </div>
-          <BudgetPeriod key={periodKey} budget={budget} />
+          <BudgetPeriod key={periodKey} budget={budget} onGone={onGone} />
         </CardContent>
       </article>
     </Card>

@@ -4,6 +4,7 @@ import {
   useMutation,
   useQuery,
   useQueryClient,
+  type QueryKey,
 } from '@tanstack/react-query';
 import { unwrap, useApi } from './api';
 import { keys } from './keys';
@@ -19,6 +20,7 @@ export function useNamedBudgets(opts: { includeArchived?: boolean } = {}) {
         }),
       ),
     select: (data) => data.items,
+    placeholderData: keepPreviousData,
   });
 }
 
@@ -67,7 +69,19 @@ export function useUpdateNamedBudget() {
 
 export function useDeleteNamedBudget() {
   const api = useApi();
-  return useNamedBudgetMutation((id: string) =>
-    unwrap(api.DELETE('/named-budgets/{id}', { params: { path: { id } } })),
-  );
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) =>
+      unwrap(api.DELETE('/named-budgets/{id}', { params: { path: { id } } })),
+    onSuccess: async (_, id) => {
+      const isOwn = ({ queryKey }: { queryKey: QueryKey }) =>
+        queryKey[1] === 'one' && queryKey[2] === id;
+      await qc.invalidateQueries({
+        queryKey: keys.namedBudgets,
+        predicate: (query) => !isOwn(query),
+      });
+      // Only now: a card that is still mounted would fetch the deleted budget again.
+      qc.removeQueries({ queryKey: keys.namedBudgets, predicate: isOwn });
+    },
+  });
 }

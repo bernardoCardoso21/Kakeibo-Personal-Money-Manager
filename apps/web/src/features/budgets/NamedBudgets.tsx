@@ -60,7 +60,10 @@ export function NamedBudgets({
         <p className="text-sm text-muted-foreground">Loading…</p>
       ) : budgets.data.length === 0 ? (
         <EmptyState title="No named budgets yet">
-          Create one for groceries, a hobby or a yearly trip.
+          Create one for groceries, a hobby or a yearly trip
+          {showArchived
+            ? '.'
+            : ', or turn on “Show archived” to see any archived ones.'}
         </EmptyState>
       ) : (
         <div className="grid gap-4 lg:grid-cols-2">
@@ -81,6 +84,7 @@ export function NamedBudgets({
                 )
               }
               onDelete={() => setDeleting(budget)}
+              onGone={budgets.refetch}
             />
           ))}
         </div>
