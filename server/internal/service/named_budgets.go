@@ -115,7 +115,7 @@ func (f *NamedBudgetFields) validatePeriod() error {
 // List returns each budget with its progress over the period containing date, or today when date is nil.
 func (s *NamedBudgets) List(ctx context.Context, userID uuid.UUID, date *time.Time, includeArchived bool) ([]NamedBudgetView, error) {
 	var out []NamedBudgetView
-	err := s.inSnapshot(ctx, func(q *db.Queries) error {
+	err := inSnapshot(ctx, s.pool, func(q *db.Queries) error {
 		rows, err := q.ListNamedBudgets(ctx, db.ListNamedBudgetsParams{UserID: userID, IncludeArchived: includeArchived})
 		if err != nil {
 			return err
@@ -134,7 +134,7 @@ func (s *NamedBudgets) List(ctx context.Context, userID uuid.UUID, date *time.Ti
 
 func (s *NamedBudgets) Get(ctx context.Context, userID, id uuid.UUID, date *time.Time) (NamedBudgetView, error) {
 	var out NamedBudgetView
-	err := s.inSnapshot(ctx, func(q *db.Queries) error {
+	err := inSnapshot(ctx, s.pool, func(q *db.Queries) error {
 		b, err := q.GetNamedBudget(ctx, db.GetNamedBudgetParams{UserID: userID, ID: id})
 		if err != nil {
 			return namedBudgetError(err)
@@ -236,18 +236,6 @@ func (s *NamedBudgets) dateOrToday(date *time.Time) time.Time {
 	}
 	y, m, d := s.now().In(s.loc).Date()
 	return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
-}
-
-func (s *NamedBudgets) inSnapshot(ctx context.Context, fn func(*db.Queries) error) error {
-	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
-	if err != nil {
-		return err
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
-	if err := fn(db.New(tx)); err != nil {
-		return err
-	}
-	return tx.Commit(ctx)
 }
 
 func namedBudgetView(ctx context.Context, q *db.Queries, b db.NamedBudget, day time.Time) (NamedBudgetView, error) {
