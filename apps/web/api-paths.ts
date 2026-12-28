@@ -7,6 +7,7 @@ export const apiPaths = [
   '/transactions',
   '/transfers',
   '/budgets',
+  '/named-budgets',
   '/summary',
   '/dashboard',
   '/recurring',
