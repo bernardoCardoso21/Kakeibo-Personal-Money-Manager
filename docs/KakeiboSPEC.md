@@ -128,7 +128,7 @@ Status legend: `⬜ Not started` · `🟡 In progress` · `✅ Done` · `⛔ Blo
 | 13 | Deployment, IaC & CI/CD | ⏸ Deferred | 2026-12-16 | Deferred by the owner: local use first (§8) |
 | 14 | Portfolio polish | ⏸ Deferred | 2026-12-16 | Needs the live demo and APK links from Phase 13 |
 | 15 | Showcase & easy install | ✅ Done | 2026-12-28 | ADR-0015; taken ahead of 13 and 14 (§8) |
-| 16 | Named budgets | 🟡 In progress | 2026-12-28 | ADR-0016 |
+| 16 | Named budgets | ✅ Done | 2026-12-28 | ADR-0016 |
 | B1+ | Backlog phases (optional, §7) | ⏸ Deferred | — | |
 
 ---
@@ -165,7 +165,7 @@ There are two deployments of the same code:
 | FR-01 | Create, read, update and delete **money sources** (e.g. Bank 1, Bank 2, Cardmarket account, Metafy). Each source has a balance. |
 | FR-02 | Create, read, update and delete **daily expenses**. |
 | FR-03 | View expenses grouped **by month, week and day**. |
-| FR-04 | Set and update a **monthly budget**. **Week and day budgets are derived** from the monthly one (see §4.3). |
+| FR-04 | Set and update a **monthly budget**. **Week and day budgets are derived** from the monthly one (see §4.3). **Named budgets** with their own categories and period sit next to it (see §4.7). |
 | FR-05 | **Savings goals**: create, update and delete goals, and track progress towards each. |
 | FR-06 | Create, read, update and delete **recurring expenses**, posted automatically on schedule. |
 | FR-07 | Add **extra incomes**. By default, an extra income increases the current month's budget. |
@@ -1264,25 +1264,32 @@ Until Phase 13 the local `kakeibo` database is the only copy of the owner's real
 ---
 
 ### Phase 16 — Named budgets
-**Status:** 🟡 In progress
+**Status:** ✅ Done (2026-12-28)
 
 **Goal:** several budgets side by side, each with a name, its own categories and a period of N weeks, a month or a year.
 
 **Design:** `docs/superpowers/specs/2026-12-28-named-budgets-design.md` · **Plan:** `docs/superpowers/plans/2026-12-28-named-budgets.md`
 
 **Tasks**
-- [ ] Period maths in `domain/budget`.
-- [ ] Tables, service and `/named-budgets` endpoints.
-- [ ] Demo data with two named budgets.
-- [ ] Shared hooks, form schema and period labels.
-- [ ] Budgets page: list, paging, create, edit, archive, restore and delete.
-- [ ] E2E and a browser review.
-- [ ] ADR-0016.
+- [x] Period maths in `domain/budget`.
+- [x] Tables, service and `/named-budgets` endpoints.
+- [x] Demo data with two named budgets.
+- [x] Shared hooks, form schema and period labels.
+- [x] Budgets page: list, paging, create, edit, archive, restore and delete.
+- [x] E2E and a browser review.
+- [x] ADR-0016.
 
 **Acceptance criteria**
 - A budget over two categories shows their combined spending.
 - A 2-week budget pages correctly across a year end.
 - The monthly budget, safe-to-spend, dashboard and reports show the same numbers as before.
+
+**Session log**
+- _Date:_ 2026-12-28
+- _Done:_ `RecurringPeriod` in `domain/budget`; migration 00006; the `/named-budgets` endpoints; two demo budgets, and a demo reset that clears them; shared hooks, form schema and labels; the Budgets page with paging, create, edit, archive, restore and delete; E2E steps; a browser review at 1280 px and 390 px, light and dark, and by keyboard.
+- _Decisions:_ ADR-0016.
+- _Deviations:_ `Summaries` now uses a snapshot helper shared with named budgets, with no change in behaviour. A budget is archived before it can be deleted, as in the approved layout.
+- _Follow-ups:_ §9.
 
 ---
 
@@ -1430,3 +1437,7 @@ Each one is a single-session phase. Add it to the tracker when you pick it up.
 - [ ] Phase 15: try the home install on a real Mac, then remove the note in `docs/install.md`.
 - [ ] Phase 15: the home install always uses Lisbon time; the web and mobile apps assume it too.
 - [ ] There is no way to change or reset the password in the app. Home users can only look it up in `.env.install`.
+- [ ] Web: forms show only "The request is invalid." for a server-side field error; add the first field error in `errorMessage` (`components/form.tsx`). It affects every form.
+- [ ] Phase 16: named budgets on mobile.
+- [ ] Phase 16: a named budget deleted in another tab disappears about 1.4 s after paging it, and keyboard focus is lost.
+- [ ] `localToday` is repeated in five services; share it when one of them next changes.
