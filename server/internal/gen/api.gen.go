@@ -171,6 +171,27 @@ func (e IncomeKind) Valid() bool {
 	}
 }
 
+// Defines values for NamedBudgetPeriod.
+const (
+	NamedBudgetPeriodMonth NamedBudgetPeriod = "month"
+	NamedBudgetPeriodWeeks NamedBudgetPeriod = "weeks"
+	NamedBudgetPeriodYear  NamedBudgetPeriod = "year"
+)
+
+// Valid indicates whether the value is a known member of the NamedBudgetPeriod enum.
+func (e NamedBudgetPeriod) Valid() bool {
+	switch e {
+	case NamedBudgetPeriodMonth:
+		return true
+	case NamedBudgetPeriodWeeks:
+		return true
+	case NamedBudgetPeriodYear:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PeriodKind.
 const (
 	PeriodKindDay   PeriodKind = "day"
@@ -634,6 +655,93 @@ type MonthBudgetStatus struct {
 	Status BudgetStatus `json:"status"`
 }
 
+// NamedBudget defines model for NamedBudget.
+type NamedBudget struct {
+	// Amount Example: {"amountCents":1234,"currency":"EUR"}
+	Amount      Money                `json:"amount"`
+	ArchivedAt  *time.Time           `json:"archivedAt,omitempty"`
+	CategoryIds []openapi_types.UUID `json:"categoryIds"`
+	CreatedAt   time.Time            `json:"createdAt"`
+
+	// From First day of the selected period.
+	From openapi_types.Date `json:"from"`
+	Id   openapi_types.UUID `json:"id"`
+
+	// IntervalWeeks Present only for `weeks`.
+	IntervalWeeks *int `json:"intervalWeeks,omitempty"`
+
+	// Name Example: Groceries
+	Name    string  `json:"name"`
+	Percent float32 `json:"percent"`
+
+	// Period Repeats every `intervalWeeks` weeks, every calendar month or every calendar year.
+	Period NamedBudgetPeriod `json:"period"`
+
+	// Remaining amount - spent; negative when over.
+	//
+	// Example: {"amountCents":1234,"currency":"EUR"}
+	Remaining Money `json:"remaining"`
+
+	// Spent Example: {"amountCents":1234,"currency":"EUR"}
+	Spent Money `json:"spent"`
+
+	// StartWeek A Monday. Present only for `weeks`.
+	StartWeek *openapi_types.Date `json:"startWeek,omitempty"`
+
+	// Status ok < 80%, warning 80% to < 100%, over >= 100%.
+	Status BudgetStatus `json:"status"`
+
+	// To Last day of the selected period, inclusive.
+	To        openapi_types.Date `json:"to"`
+	UpdatedAt time.Time          `json:"updatedAt"`
+}
+
+// NamedBudgetCreate defines model for NamedBudgetCreate.
+type NamedBudgetCreate struct {
+	// Amount Greater than zero.
+	//
+	// Example: {"amountCents":1234,"currency":"EUR"}
+	Amount Money `json:"amount"`
+
+	// CategoryIds Expense categories; duplicates are ignored.
+	CategoryIds []openapi_types.UUID `json:"categoryIds"`
+
+	// IntervalWeeks Required for `weeks`, not allowed otherwise.
+	IntervalWeeks *int   `json:"intervalWeeks,omitempty"`
+	Name          string `json:"name"`
+
+	// Period Repeats every `intervalWeeks` weeks, every calendar month or every calendar year.
+	Period NamedBudgetPeriod `json:"period"`
+
+	// StartWeek A Monday. Required for `weeks`, not allowed otherwise.
+	StartWeek *openapi_types.Date `json:"startWeek,omitempty"`
+}
+
+// NamedBudgetPeriod Repeats every `intervalWeeks` weeks, every calendar month or every calendar year.
+type NamedBudgetPeriod string
+
+// NamedBudgetUpdate defines model for NamedBudgetUpdate.
+type NamedBudgetUpdate struct {
+	// Amount Greater than zero.
+	//
+	// Example: {"amountCents":1234,"currency":"EUR"}
+	Amount   *Money `json:"amount,omitempty"`
+	Archived *bool  `json:"archived,omitempty"`
+
+	// CategoryIds Replaces every category.
+	CategoryIds *[]openapi_types.UUID `json:"categoryIds,omitempty"`
+
+	// IntervalWeeks Required for `weeks`, not allowed otherwise.
+	IntervalWeeks *int    `json:"intervalWeeks,omitempty"`
+	Name          *string `json:"name,omitempty"`
+
+	// Period Send with `intervalWeeks` and `startWeek` for `weeks`.
+	Period *NamedBudgetPeriod `json:"period,omitempty"`
+
+	// StartWeek A Monday. Required for `weeks`, not allowed otherwise.
+	StartWeek *openapi_types.Date `json:"startWeek,omitempty"`
+}
+
 // Period defines model for Period.
 type Period struct {
 	// End Inclusive.
@@ -962,6 +1070,9 @@ type Id = openapi_types.UUID
 // Month Example: 2026-12
 type Month = string
 
+// PeriodDate defines model for PeriodDate.
+type PeriodDate = openapi_types.Date
+
 // BadRequest RFC 9457 Problem Details.
 type BadRequest = Problem
 
@@ -996,6 +1107,19 @@ type ListCategoriesParams struct {
 // ListGoalsParams defines parameters for ListGoals.
 type ListGoalsParams struct {
 	IncludeArchived *bool `form:"includeArchived,omitempty" json:"includeArchived,omitempty"`
+}
+
+// ListNamedBudgetsParams defines parameters for ListNamedBudgets.
+type ListNamedBudgetsParams struct {
+	// Date Selects the period containing this date. Defaults to today.
+	Date            *PeriodDate `form:"date,omitempty" json:"date,omitempty"`
+	IncludeArchived *bool       `form:"includeArchived,omitempty" json:"includeArchived,omitempty"`
+}
+
+// GetNamedBudgetParams defines parameters for GetNamedBudget.
+type GetNamedBudgetParams struct {
+	// Date Selects the period containing this date. Defaults to today.
+	Date *PeriodDate `form:"date,omitempty" json:"date,omitempty"`
 }
 
 // ListUpcomingRecurringParams defines parameters for ListUpcomingRecurring.
@@ -1060,6 +1184,12 @@ type UpdateGoalJSONRequestBody = GoalUpdate
 
 // CreateContributionJSONRequestBody defines body for CreateContribution for application/json ContentType.
 type CreateContributionJSONRequestBody = ContributionCreate
+
+// CreateNamedBudgetJSONRequestBody defines body for CreateNamedBudget for application/json ContentType.
+type CreateNamedBudgetJSONRequestBody = NamedBudgetCreate
+
+// UpdateNamedBudgetJSONRequestBody defines body for UpdateNamedBudget for application/json ContentType.
+type UpdateNamedBudgetJSONRequestBody = NamedBudgetUpdate
 
 // CreateRecurringRuleJSONRequestBody defines body for CreateRecurringRule for application/json ContentType.
 type CreateRecurringRuleJSONRequestBody = RecurringRuleCreate
@@ -1147,6 +1277,21 @@ type ServerInterface interface {
 	// GetMe Current user
 	// (GET /me)
 	GetMe(w http.ResponseWriter, r *http.Request)
+	// ListNamedBudgets List named budgets with progress for one period each
+	// (GET /named-budgets)
+	ListNamedBudgets(w http.ResponseWriter, r *http.Request, params ListNamedBudgetsParams)
+	// CreateNamedBudget Create a named budget
+	// (POST /named-budgets)
+	CreateNamedBudget(w http.ResponseWriter, r *http.Request)
+	// DeleteNamedBudget Delete a named budget, keeping its transactions
+	// (DELETE /named-budgets/{id})
+	DeleteNamedBudget(w http.ResponseWriter, r *http.Request, id Id)
+	// GetNamedBudget Get a named budget with progress for one period
+	// (GET /named-budgets/{id})
+	GetNamedBudget(w http.ResponseWriter, r *http.Request, id Id, params GetNamedBudgetParams)
+	// UpdateNamedBudget Update, archive or restore a named budget
+	// (PATCH /named-budgets/{id})
+	UpdateNamedBudget(w http.ResponseWriter, r *http.Request, id Id)
 	// ListRecurringRules List recurring rules
 	// (GET /recurring)
 	ListRecurringRules(w http.ResponseWriter, r *http.Request)
@@ -1344,6 +1489,36 @@ func (_ Unimplemented) RunRecurringJob(w http.ResponseWriter, r *http.Request) {
 // GetMe Current user
 // (GET /me)
 func (_ Unimplemented) GetMe(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListNamedBudgets List named budgets with progress for one period each
+// (GET /named-budgets)
+func (_ Unimplemented) ListNamedBudgets(w http.ResponseWriter, r *http.Request, params ListNamedBudgetsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateNamedBudget Create a named budget
+// (POST /named-budgets)
+func (_ Unimplemented) CreateNamedBudget(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteNamedBudget Delete a named budget, keeping its transactions
+// (DELETE /named-budgets/{id})
+func (_ Unimplemented) DeleteNamedBudget(w http.ResponseWriter, r *http.Request, id Id) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetNamedBudget Get a named budget with progress for one period
+// (GET /named-budgets/{id})
+func (_ Unimplemented) GetNamedBudget(w http.ResponseWriter, r *http.Request, id Id, params GetNamedBudgetParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateNamedBudget Update, archive or restore a named budget
+// (PATCH /named-budgets/{id})
+func (_ Unimplemented) UpdateNamedBudget(w http.ResponseWriter, r *http.Request, id Id) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -1987,6 +2162,160 @@ func (siw *ServerInterfaceWrapper) GetMe(w http.ResponseWriter, r *http.Request)
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetMe(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListNamedBudgets operation middleware
+func (siw *ServerInterfaceWrapper) ListNamedBudgets(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListNamedBudgetsParams
+
+	// ------------- Optional query parameter "date" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "date", r.URL.Query(), &params.Date, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "date"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "date", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "includeArchived" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "includeArchived", r.URL.Query(), &params.IncludeArchived, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "includeArchived"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "includeArchived", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListNamedBudgets(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateNamedBudget operation middleware
+func (siw *ServerInterfaceWrapper) CreateNamedBudget(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateNamedBudget(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteNamedBudget operation middleware
+func (siw *ServerInterfaceWrapper) DeleteNamedBudget(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteNamedBudget(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetNamedBudget operation middleware
+func (siw *ServerInterfaceWrapper) GetNamedBudget(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetNamedBudgetParams
+
+	// ------------- Optional query parameter "date" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "date", r.URL.Query(), &params.Date, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "date"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "date", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetNamedBudget(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateNamedBudget operation middleware
+func (siw *ServerInterfaceWrapper) UpdateNamedBudget(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateNamedBudget(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2912,6 +3241,21 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/budgets/{month}", wrapper.PutBudget)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/named-budgets", wrapper.ListNamedBudgets)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/named-budgets", wrapper.CreateNamedBudget)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/named-budgets/{id}", wrapper.DeleteNamedBudget)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/named-budgets/{id}", wrapper.GetNamedBudget)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/named-budgets/{id}", wrapper.UpdateNamedBudget)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/summary/day/{date}", wrapper.GetDaySummary)
@@ -4174,6 +4518,338 @@ func (response GetMe401ApplicationProblemPlusJSONResponse) VisitGetMeResponse(w 
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListNamedBudgetsRequestObject struct {
+	Params ListNamedBudgetsParams
+}
+
+type ListNamedBudgetsResponseObject interface {
+	VisitListNamedBudgetsResponse(w http.ResponseWriter) error
+}
+
+type ListNamedBudgets200JSONResponse struct {
+	Items []NamedBudget `json:"items"`
+}
+
+func (response ListNamedBudgets200JSONResponse) VisitListNamedBudgetsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListNamedBudgets400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ListNamedBudgets400ApplicationProblemPlusJSONResponse) VisitListNamedBudgetsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListNamedBudgets401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListNamedBudgets401ApplicationProblemPlusJSONResponse) VisitListNamedBudgetsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateNamedBudgetRequestObject struct {
+	Body *CreateNamedBudgetJSONRequestBody
+}
+
+type CreateNamedBudgetResponseObject interface {
+	VisitCreateNamedBudgetResponse(w http.ResponseWriter) error
+}
+
+type CreateNamedBudget201JSONResponse NamedBudget
+
+func (response CreateNamedBudget201JSONResponse) VisitCreateNamedBudgetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateNamedBudget400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response CreateNamedBudget400ApplicationProblemPlusJSONResponse) VisitCreateNamedBudgetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateNamedBudget401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateNamedBudget401ApplicationProblemPlusJSONResponse) VisitCreateNamedBudgetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateNamedBudget409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response CreateNamedBudget409ApplicationProblemPlusJSONResponse) VisitCreateNamedBudgetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteNamedBudgetRequestObject struct {
+	Id Id `json:"id"`
+}
+
+type DeleteNamedBudgetResponseObject interface {
+	VisitDeleteNamedBudgetResponse(w http.ResponseWriter) error
+}
+
+type DeleteNamedBudget204Response struct {
+}
+
+func (response DeleteNamedBudget204Response) VisitDeleteNamedBudgetResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteNamedBudget401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteNamedBudget401ApplicationProblemPlusJSONResponse) VisitDeleteNamedBudgetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteNamedBudget404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteNamedBudget404ApplicationProblemPlusJSONResponse) VisitDeleteNamedBudgetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetNamedBudgetRequestObject struct {
+	Id     Id `json:"id"`
+	Params GetNamedBudgetParams
+}
+
+type GetNamedBudgetResponseObject interface {
+	VisitGetNamedBudgetResponse(w http.ResponseWriter) error
+}
+
+type GetNamedBudget200JSONResponse NamedBudget
+
+func (response GetNamedBudget200JSONResponse) VisitGetNamedBudgetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetNamedBudget400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response GetNamedBudget400ApplicationProblemPlusJSONResponse) VisitGetNamedBudgetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetNamedBudget401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetNamedBudget401ApplicationProblemPlusJSONResponse) VisitGetNamedBudgetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetNamedBudget404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetNamedBudget404ApplicationProblemPlusJSONResponse) VisitGetNamedBudgetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateNamedBudgetRequestObject struct {
+	Id   Id `json:"id"`
+	Body *UpdateNamedBudgetJSONRequestBody
+}
+
+type UpdateNamedBudgetResponseObject interface {
+	VisitUpdateNamedBudgetResponse(w http.ResponseWriter) error
+}
+
+type UpdateNamedBudget200JSONResponse NamedBudget
+
+func (response UpdateNamedBudget200JSONResponse) VisitUpdateNamedBudgetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateNamedBudget400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateNamedBudget400ApplicationProblemPlusJSONResponse) VisitUpdateNamedBudgetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateNamedBudget401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateNamedBudget401ApplicationProblemPlusJSONResponse) VisitUpdateNamedBudgetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateNamedBudget404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateNamedBudget404ApplicationProblemPlusJSONResponse) VisitUpdateNamedBudgetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateNamedBudget409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateNamedBudget409ApplicationProblemPlusJSONResponse) VisitUpdateNamedBudgetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -5741,6 +6417,21 @@ type StrictServerInterface interface {
 	// GetMe Current user
 	// (GET /me)
 	GetMe(ctx context.Context, request GetMeRequestObject) (GetMeResponseObject, error)
+	// ListNamedBudgets List named budgets with progress for one period each
+	// (GET /named-budgets)
+	ListNamedBudgets(ctx context.Context, request ListNamedBudgetsRequestObject) (ListNamedBudgetsResponseObject, error)
+	// CreateNamedBudget Create a named budget
+	// (POST /named-budgets)
+	CreateNamedBudget(ctx context.Context, request CreateNamedBudgetRequestObject) (CreateNamedBudgetResponseObject, error)
+	// DeleteNamedBudget Delete a named budget, keeping its transactions
+	// (DELETE /named-budgets/{id})
+	DeleteNamedBudget(ctx context.Context, request DeleteNamedBudgetRequestObject) (DeleteNamedBudgetResponseObject, error)
+	// GetNamedBudget Get a named budget with progress for one period
+	// (GET /named-budgets/{id})
+	GetNamedBudget(ctx context.Context, request GetNamedBudgetRequestObject) (GetNamedBudgetResponseObject, error)
+	// UpdateNamedBudget Update, archive or restore a named budget
+	// (PATCH /named-budgets/{id})
+	UpdateNamedBudget(ctx context.Context, request UpdateNamedBudgetRequestObject) (UpdateNamedBudgetResponseObject, error)
 	// ListRecurringRules List recurring rules
 	// (GET /recurring)
 	ListRecurringRules(ctx context.Context, request ListRecurringRulesRequestObject) (ListRecurringRulesResponseObject, error)
@@ -6439,6 +7130,149 @@ func (sh *strictHandler) GetMe(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetMeResponseObject); ok {
 		if err := validResponse.VisitGetMeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListNamedBudgets operation middleware
+func (sh *strictHandler) ListNamedBudgets(w http.ResponseWriter, r *http.Request, params ListNamedBudgetsParams) {
+	var request ListNamedBudgetsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListNamedBudgets(ctx, request.(ListNamedBudgetsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListNamedBudgets")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListNamedBudgetsResponseObject); ok {
+		if err := validResponse.VisitListNamedBudgetsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateNamedBudget operation middleware
+func (sh *strictHandler) CreateNamedBudget(w http.ResponseWriter, r *http.Request) {
+	var request CreateNamedBudgetRequestObject
+
+	var body CreateNamedBudgetJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateNamedBudget(ctx, request.(CreateNamedBudgetRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateNamedBudget")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateNamedBudgetResponseObject); ok {
+		if err := validResponse.VisitCreateNamedBudgetResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteNamedBudget operation middleware
+func (sh *strictHandler) DeleteNamedBudget(w http.ResponseWriter, r *http.Request, id Id) {
+	var request DeleteNamedBudgetRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteNamedBudget(ctx, request.(DeleteNamedBudgetRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteNamedBudget")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteNamedBudgetResponseObject); ok {
+		if err := validResponse.VisitDeleteNamedBudgetResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetNamedBudget operation middleware
+func (sh *strictHandler) GetNamedBudget(w http.ResponseWriter, r *http.Request, id Id, params GetNamedBudgetParams) {
+	var request GetNamedBudgetRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetNamedBudget(ctx, request.(GetNamedBudgetRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetNamedBudget")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetNamedBudgetResponseObject); ok {
+		if err := validResponse.VisitGetNamedBudgetResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateNamedBudget operation middleware
+func (sh *strictHandler) UpdateNamedBudget(w http.ResponseWriter, r *http.Request, id Id) {
+	var request UpdateNamedBudgetRequestObject
+
+	request.Id = id
+
+	var body UpdateNamedBudgetJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateNamedBudget(ctx, request.(UpdateNamedBudgetRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateNamedBudget")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateNamedBudgetResponseObject); ok {
+		if err := validResponse.VisitUpdateNamedBudgetResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

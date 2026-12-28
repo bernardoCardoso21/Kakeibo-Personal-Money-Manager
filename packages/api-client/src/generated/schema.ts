@@ -359,6 +359,45 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/named-budgets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List named budgets with progress for one period each */
+        get: operations["listNamedBudgets"];
+        put?: never;
+        /** Create a named budget */
+        post: operations["createNamedBudget"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/named-budgets/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** Get a named budget with progress for one period */
+        get: operations["getNamedBudget"];
+        put?: never;
+        post?: never;
+        /** Delete a named budget, keeping its transactions */
+        delete: operations["deleteNamedBudget"];
+        options?: never;
+        head?: never;
+        /** Update, archive or restore a named budget */
+        patch: operations["updateNamedBudget"];
+        trace?: never;
+    };
     "/summary/day/{date}": {
         parameters: {
             query?: never;
@@ -1002,6 +1041,80 @@ export interface components {
          * @enum {string}
          */
         BudgetStatus: "ok" | "warning" | "over";
+        /**
+         * @description Repeats every `intervalWeeks` weeks, every calendar month or every calendar year.
+         * @enum {string}
+         */
+        NamedBudgetPeriod: "weeks" | "month" | "year";
+        NamedBudget: {
+            /** Format: uuid */
+            id: string;
+            /** @example Groceries */
+            name: string;
+            amount: components["schemas"]["Money"];
+            categoryIds: string[];
+            period: components["schemas"]["NamedBudgetPeriod"];
+            /** @description Present only for `weeks`. */
+            intervalWeeks?: number;
+            /**
+             * Format: date
+             * @description A Monday. Present only for `weeks`.
+             */
+            startWeek?: string;
+            /**
+             * Format: date
+             * @description First day of the selected period.
+             */
+            from: string;
+            /**
+             * Format: date
+             * @description Last day of the selected period, inclusive.
+             */
+            to: string;
+            spent: components["schemas"]["Money"];
+            /** @description amount - spent; negative when over. */
+            remaining: components["schemas"]["Money"];
+            percent: number;
+            status: components["schemas"]["BudgetStatus"];
+            /** Format: date-time */
+            archivedAt?: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        NamedBudgetCreate: {
+            name: string;
+            /** @description Greater than zero. */
+            amount: components["schemas"]["Money"];
+            /** @description Expense categories; duplicates are ignored. */
+            categoryIds: string[];
+            period: components["schemas"]["NamedBudgetPeriod"];
+            /** @description Required for `weeks`, not allowed otherwise. */
+            intervalWeeks?: number;
+            /**
+             * Format: date
+             * @description A Monday. Required for `weeks`, not allowed otherwise.
+             */
+            startWeek?: string;
+        };
+        NamedBudgetUpdate: {
+            name?: string;
+            /** @description Greater than zero. */
+            amount?: components["schemas"]["Money"];
+            /** @description Replaces every category. */
+            categoryIds?: string[];
+            /** @description Send with `intervalWeeks` and `startWeek` for `weeks`. */
+            period?: components["schemas"]["NamedBudgetPeriod"];
+            /** @description Required for `weeks`, not allowed otherwise. */
+            intervalWeeks?: number;
+            /**
+             * Format: date
+             * @description A Monday. Required for `weeks`, not allowed otherwise.
+             */
+            startWeek?: string;
+            archived?: boolean;
+        };
         /** @enum {string} */
         PeriodKind: "day" | "week" | "month";
         Period: {
@@ -1327,6 +1440,8 @@ export interface components {
         Id: string;
         /** @description Calendar month, `YYYY-MM`. */
         Month: string;
+        /** @description Selects the period containing this date. Defaults to today. */
+        PeriodDate: string;
     };
     requestBodies: never;
     headers: never;
@@ -2003,6 +2118,141 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
+        };
+    };
+    listNamedBudgets: {
+        parameters: {
+            query?: {
+                /** @description Selects the period containing this date. Defaults to today. */
+                date?: components["parameters"]["PeriodDate"];
+                includeArchived?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Named budgets. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["NamedBudget"][];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    createNamedBudget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NamedBudgetCreate"];
+            };
+        };
+        responses: {
+            /** @description Created, with progress for the current period. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NamedBudget"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getNamedBudget: {
+        parameters: {
+            query?: {
+                /** @description Selects the period containing this date. Defaults to today. */
+                date?: components["parameters"]["PeriodDate"];
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The named budget. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NamedBudget"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteNamedBudget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateNamedBudget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NamedBudgetUpdate"];
+            };
+        };
+        responses: {
+            /** @description Updated, with progress for the current period. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NamedBudget"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     getDaySummary: {

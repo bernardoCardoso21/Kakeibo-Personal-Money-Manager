@@ -464,3 +464,10 @@ func TestNamedBudgetLeavesMonthlyBudgetAlone(t *testing.T) {
 		}
 	}
 }
+
+func TestNamedBudgetGoesWithItsUser(t *testing.T) {
+	t.Parallel()
+	e := newSrcEnvDefault(t)
+	e.nbCreate("Groceries", 1000, nbMonth(), e.categoryNamed("Food").ID)
+	e.exec(`DELETE FROM users WHERE id = $1`, e.userA)
+}

@@ -46,6 +46,25 @@ type MonthlyBudget struct {
 	UpdatedAt   pgtype.Timestamptz
 }
 
+type NamedBudget struct {
+	ID            uuid.UUID
+	UserID        uuid.UUID
+	Name          string
+	AmountCents   int64
+	Period        string
+	IntervalWeeks pgtype.Int2
+	StartWeek     pgtype.Date
+	ArchivedAt    pgtype.Timestamptz
+	CreatedAt     pgtype.Timestamptz
+	UpdatedAt     pgtype.Timestamptz
+}
+
+type NamedBudgetCategory struct {
+	UserID     uuid.UUID
+	BudgetID   uuid.UUID
+	CategoryID uuid.UUID
+}
+
 type RecurringRule struct {
 	ID            uuid.UUID
 	UserID        uuid.UUID
