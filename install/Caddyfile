@@ -1,0 +1,24 @@
+:80 {
+	encode
+	# Some paths are both a page and an API route; browsers ask for text/html when they open a page.
+	# Keep this list equal to apps/web/api-paths.ts.
+	@api {
+		path /auth /auth/* /config /config/* /me /me/* /sources /sources/*
+		path /categories /categories/* /transactions /transactions/* /transfers /transfers/*
+		path /budgets /budgets/* /summary /summary/* /dashboard /dashboard/*
+		path /recurring /recurring/* /goals /goals/*
+		not header Accept *text/html*
+	}
+	handle @api {
+		header >Cache-Control no-store
+		reverse_proxy api:8080
+	}
+	handle /healthz {
+		reverse_proxy api:8080
+	}
+	handle {
+		root /srv
+		try_files {path} /index.html
+		file_server
+	}
+}

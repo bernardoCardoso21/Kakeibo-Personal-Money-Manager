@@ -37,11 +37,14 @@ export default defineConfig({
       },
     },
     {
-      command: `pnpm exec vite --port ${WEB_PORT} --strictPort`,
+      command: `pnpm exec vite --port ${WEB_PORT} --strictPort --bypass-lock`,
       url: `http://localhost:${WEB_PORT}`,
       timeout: 120_000,
       reuseExistingServer: false,
-      env: { VITE_API_PROXY: `http://localhost:${API_PORT}` },
+      env: {
+        VITE_API_PROXY: `http://localhost:${API_PORT}`,
+        VITE_CACHE_DIR: 'node_modules/.vite-e2e',
+      },
     },
   ],
 });
