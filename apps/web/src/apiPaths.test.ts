@@ -15,6 +15,10 @@ const proxiedPaths = apiMatcher
   .flatMap(([, ...paths]) => paths);
 
 describe('home install routing', () => {
+  it('includes named budgets', () => {
+    expect(apiPaths).toContain('/named-budgets');
+  });
+
   it.each(apiPaths)('Caddy proxies %s', (p) => {
     expect(proxiedPaths).toContain(p);
     expect(proxiedPaths).toContain(`${p}/*`);
