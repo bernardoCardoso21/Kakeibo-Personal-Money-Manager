@@ -41,6 +41,11 @@ function lisbonToday() {
   return { y, m, d, daysInMonth: new Date(Date.UTC(y, m, 0)).getUTCDate() };
 }
 
+function isoToday() {
+  const { y, m, d } = lisbonToday();
+  return [y, m, d].map((n) => String(n).padStart(2, '0')).join('-');
+}
+
 async function openDashboard(page: Page): Promise<Dashboard> {
   const response = page.waitForResponse(
     (r) => new URL(r.url()).pathname === '/dashboard' && r.ok(),
@@ -141,4 +146,34 @@ test('log in, add a source and an expense, set a budget, and read the same numbe
     .getByRole('row', { name: /Food/ });
   await expect(food).toContainText(fmt(SPENT));
   await expect(food).toContainText('100%');
+
+  await page.getByRole('link', { name: 'Budgets' }).click();
+  await page.getByRole('button', { name: 'New budget' }).click();
+  const budgetDialog = page.getByRole('dialog', { name: 'New budget' });
+  await budgetDialog.getByLabel('Name').fill('Groceries');
+  await budgetDialog.getByLabel('Amount').fill('100');
+  await budgetDialog.getByRole('checkbox', { name: 'Food' }).check();
+  await budgetDialog.getByLabel('Repeats').selectOption({ label: 'Monthly' });
+  await budgetDialog.getByRole('button', { name: 'Save' }).click();
+  await expect(budgetDialog).toBeHidden();
+  const groceries = page.getByRole('article', { name: 'Groceries' });
+  await expect(groceries).toContainText(`${fmt(SPENT)} of ${fmt(10000)}`);
+
+  await page.getByRole('link', { name: 'Transactions' }).click();
+  await page.getByRole('button', { name: 'Add transaction' }).click();
+  await drawer.getByLabel('Amount').fill('10,00');
+  await drawer.getByLabel('Source').selectOption({ label: 'E2E Bank' });
+  await drawer.getByLabel('Category').selectOption({ label: 'Food' });
+  await drawer.getByLabel('Date').fill(isoToday());
+  await drawer.getByRole('button', { name: 'Save' }).click();
+  await expect(drawer).toBeHidden();
+
+  await page.getByRole('link', { name: 'Budgets' }).click();
+  await expect(groceries).toContainText(
+    `${fmt(SPENT + 1000)} of ${fmt(10000)}`,
+  );
+  await expect(groceries.getByRole('progressbar')).toHaveAttribute(
+    'aria-valuenow',
+    '53',
+  );
 });
