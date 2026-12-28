@@ -52,7 +52,7 @@ Make sure Docker Desktop is open first.
 
 **Windows**
 
-1. Double-click **start** (or **start.cmd**).
+1. Double-click **start.cmd**. If Windows shows two files called **start**, choose the one whose **Type** is **Windows Command Script**. The same goes for **stop**.
 2. If a blue window says "Windows protected your PC", click **More info**, then **Run anyway**. Windows shows this for scripts downloaded from the internet.
 
 **Mac and Linux**
