@@ -158,7 +158,7 @@ export function NamedBudgetCard({
   ].join();
 
   return (
-    <Card className={cn('min-w-0', archived && 'opacity-75')}>
+    <Card className={cn('min-w-0', archived && 'bg-muted/50')}>
       <article aria-labelledby={headingId}>
         <CardContent className="grid gap-3">
           <div className="flex items-start justify-between gap-2">

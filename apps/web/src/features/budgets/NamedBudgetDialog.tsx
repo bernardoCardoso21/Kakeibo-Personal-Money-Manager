@@ -179,7 +179,7 @@ function NamedBudgetForm({
         </NativeSelect>
       </Field>
       {period === 'weeks' ? (
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid items-start gap-4 sm:grid-cols-2">
           <Field
             label="Number of weeks"
             htmlFor="named-budget-interval"
@@ -203,6 +203,7 @@ function NamedBudgetForm({
             <Input
               id="named-budget-start"
               type="date"
+              className="dark:scheme-dark"
               aria-invalid={!!errors.startDate}
               {...register('startDate')}
             />

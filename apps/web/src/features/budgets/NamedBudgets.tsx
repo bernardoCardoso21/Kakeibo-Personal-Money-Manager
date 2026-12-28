@@ -5,7 +5,7 @@ import {
   useNamedBudgets,
   useUpdateNamedBudget,
 } from '@kakeibo/shared';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { errorMessage, FormError } from '@/components/form';
 import { ConfirmDialog, EmptyState } from '@/components/page';
@@ -28,20 +28,38 @@ export function NamedBudgets({
   const remove = useDeleteNamedBudget();
   const [editing, setEditing] = useState<NamedBudget | null>(null);
   const [deleting, setDeleting] = useState<NamedBudget | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const deleted = useRef(false);
 
   async function run(action: () => Promise<unknown>, done: string) {
     try {
       await action();
       toast.success(done);
+      return true;
     } catch (error) {
       toast.error(errorMessage(error));
+      return false;
     }
+  }
+
+  async function toggleArchived({ id, archivedAt }: NamedBudget) {
+    const saved = await run(
+      () => update.mutateAsync({ id, archived: !archivedAt }),
+      archivedAt ? 'Budget restored' : 'Budget archived',
+    );
+    // The card goes away with the button that had focus.
+    if (saved && !archivedAt && !showArchived) heading.current?.focus();
   }
 
   return (
     <section aria-labelledby="named-budgets-heading">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h2 id="named-budgets-heading" className="text-lg font-semibold">
+        <h2
+          ref={heading}
+          id="named-budgets-heading"
+          tabIndex={-1}
+          className="text-lg font-semibold"
+        >
           Named budgets
         </h2>
         <label className="flex items-center gap-2 text-sm">
@@ -73,16 +91,7 @@ export function NamedBudgets({
               budget={budget}
               categories={categories.data ?? []}
               onEdit={() => setEditing(budget)}
-              onArchive={() =>
-                run(
-                  () =>
-                    update.mutateAsync({
-                      id: budget.id,
-                      archived: !budget.archivedAt,
-                    }),
-                  budget.archivedAt ? 'Budget restored' : 'Budget archived',
-                )
-              }
+              onArchive={() => toggleArchived(budget)}
               onDelete={() => setDeleting(budget)}
               onGone={budgets.refetch}
             />
@@ -106,11 +115,19 @@ export function NamedBudgets({
         title="Delete budget?"
         description="Only the budget is removed. Your transactions stay."
         confirmLabel="Delete"
-        onConfirm={() =>
-          deleting
-            ? run(() => remove.mutateAsync(deleting.id), 'Budget deleted')
-            : undefined
-        }
+        onConfirm={async () => {
+          if (!deleting) return;
+          deleted.current = await run(
+            () => remove.mutateAsync(deleting.id),
+            'Budget deleted',
+          );
+        }}
+        onCloseAutoFocus={(event) => {
+          if (!deleted.current) return;
+          deleted.current = false;
+          event.preventDefault();
+          heading.current?.focus();
+        }}
       />
     </section>
   );
