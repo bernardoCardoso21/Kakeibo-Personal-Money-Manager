@@ -102,6 +102,7 @@ Permission deny rules: `Read(./.env*)`, `Read(**/secrets/**)`. Permission **ask*
 | 13 | Opus 5.5 | high | ask-permission rules, GitHub/Neon MCP |
 | 14 | Sonnet 5.5 | low | Playwright MCP (screenshots), docs-checker |
 | 15 | Opus 5.6 | medium | `executing-plans`, one final reviewer |
+| 16 | Opus 5.6 | medium | `subagent-driven-development`, one final reviewer |
 
 ---
 
@@ -127,6 +128,7 @@ Status legend: `⬜ Not started` · `🟡 In progress` · `✅ Done` · `⛔ Blo
 | 13 | Deployment, IaC & CI/CD | ⏸ Deferred | 2026-12-16 | Deferred by the owner: local use first (§8) |
 | 14 | Portfolio polish | ⏸ Deferred | 2026-12-16 | Needs the live demo and APK links from Phase 13 |
 | 15 | Showcase & easy install | ✅ Done | 2026-12-28 | ADR-0015; taken ahead of 13 and 14 (§8) |
+| 16 | Named budgets | 🟡 In progress | 2026-12-28 | ADR-0016 |
 | B1+ | Backlog phases (optional, §7) | ⏸ Deferred | — | |
 
 ---
@@ -225,6 +227,10 @@ Transaction     id, user_id, type[expense|income|transfer|adjustment],
                 note?, recurring_rule_id?, occurrence_date?,
                 created_at, updated_at
 MonthlyBudget   id, user_id, month (DATE = first day of month), amount_cents
+NamedBudget     id, user_id, name, amount_cents, period[weeks|month|year],
+                interval_weeks? (1–52, weeks only), start_week? (a Monday, weeks only),
+                archived_at?, created_at, updated_at
+NamedBudgetCategory  user_id, budget_id, category_id
 RecurringRule   id, user_id, type[expense|income], amount_cents, source_id,
                 category_id, income_kind?, note?,
                 frequency[daily|weekly|monthly|yearly], interval (int ≥1),
@@ -241,6 +247,7 @@ RefreshToken    id, user_id, token_hash, expires_at, revoked_at?
 Constraints:
 - `UNIQUE (recurring_rule_id, occurrence_date)` makes the scheduler idempotent.
 - `UNIQUE (user_id, month)` on `MonthlyBudget`.
+- A `NamedBudget` name is unique among the user's active budgets, ignoring case.
 - A transfer needs `to_source_id ≠ source_id` and has no category.
 - A source with transactions can only be **archived**, not deleted. A source with none can be hard-deleted.
 - A category with transactions can only be archived.
@@ -256,7 +263,9 @@ balance(source) = opening_balance
 - **Net worth** = Σ balance(all non-archived sources).
 - **Allocated to goals** = Σ contributions(all goals). **Free money** = net worth − allocated.
 
-### 4.3 Budgets (month only; week and day are derived)
+### 4.3 Monthly budget (week and day are derived)
+Named budgets with their own period and categories are in §4.7. They don't change anything in this section.
+
 - `base_budget(M)` = `MonthlyBudget.amount_cents` for month M. If none is set, it inherits the most recent earlier month's budget. If there is none, it is 0 (meaning "not set").
 - `extra_budget(M)` = Σ income transactions in M where `income_kind = extra AND adds_to_budget = true`.
 - `effective_budget(M)` = base_budget(M) + extra_budget(M).
@@ -284,6 +293,19 @@ balance(source) = opening_balance
 ### 4.6 Seeded categories
 - Expense (system): **Food, TCGs, Trips, Subscriptions, Health, Utilities**, plus *Other*.
 - Income (system): **Salary, Cardmarket sales, Metafy, Other income**.
+
+### 4.7 Named budgets
+- **Name:** trimmed, 1 to 100 characters. Unique among the user's active budgets, ignoring case.
+- **Amount:** int64 cents, greater than 0. One amount per budget; changing it applies to past periods too.
+- **Categories:** at least one, all of kind `expense`. A category can be in several budgets, and its expenses then count in each. An archived category can't be newly added, but one already in the budget stays and still counts.
+- **Period:**
+  - `weeks`: every N weeks (1 to 52) counted from `start_week`, a Monday. Periods also extend before it, so past expenses can be paged through.
+  - `month`: the calendar month. `year`: 1 January to 31 December.
+- `spent` = Σ expenses in the budget's categories dated within the period, including ones dated later in it. Transfers, adjustments and income never count.
+- `remaining` = amount − spent, which can be negative. Percent and status use the §4.3 thresholds.
+- No rollover, and extra income doesn't raise a named budget.
+- Archived budgets are hidden by default and can be restored unless their name is taken. Deleting a budget never touches transactions.
+- The current period is the one containing today in `APP_TIMEZONE`.
 
 ---
 
@@ -377,6 +399,8 @@ POST   /transactions          GET/PATCH/DELETE /transactions/{id}
 POST   /transfers             (creates a type=transfer transaction)
 
 GET    /budgets/{yyyy-mm}     PUT /budgets/{yyyy-mm}
+GET    /named-budgets?date&includeArchived   POST /named-budgets
+GET    /named-budgets/{id}?date              PATCH/DELETE /named-budgets/{id}
 
 GET    /summary/day/{yyyy-mm-dd}
 GET    /summary/week/{yyyy-Www}
@@ -1239,6 +1263,29 @@ Until Phase 13 the local `kakeibo` database is the only copy of the owner's real
 
 ---
 
+### Phase 16 — Named budgets
+**Status:** 🟡 In progress
+
+**Goal:** several budgets side by side, each with a name, its own categories and a period of N weeks, a month or a year.
+
+**Design:** `docs/superpowers/specs/2026-12-28-named-budgets-design.md` · **Plan:** `docs/superpowers/plans/2026-12-28-named-budgets.md`
+
+**Tasks**
+- [ ] Period maths in `domain/budget`.
+- [ ] Tables, service and `/named-budgets` endpoints.
+- [ ] Demo data with two named budgets.
+- [ ] Shared hooks, form schema and period labels.
+- [ ] Budgets page: list, paging, create, edit, archive, restore and delete.
+- [ ] E2E and a browser review.
+- [ ] ADR-0016.
+
+**Acceptance criteria**
+- A budget over two categories shows their combined spending.
+- A 2-week budget pages correctly across a year end.
+- The monthly budget, safe-to-spend, dashboard and reports show the same numbers as before.
+
+---
+
 ## 7. Backlog phases (optional, after v1)
 
 Each one is a single-session phase. Add it to the tracker when you pick it up.
@@ -1246,7 +1293,7 @@ Each one is a single-session phase. Add it to the tracker when you pick it up.
 | ID | Idea | Value |
 |----|------|-------|
 | B1 | **CSV import** of bank statements (ActivoBank / moey! / Millennium formats), with column mapping, duplicate detection and category rules | Saves typing; strong portfolio feature |
-| B2 | **Per-category monthly budgets** (e.g. TCGs ≤ €150) with warnings | Controls specific habits |
+| B2 | **Per-category monthly budgets** (e.g. TCGs ≤ €150) with warnings. Covered by Phase 16 | Controls specific habits |
 | B3 | **Push notifications** (Expo): budget at 80%/100%, recurring posted, weekly summary | Engagement |
 | B4 | **Auto-categorisation rules** ("note contains 'Continente' → Food") | Faster logging |
 | B5 | **Export** CSV/JSON + monthly PDF report | Data ownership |
@@ -1314,6 +1361,7 @@ Each one is a single-session phase. Add it to the tracker when you pick it up.
 | 2026-12-16 | Web quick add: `N` opens the new transaction drawer from any page; the amount gets focus; the last-used source and category per type are prefilled while still active | Owner's choice from the Phase 12 review | ADR-0014 |
 | 2026-12-16 | Phase 12 closed as Done with the owner's real-data entry and the Lighthouse run on that data moved to §9 | Owner's choice; everything else in the phase met its criteria | — |
 | 2026-12-28 | New Phase 15 "Showcase & easy install", done ahead of the deferred Phases 13 and 14: the demo for friends is a recorded tour (nothing hosted), and forks install with Docker and a start script that builds locally | Owner's choice: no hosting to pay for or maintain, and one tool to install for non-developers | ADR-0015 |
+| 2026-12-28 | New Phase 16 "Named budgets", ahead of the deferred phases: they sit next to the monthly budget instead of replacing it, count by category, and repeat every N weeks, month or year. Web only | Owner's choice: several budgets with their own periods, without changing safe-to-spend, dashboard or reports | ADR-0016 |
 
 ---
 
