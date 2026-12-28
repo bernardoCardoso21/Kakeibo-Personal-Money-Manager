@@ -10,7 +10,8 @@
     "lint": "eslint src",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "tour": "playwright test -c playwright.tour.config.ts && node tour/make-gif.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.0.0",
