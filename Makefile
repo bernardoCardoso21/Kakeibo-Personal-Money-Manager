@@ -34,7 +34,7 @@ test:
 	@if [ -f pnpm-lock.yaml ]; then pnpm turbo test; fi
 
 test-install:
-	node --test install/smoke.test.mjs
+	node --test --test-reporter=spec install/smoke.test.mjs
 
 e2e:
 	pnpm --filter @kakeibo/web e2e
