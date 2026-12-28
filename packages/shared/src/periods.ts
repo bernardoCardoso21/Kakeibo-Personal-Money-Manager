@@ -1,3 +1,4 @@
+import type { Schemas } from '@kakeibo/api-client';
 import { addDays, addMonths, isoWeekKey, monthOf } from './dates';
 
 export type PeriodKind = 'day' | 'week' | 'month';
@@ -46,6 +47,21 @@ function fmt(date: string, options: Intl.DateTimeFormatOptions): string {
   return utc(date).toLocaleDateString('en-GB', { ...options, timeZone: 'UTC' });
 }
 
+function rangeLabel(start: string, end: string): string {
+  const sameMonth = start.slice(0, 7) === end.slice(0, 7);
+  const sameYear = start.slice(0, 4) === end.slice(0, 4);
+  const endText = fmt(end, { day: 'numeric', month: 'short', year: 'numeric' });
+  if (sameMonth) return `${utc(start).getUTCDate()}–${endText}`;
+  if (sameYear) {
+    return `${fmt(start, { day: 'numeric', month: 'short' })} – ${endText}`;
+  }
+  return `${fmt(start, { day: 'numeric', month: 'short', year: 'numeric' })} – ${endText}`;
+}
+
+function monthLabel(date: string): string {
+  return fmt(date, { month: 'long', year: 'numeric' });
+}
+
 export function periodLabel(kind: PeriodKind, key: string): string {
   switch (kind) {
     case 'day':
@@ -57,23 +73,45 @@ export function periodLabel(kind: PeriodKind, key: string): string {
       }).replace(/^(\w+) /, '$1, ');
     case 'week': {
       const start = weekStart(key);
-      const end = addDays(start, 6);
       const week = Number(key.split('-W')[1]);
-      const sameMonth = start.slice(0, 7) === end.slice(0, 7);
-      const sameYear = start.slice(0, 4) === end.slice(0, 4);
-      const endText = fmt(end, {
-        day: 'numeric',
-        month: 'short',
-        year: 'numeric',
-      });
-      const range = sameMonth
-        ? `${utc(start).getUTCDate()}–${endText}`
-        : sameYear
-          ? `${fmt(start, { day: 'numeric', month: 'short' })} – ${endText}`
-          : `${fmt(start, { day: 'numeric', month: 'short', year: 'numeric' })} – ${endText}`;
-      return `Week ${week} · ${range}`;
+      return `Week ${week} · ${rangeLabel(start, addDays(start, 6))}`;
     }
     case 'month':
-      return fmt(`${key}-01`, { month: 'long', year: 'numeric' });
+      return monthLabel(`${key}-01`);
+  }
+}
+
+export function mondayOf(date: string): string {
+  return weekStart(isoWeekKey(date));
+}
+
+export function budgetPeriodLabel(
+  period: Schemas['NamedBudgetPeriod'],
+  from: string,
+  to: string,
+): string {
+  switch (period) {
+    case 'weeks':
+      return rangeLabel(from, to);
+    case 'month':
+      return monthLabel(from);
+    case 'year':
+      return from.slice(0, 4);
+  }
+}
+
+export function budgetRepeatLabel(
+  period: Schemas['NamedBudgetPeriod'],
+  intervalWeeks = 1,
+): string {
+  switch (period) {
+    case 'weeks':
+      return intervalWeeks === 1
+        ? 'Every week'
+        : `Every ${intervalWeeks} weeks`;
+    case 'month':
+      return 'Monthly';
+    case 'year':
+      return 'Yearly';
   }
 }

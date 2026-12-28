@@ -10,6 +10,7 @@ export * from './hooks/sources';
 export * from './hooks/categories';
 export * from './hooks/transactions';
 export * from './hooks/budgets';
+export * from './hooks/namedBudgets';
 export * from './hooks/dashboard';
 export * from './hooks/recurring';
 export * from './hooks/goals';

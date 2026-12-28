@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { isValidLocalDate } from './dates';
 import { parseAmountToCents, parseSignedAmountToCents } from './money';
+import { mondayOf } from './periods';
 
 const AMOUNT_MESSAGE = 'Enter a valid amount, like 12,50';
 const HEX = /^#[0-9a-fA-F]{6}$/;
@@ -257,3 +258,43 @@ export const contributionFormSchema = z
   });
 export type ContributionFormInput = z.input<typeof contributionFormSchema>;
 export type ContributionFormValues = z.output<typeof contributionFormSchema>;
+
+export const namedBudgetFormSchema = z
+  .object({
+    name: required().max(100, 'At most 100 characters'),
+    amount: positiveAmount,
+    categoryIds: z.array(z.string()).min(1, 'Choose at least one category'),
+    period: z.enum(['weeks', 'month', 'year']),
+    intervalWeeks: z.string(),
+    startDate: z.string(),
+  })
+  .superRefine((v, ctx) => {
+    if (v.period !== 'weeks') return;
+    const interval = v.intervalWeeks.trim();
+    if (!/^\d+$/.test(interval) || +interval < 1 || +interval > 52) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'Enter a whole number from 1 to 52',
+        path: ['intervalWeeks'],
+      });
+    }
+    if (!isValidLocalDate(v.startDate)) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'Enter a valid date',
+        path: ['startDate'],
+      });
+    }
+  })
+  .transform(({ amount, intervalWeeks, startDate, ...rest }) => ({
+    ...rest,
+    amountCents: parseAmountToCents(amount) ?? 0,
+    ...(rest.period === 'weeks'
+      ? {
+          intervalWeeks: Number(intervalWeeks),
+          startWeek: mondayOf(startDate),
+        }
+      : {}),
+  }));
+export type NamedBudgetFormInput = z.input<typeof namedBudgetFormSchema>;
+export type NamedBudgetFormValues = z.output<typeof namedBudgetFormSchema>;
