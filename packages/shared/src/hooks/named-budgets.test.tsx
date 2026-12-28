@@ -43,9 +43,9 @@ const budgetJson = (id: string, spentCents = 0, from = '2026-12-01') => ({
   updatedAt: ts,
 });
 
-function setup() {
+function setup({ retry = false }: { retry?: number | false } = {}) {
   const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    defaultOptions: { queries: { retry }, mutations: { retry: false } },
   });
   const client = createApiClient({ baseUrl: base });
   const wrapper = ({ children }: { children: ReactNode }) => (
@@ -184,5 +184,48 @@ describe('named budget hooks', () => {
     await act(() => result.current.remove.mutateAsync('b1'));
     await waitFor(() => expect(lists).toBe(4));
     expect(calls).toEqual(['create Fun', 'patch b1 true', 'delete b1']);
+  });
+
+  it('deleting a budget drops its own periods without asking for them again', async () => {
+    let deleted = false;
+    let reads = 0;
+    server.use(
+      http.get(`${base}/named-budgets`, () =>
+        HttpResponse.json({ items: deleted ? [] : [budgetJson('b1')] }),
+      ),
+      http.get(`${base}/named-budgets/:id`, () => {
+        reads++;
+        return deleted
+          ? HttpResponse.json(
+              { type: 'about:blank', title: 'Not Found', status: 404 },
+              {
+                status: 404,
+                headers: { 'Content-Type': 'application/problem+json' },
+              },
+            )
+          : HttpResponse.json(budgetJson('b1'));
+      }),
+      http.delete(`${base}/named-budgets/:id`, () => {
+        deleted = true;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const { wrapper } = setup({ retry: 1 });
+    const { result } = renderHook(
+      () => {
+        const list = useNamedBudgets();
+        const paged = list.data?.length ? '2026-12-15' : undefined;
+        return {
+          list,
+          one: useNamedBudget('b1', paged),
+          remove: useDeleteNamedBudget(),
+        };
+      },
+      { wrapper },
+    );
+    await waitFor(() => expect(result.current.one.isSuccess).toBe(true));
+    await act(() => result.current.remove.mutateAsync('b1'));
+    await waitFor(() => expect(result.current.list.data).toEqual([]));
+    expect(reads).toBe(1);
   });
 });

@@ -145,6 +145,9 @@ function serve(initial: NamedBudget[] = [groceries, hobbies, oldCar]) {
     patches,
     deletes,
     remaining: () => budgets,
+    deleteElsewhere: (id: string) => {
+      budgets = budgets.filter((b) => b.id !== id);
+    },
   };
 }
 
@@ -255,6 +258,59 @@ describe('named budgets', () => {
     await click('Back to current period', card);
     expect(within(card).queryByRole('alert')).not.toBeInTheDocument();
     expect(card).toHaveTextContent('21 Dec 2026 – 3 Jan 2027');
+    expect(
+      within(card).getByRole('button', {
+        name: 'Previous period of Groceries',
+      }),
+    ).toHaveFocus();
+  });
+
+  it('keeps the paging buttons when a period fails, so the same one can be retried', async () => {
+    serve();
+    let failing = true;
+    server.use(
+      http.get(`${API}/named-budgets/:id`, () =>
+        failing ? problem(500, 'Server down') : undefined,
+      ),
+    );
+    renderPage();
+    const card = await findCard('Groceries');
+    const previous = within(card).getByRole('button', {
+      name: 'Previous period of Groceries',
+    });
+    await userEvent.click(previous);
+    const alert = await within(card).findByRole('alert');
+    expect(previous).toBeInTheDocument();
+    expect(previous).toHaveFocus();
+    expect(
+      previous.compareDocumentPosition(alert) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(within(card).queryByRole('progressbar')).not.toBeInTheDocument();
+
+    failing = false;
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(card).toHaveTextContent('7–20 Dec 2026'));
+    expect(within(card).queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('removes a budget deleted elsewhere when it is paged, without an error', async () => {
+    const { deleteElsewhere } = serve();
+    renderPage();
+    const card = await findCard('Groceries');
+    const alerts: (string | null)[] = [];
+    const observer = new MutationObserver(() =>
+      card
+        .querySelectorAll('[role=alert]')
+        .forEach((alert) => alerts.push(alert.textContent)),
+    );
+    observer.observe(card, { childList: true, subtree: true });
+    deleteElsewhere(groceries.id);
+    await click('Previous period of Groceries');
+    await waitFor(() => expect(card).not.toBeInTheDocument());
+    observer.disconnect();
+    expect(alerts).toEqual([]);
+    expect(await findCard('Hobbies')).toBeInTheDocument();
   });
 
   it('returns to the current period when the period is changed', async () => {
@@ -468,6 +524,29 @@ describe('named budgets', () => {
     expect(patches).toEqual([{ id: oldCar.id, body: { archived: false } }]);
   });
 
+  it('keeps the cards and their periods while archived budgets load', async () => {
+    const { remaining } = serve();
+    renderPage();
+    const card = await findCard('Groceries');
+    await click('Previous period of Groceries');
+    await waitFor(() => expect(card).toHaveTextContent('7–20 Dec 2026'));
+
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    server.use(
+      http.get(`${API}/named-budgets`, async () => {
+        await held;
+        return HttpResponse.json({ items: remaining() });
+      }),
+    );
+    await userEvent.click(screen.getByLabelText('Show archived'));
+    expect(card).toBeInTheDocument();
+    release();
+    await findCard('Old car');
+    expect(card).toBeInTheDocument();
+    expect(card).toHaveTextContent('7–20 Dec 2026');
+  });
+
   it('says why a budget cannot be restored', async () => {
     serve();
     server.use(
@@ -511,7 +590,7 @@ describe('named budgets', () => {
     );
     expect(deletes).toEqual([]);
     await click('Delete', dialog);
-    await waitFor(() => expect(dates).toHaveLength(2));
+    await waitFor(() => expect(deletes).toEqual([oldCar.id]));
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(card).toBeInTheDocument();
     expect(within(card).queryByText('Budget not found')).toBeNull();
@@ -521,12 +600,32 @@ describe('named budgets', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
     );
     expect(deletes).toEqual([oldCar.id]);
+    expect(dates).toEqual(['2025-12-31']);
   });
 
   it('says when there are no named budgets', async () => {
     serve([]);
     renderPage();
     expect(await screen.findByText('No named budgets yet')).toBeInTheDocument();
+  });
+
+  it('points to archived budgets when they are hidden and nothing else is there', async () => {
+    serve([oldCar]);
+    renderPage();
+    expect(await screen.findByText('No named budgets yet')).toBeInTheDocument();
+    expect(
+      screen.getByText(/turn on “Show archived” to see any archived ones/),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByLabelText('Show archived'));
+    expect(await findCard('Old car')).toBeInTheDocument();
+  });
+
+  it('does not point to archived budgets when they are already shown', async () => {
+    serve([]);
+    renderPage();
+    await userEvent.click(await screen.findByLabelText('Show archived'));
+    expect(await screen.findByText('No named budgets yet')).toBeInTheDocument();
+    expect(screen.queryByText(/turn on “Show archived”/)).toBeNull();
   });
 
   it('says when the budgets cannot be loaded', async () => {
