@@ -4,6 +4,7 @@ import {
   budgetFormSchema,
   categoryFormSchema,
   loginFormSchema,
+  namedBudgetFormSchema,
   sourceFormSchema,
   transactionFormSchema,
   transferFormSchema,
@@ -224,5 +225,85 @@ describe('budgetFormSchema', () => {
   it('rejects negative and invalid amounts', () => {
     expect(budgetFormSchema.safeParse({ amount: '-1' }).success).toBe(false);
     expect(budgetFormSchema.safeParse({ amount: 'x' }).success).toBe(false);
+  });
+});
+
+describe('namedBudgetFormSchema', () => {
+  const weeks = {
+    name: ' Groceries ',
+    amount: '120,50',
+    categoryIds: [id, id2],
+    period: 'weeks' as const,
+    intervalWeeks: '2',
+    startDate: '2026-12-30',
+  };
+  const errorsOf = (input: unknown) =>
+    namedBudgetFormSchema
+      .safeParse(input)
+      .error?.issues.map((i) => [i.path.join('.'), i.message]);
+
+  it('turns a weeks budget into cents and the Monday it starts on', () => {
+    expect(namedBudgetFormSchema.parse(weeks)).toEqual({
+      name: 'Groceries',
+      amountCents: 12050,
+      categoryIds: [id, id2],
+      period: 'weeks',
+      intervalWeeks: 2,
+      startWeek: '2026-12-28',
+    });
+  });
+
+  it.each(['month', 'year'] as const)(
+    'ignores leftover weeks fields for a %s budget',
+    (period) => {
+      expect(
+        namedBudgetFormSchema.parse({
+          ...weeks,
+          period,
+          intervalWeeks: 'x',
+          startDate: '',
+        }),
+      ).toStrictEqual({
+        name: 'Groceries',
+        amountCents: 12050,
+        categoryIds: [id, id2],
+        period,
+      });
+    },
+  );
+
+  it('needs a category', () => {
+    expect(errorsOf({ ...weeks, categoryIds: [] })).toEqual([
+      ['categoryIds', 'Choose at least one category'],
+    ]);
+  });
+
+  it.each(['', '0', '53', '1.5'])(
+    'rejects %j as the number of weeks',
+    (intervalWeeks) => {
+      expect(errorsOf({ ...weeks, intervalWeeks })).toEqual([
+        ['intervalWeeks', 'Enter a whole number from 1 to 52'],
+      ]);
+    },
+  );
+
+  it.each(['1', '52'])('accepts %s weeks', (intervalWeeks) => {
+    expect(errorsOf({ ...weeks, intervalWeeks })).toBeUndefined();
+  });
+
+  it('needs a valid start date for weeks', () => {
+    expect(errorsOf({ ...weeks, startDate: '2026-02-30' })).toEqual([
+      ['startDate', 'Enter a valid date'],
+    ]);
+  });
+
+  it('needs a name of at most 100 characters and a positive amount', () => {
+    expect(errorsOf({ ...weeks, name: '  ', amount: '0' })).toEqual([
+      ['name', 'Required'],
+      ['amount', 'Amount must be greater than zero'],
+    ]);
+    expect(errorsOf({ ...weeks, name: 'a'.repeat(101) })).toEqual([
+      ['name', 'At most 100 characters'],
+    ]);
   });
 });
