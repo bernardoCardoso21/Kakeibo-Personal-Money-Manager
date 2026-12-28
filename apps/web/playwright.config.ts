@@ -27,8 +27,8 @@ export default defineConfig({
       reuseExistingServer: false,
       env: {
         PORT: String(API_PORT),
-        DATABASE_URL:
-          'postgres://kakeibo:kakeibo@localhost:5432/kakeibo_e2e?sslmode=disable',
+        KAKEIBO_DB: 'kakeibo_e2e',
+        DEMO_MODE: 'false',
         JWT_SECRET: 'e2e-only-jwt-secret-0123456789abcdef',
         OWNER_EMAIL: E2E_EMAIL,
         OWNER_PASSWORD: E2E_PASSWORD,
@@ -37,11 +37,14 @@ export default defineConfig({
       },
     },
     {
-      command: `pnpm exec vite --port ${WEB_PORT} --strictPort`,
+      command: `pnpm exec vite --port ${WEB_PORT} --strictPort --bypass-lock`,
       url: `http://localhost:${WEB_PORT}`,
       timeout: 120_000,
       reuseExistingServer: false,
-      env: { VITE_API_PROXY: `http://localhost:${API_PORT}` },
+      env: {
+        VITE_API_PROXY: `http://localhost:${API_PORT}`,
+        VITE_CACHE_DIR: 'node_modules/.vite-e2e',
+      },
     },
   ],
 });

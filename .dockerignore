@@ -1,0 +1,11 @@
+.git
+.superpowers
+**/.env*
+backups
+**/node_modules
+**/dist
+**/.turbo
+**/.expo
+**/test-results
+graphify-out
+server/bin

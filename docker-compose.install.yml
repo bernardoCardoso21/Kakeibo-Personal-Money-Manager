@@ -1,0 +1,52 @@
+# The home install used by start.cmd and start.sh. Development uses docker-compose.yml.
+name: kakeibo-home
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: kakeibo
+      POSTGRES_PASSWORD: kakeibo
+      POSTGRES_DB: kakeibo
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      # -h: during first-time setup Postgres listens on its socket only, and is not ready yet.
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U kakeibo -d kakeibo']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  api:
+    build: ./server
+    restart: unless-stopped
+    env_file: ${KAKEIBO_ENV_FILE:-.env.install}
+    environment:
+      PORT: '8080'
+      DATABASE_URL: postgres://kakeibo:kakeibo@postgres:5432/kakeibo?sslmode=disable
+      APP_TIMEZONE: Europe/Lisbon
+      COOKIE_SECURE: 'false'
+      DEMO_MODE: 'false'
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:8080/readyz']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:${KAKEIBO_PORT:-8088}:80'
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  pgdata:

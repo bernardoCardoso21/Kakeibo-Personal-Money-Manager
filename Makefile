@@ -12,7 +12,7 @@ endif
 
 export $(ENV_KEYS)
 
-.PHONY: demo-db dev test e2e lint lint-api gen db-up db-down migrate migrate-down check-fast backup pre-migrate-backup restore
+.PHONY: demo-db dev test test-install e2e tour lint lint-api gen db-up db-down migrate migrate-down check-fast backup pre-migrate-backup restore
 
 BACKUP_DIR := backups
 PRE_MIGRATE_KEEP := 20
@@ -33,8 +33,14 @@ test:
 	cd server && go test ./...
 	@if [ -f pnpm-lock.yaml ]; then pnpm turbo test; fi
 
+test-install:
+	node --test --test-reporter=spec install/smoke.test.mjs
+
 e2e:
 	pnpm --filter @kakeibo/web e2e
+
+tour:
+	pnpm --filter @kakeibo/web tour
 
 lint: lint-api
 	cd server && test -z "$$(gofumpt -l .)" && golangci-lint run ./...

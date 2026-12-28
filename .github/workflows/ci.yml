@@ -61,3 +61,12 @@ jobs:
         run: pnpm install --frozen-lockfile
       - if: steps.lock.outputs.present == 'true'
         run: pnpm turbo lint typecheck test
+
+  install:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: make test-install

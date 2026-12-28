@@ -101,6 +101,7 @@ Permission deny rules: `Read(./.env*)`, `Read(**/secrets/**)`. Permission **ask*
 | 12 | Opus 5.5 | medium | ui-reviewer, Playwright MCP / Claude in Chrome, ui-ux-pro-max skill, dataviz guidance |
 | 13 | Opus 5.5 | high | ask-permission rules, GitHub/Neon MCP |
 | 14 | Sonnet 5.5 | low | Playwright MCP (screenshots), docs-checker |
+| 15 | Opus 5.6 | medium | `executing-plans`, one final reviewer |
 
 ---
 
@@ -125,6 +126,7 @@ Status legend: `⬜ Not started` · `🟡 In progress` · `✅ Done` · `⛔ Blo
 | 12 | Local use & web UI/UX polish | ✅ Done | 2026-12-16 | ADR-0014; real-data entry and Lighthouse with it moved to §9 |
 | 13 | Deployment, IaC & CI/CD | ⏸ Deferred | 2026-12-16 | Deferred by the owner: local use first (§8) |
 | 14 | Portfolio polish | ⏸ Deferred | 2026-12-16 | Needs the live demo and APK links from Phase 13 |
+| 15 | Showcase & easy install | ✅ Done | 2026-12-28 | ADR-0015; taken ahead of 13 and 14 (§8) |
 | B1+ | Backlog phases (optional, §7) | ⏸ Deferred | — | |
 
 ---
@@ -1142,7 +1144,7 @@ Until Phase 13 the local `kakeibo` database is the only copy of the owner's real
 **Goal:** both instances run in the cloud with automated deploys.
 
 **Tasks**
-- [ ] Multi-stage Dockerfile for the API (distroless or alpine), with the web build served as static files by the API or as a separate Fly app (decide via ADR).
+- [ ] (The Dockerfiles moved to Phase 15 for the home install; here, adapt them for the cloud.) Multi-stage Dockerfile for the API (distroless or alpine), with the web build served as static files by the API or as a separate Fly app (decide via ADR).
 - [ ] Terraform in `infra/`: Neon project with `prod` and `demo` databases (and branches), outputs for connection strings. Fly apps via `fly.toml` (`kakeibo-api`, `kakeibo-demo`).
 - [ ] GitHub Actions:
   - `ci.yml`: on PR → lint, test (Go with testcontainers, JS), codegen drift, build
@@ -1180,7 +1182,7 @@ Until Phase 13 the local `kakeibo` database is the only copy of the owner's real
 **Goal:** the repo impresses a reviewer in under 2 minutes.
 
 **Tasks**
-- [ ] README: one-line pitch, **live demo link**, APK download link, GIFs (web dashboard, mobile quick-add), feature list, tech-stack badges, **Mermaid architecture diagram**, "How it's built" (API-first, tests-first, ADRs, Claude Code workflow), getting-started, project-structure tree.
+- [ ] (The README with a recorded tour, screenshots and architecture diagram moved to Phase 15; here, add the live demo and APK links.) README: one-line pitch, **live demo link**, APK download link, GIFs (web dashboard, mobile quick-add), feature list, tech-stack badges, **Mermaid architecture diagram**, "How it's built" (API-first, tests-first, ADRs, Claude Code workflow), getting-started, project-structure tree.
 - [ ] `docs/architecture.md`: context diagram, container diagram, a sequence diagram for the recurring job, the ER diagram.
 - [ ] Review all ADRs for completeness.
 - [ ] Coverage reports (Codecov or similar) + badge.
@@ -1204,6 +1206,36 @@ Until Phase 13 the local `kakeibo` database is the only copy of the owner's real
 
 **Session log**
 - _Date:_ · _Done:_ · _Decisions:_ · _Deviations:_ · _Follow-ups:_
+
+---
+
+### Phase 15 — Showcase & easy install
+**Status:** ✅ Done (2026-12-28)
+
+**Goal:** friends can see what the app does, and someone who isn't a developer can run a fork of it on their own PC.
+
+**Design:** `docs/superpowers/specs/2026-12-28-showcase-and-easy-install-design.md` · **Plan:** `docs/superpowers/plans/2026-12-28-showcase-and-easy-install.md`
+
+**Tasks**
+- [x] Containers: API and web images, `docker-compose.install.yml`, Caddy routing for paths shared by pages and the API.
+- [x] Start and stop scripts for Windows and Mac/Linux: first-run setup, a backup before every start.
+- [x] `docs/install.md`: install guide for non-developers, with tested restore steps.
+- [x] `make tour`: recorded tour (GIF) and screenshots from fake demo data.
+- [x] README that shows the app first.
+- [x] Final check from a fresh ZIP, and an ADR.
+
+**Acceptance criteria**
+- From a downloaded ZIP, with only Docker Desktop, `start` leads to a signed-in app.
+- Stopping and starting keeps the data and writes a backup.
+- `make tour` regenerates every file in `docs/screenshots/`.
+- The README and guide have no broken links, paths or commands.
+
+**Session log**
+- _Date:_ 2026-12-28
+- _Done:_ API and web images, `docker-compose.install.yml` and Caddy; start and stop scripts for Windows and Mac/Linux with a backup before every start; `docs/install.md`; `make tour` (GIF and eight screenshots); new README; `make test-install`, also in CI. Tried from a fresh ZIP on Windows with the default settings. The script tests also passed in a Linux container.
+- _Decisions:_ ADR-0015.
+- _Deviations:_ updating uses a new folder instead of extracting over the old one. E2E starts Vite with `--bypass-lock` and its own cache, because Vite's project lock blocked it while `make dev`'s web server ran.
+- _Follow-ups:_ §9.
 
 ---
 
@@ -1281,6 +1313,7 @@ Each one is a single-session phase. Add it to the tracker when you pick it up.
 | 2026-12-16 | Local backups: `make backup`, an automatic `pre-migrate-` backup before `make migrate` on the real DB (last 20 kept), `make restore` into a scratch DB unless `DB=kakeibo FORCE=1` | The local DB is the only copy of the owner's data until Phase 13; owner's choice to back up before migrate | ADR-0014 |
 | 2026-12-16 | Web quick add: `N` opens the new transaction drawer from any page; the amount gets focus; the last-used source and category per type are prefilled while still active | Owner's choice from the Phase 12 review | ADR-0014 |
 | 2026-12-16 | Phase 12 closed as Done with the owner's real-data entry and the Lighthouse run on that data moved to §9 | Owner's choice; everything else in the phase met its criteria | — |
+| 2026-12-28 | New Phase 15 "Showcase & easy install", done ahead of the deferred Phases 13 and 14: the demo for friends is a recorded tour (nothing hosted), and forks install with Docker and a start script that builds locally | Owner's choice: no hosting to pay for or maintain, and one tool to install for non-developers | ADR-0015 |
 
 ---
 
@@ -1346,4 +1379,6 @@ Each one is a single-session phase. Add it to the tracker when you pick it up.
 - [ ] Demo isolation: the "no other users" check in `Reset` is not serialised against user creation; Reset's test only asserts another user's sources survive (not their transactions, goals, tokens); `cmd/seed` and the demo wiring in `cmd/api/main.go` (reset at start and at 00:05, a failed reset skips catch-up) have no tests.
 - [ ] Demo rate limits trust `Fly-Client-IP` (ADR-0004); off Fly or with a reachable origin it can be forged. Keep the demo behind Fly's proxy only.
 - [ ] E2E: a Playwright flow for seed, "Try the demo" and a populated dashboard (checked by hand with Claude in Chrome in Phase 11).
-
+- [ ] Phase 15: try the home install on a real Mac, then remove the note in `docs/install.md`.
+- [ ] Phase 15: the home install always uses Lisbon time; the web and mobile apps assume it too.
+- [ ] There is no way to change or reset the password in the app. Home users can only look it up in `.env.install`.
