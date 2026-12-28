@@ -503,6 +503,22 @@ describe('named budgets', () => {
       ).not.toBeInTheDocument(),
     );
     expect(patches).toEqual([{ id: groceries.id, body: { archived: true } }]);
+    expect(
+      screen.getByRole('heading', { name: 'Named budgets' }),
+    ).toHaveFocus();
+  });
+
+  it('keeps focus on the button when an archived budget stays visible', async () => {
+    serve();
+    renderPage();
+    await userEvent.click(await screen.findByLabelText('Show archived'));
+    await findCard('Old car');
+    await click('Archive Groceries');
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Restore Groceries' }),
+      ).toHaveFocus(),
+    );
   });
 
   it('shows archived budgets on request and restores one', async () => {
@@ -601,6 +617,32 @@ describe('named budgets', () => {
     );
     expect(deletes).toEqual([oldCar.id]);
     expect(dates).toEqual(['2025-12-31']);
+    await waitFor(() =>
+      expect(
+        screen.getByRole('heading', { name: 'Named budgets' }),
+      ).toHaveFocus(),
+    );
+  });
+
+  it('returns to the delete button when deleting is cancelled or fails', async () => {
+    serve();
+    server.use(
+      http.delete(`${API}/named-budgets/:id`, () =>
+        problem(500, 'Server down'),
+      ),
+    );
+    renderPage();
+    await userEvent.click(await screen.findByLabelText('Show archived'));
+    await findCard('Old car');
+    for (const choice of ['Cancel', 'Delete']) {
+      await click('Delete Old car');
+      await click(choice, await screen.findByRole('dialog'));
+      await waitFor(() =>
+        expect(
+          screen.getByRole('button', { name: 'Delete Old car' }),
+        ).toHaveFocus(),
+      );
+    }
   });
 
   it('says when there are no named budgets', async () => {
