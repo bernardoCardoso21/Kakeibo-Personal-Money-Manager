@@ -7,6 +7,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readdirSync,
+  readFileSync,
   rmSync,
   statSync,
   writeFileSync,
@@ -125,8 +126,9 @@ describe('containers', () => {
 });
 
 describe('start and stop scripts', () => {
-  const PORT = '18089';
-  const PROJECT = 'kakeibo-smoke-scripts';
+  // Per system, so a Windows run and a Linux container run on one computer don't collide.
+  const PORT = process.platform === 'win32' ? '18089' : '18090';
+  const PROJECT = `kakeibo-smoke-scripts-${process.platform}`;
   const EMAIL = 'ana@smoke.test';
   const PASSWORD = 'pa$$ word#1';
   const useCmd = process.platform === 'win32' && !process.env.KAKEIBO_TEST_SH;
@@ -242,6 +244,44 @@ describe('start and stop scripts', () => {
     assert.match(await list.text(), /Smoke Bank/);
     assert.equal(dumps().length, 1);
     assert.ok(statSync(path.join(backups, dumps()[0])).size > 0);
+  });
+
+  test('the restore steps in the install guide bring a backup back', async () => {
+    const guide = readFileSync(path.join(root, 'docs/install.md'), 'utf8');
+    const section = guide.split('### Go back to a backup')[1].split('\n## ')[0];
+    const commands = section
+      .split('```sh')[1]
+      .split('```')[0]
+      .trim()
+      .split('\n')
+      .map((line) =>
+        line
+          .trim()
+          .replace(/backups\/\S+\.dump/, `backups/${dumps()[0]}`)
+          .split(' '),
+      );
+    assert.ok(commands.length >= 5);
+
+    const created = await api('POST', '/sources', {
+      token: await signIn(),
+      body: { name: 'Added After Backup', kind: 'cash' },
+    });
+    assert.equal(created.status, 201);
+
+    for (const [file, ...args] of commands) {
+      const r = await run(file, args, {
+        cwd: dir,
+        env: { COMPOSE_PROJECT_NAME: PROJECT },
+      });
+      assert.equal(r.status, 0, `${args.join(' ')}\n${r.output}`);
+    }
+
+    const started = await script('start');
+    assert.equal(started.status, 0, started.output);
+    const list = await api('GET', '/sources', { token: await signIn() });
+    const text = await list.text();
+    assert.match(text, /Smoke Bank/);
+    assert.doesNotMatch(text, /Added After Backup/);
   });
 
   test('keeps 20 backups', async () => {
