@@ -292,7 +292,9 @@ export function DashboardPage() {
                         {formatMoney(d.taxReserve)}
                       </span>{' '}
                       reserved for tax
-                      {d.freeMoney.amountCents < 0 ? ' · over-allocated' : ''}
+                      {d.freeMoney.amountCents < 0
+                        ? ' · more than you have'
+                        : ''}
                     </p>
                     <TaxBreakdown />
                   </>

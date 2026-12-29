@@ -46,6 +46,9 @@ func loadTaxReserve(ctx context.Context, q *db.Queries, userID uuid.UUID) (TaxRe
 	out := TaxReserve{Categories: make([]TaxedCategory, len(rows))}
 	setAsides := make([]int64, len(rows))
 	for i, r := range rows {
+		if r.IncomeCents > maxMonthTotalCents {
+			return TaxReserve{}, tax.ErrTooLarge
+		}
 		rate := int(r.TaxRateBps.Int32)
 		setAsides[i] = tax.SetAside(r.IncomeCents, rate)
 		out.Categories[i] = TaxedCategory{
