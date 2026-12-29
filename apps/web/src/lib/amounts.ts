@@ -56,6 +56,10 @@ export function shortDate(date: string): string {
   return `${weekday}, ${d} ${MONTH[m - 1]}`;
 }
 
+export function dayMonthYear(date: string): string {
+  return longDate(date).split(', ')[1] ?? date;
+}
+
 export function longDate(date: string): string {
   return `${shortDate(date)} ${date.slice(0, 4)}`;
 }

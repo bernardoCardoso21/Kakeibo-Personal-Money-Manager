@@ -1,5 +1,5 @@
 import type { Schemas } from '@kakeibo/api-client';
-import { useArchiveCategory, useCategories } from '@kakeibo/shared';
+import { formatRate, useArchiveCategory, useCategories } from '@kakeibo/shared';
 import { Archive, Pencil, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
@@ -44,6 +44,13 @@ function CategoryList({
                 <span className="truncate">{c.name}</span>
                 {c.isSystem ? <Badge>System</Badge> : null}
                 {c.archivedAt ? <Badge>Archived</Badge> : null}
+                {c.tax ? (
+                  <Badge>
+                    {c.tax.rateBps
+                      ? `Tax ${formatRate(c.tax.rateBps)}`
+                      : 'Tax payments'}
+                  </Badge>
+                ) : null}
               </div>
               <div className="flex shrink-0">
                 <Button

@@ -182,6 +182,17 @@ export function GoalsPage() {
             >
               {formatMoney(d.allocatedToGoals)}
             </span>{' '}
+            {d.taxReserve ? (
+              <>
+                · Reserved for tax{' '}
+                <span
+                  data-testid="goals-tax-reserve"
+                  className="font-medium text-foreground"
+                >
+                  {formatMoney(d.taxReserve)}
+                </span>{' '}
+              </>
+            ) : null}
             · Free{' '}
             <span
               data-testid="goals-free"

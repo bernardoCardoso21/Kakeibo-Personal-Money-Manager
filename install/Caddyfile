@@ -7,7 +7,7 @@
 		path /categories /categories/* /transactions /transactions/* /transfers /transfers/*
 		path /budgets /budgets/* /summary /summary/* /dashboard /dashboard/*
 		path /recurring /recurring/* /goals /goals/* /named-budgets /named-budgets/*
-		path /imports /imports/* /forecast /forecast/*
+		path /imports /imports/* /forecast /forecast/* /tax-reserve /tax-reserve/*
 		not header Accept *text/html*
 	}
 	handle @api {

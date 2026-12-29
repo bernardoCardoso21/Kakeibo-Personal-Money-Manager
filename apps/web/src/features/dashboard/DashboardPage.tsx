@@ -18,6 +18,7 @@ import { shortDate, signedAmount } from '@/lib/amounts';
 import { useLookups } from '@/lib/lookups';
 import { cn } from '@/lib/utils';
 import { IncomeBar, StatusLabel } from './IncomeBar';
+import { TaxBreakdown } from './TaxBreakdown';
 
 function Tile({
   label,
@@ -280,8 +281,22 @@ export function DashboardPage() {
                     {formatMoney(d.allocatedToGoals)}
                   </span>{' '}
                   allocated to goals
-                  {d.freeMoney.amountCents < 0 ? ' · over-allocated' : ''}
+                  {d.freeMoney.amountCents < 0 && !d.taxReserve
+                    ? ' · over-allocated'
+                    : ''}
                 </p>
+                {d.taxReserve ? (
+                  <>
+                    <p className="text-xs text-muted-foreground">
+                      <span data-testid="tax-reserve">
+                        {formatMoney(d.taxReserve)}
+                      </span>{' '}
+                      reserved for tax
+                      {d.freeMoney.amountCents < 0 ? ' · over-allocated' : ''}
+                    </p>
+                    <TaxBreakdown />
+                  </>
+                ) : null}
               </CardContent>
             </Card>
           </div>

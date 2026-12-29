@@ -12,6 +12,7 @@ export const apiPaths = [
   '/summary',
   '/dashboard',
   '/forecast',
+  '/tax-reserve',
   '/recurring',
   '/goals',
 ];
