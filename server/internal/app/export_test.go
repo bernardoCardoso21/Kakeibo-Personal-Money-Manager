@@ -244,3 +244,129 @@ func TestExportIsolation(t *testing.T) {
 		wantProblem(t, e.a("GET", "/transactions/export?"+query, nil), 400)
 	}
 }
+
+func (e *srcEnv) expTransfer(from, to string, cents int64, date, note string) {
+	e.t.Helper()
+	wantStatus(e.t, e.a("POST", "/transfers", map[string]any{
+		"fromSourceId": from, "toSourceId": to, "amount": eur(cents), "date": date, "note": note,
+	}), 201)
+}
+
+// expImport imports an export file as previewed and returns the preview.
+func (e *srcEnv) expImport(sourceID, file string) impPreview {
+	e.t.Helper()
+	p := e.impPreview(sourceID, file)
+	e.impCommit(sourceID, impRows(p))
+	return p
+}
+
+func expWantRows(t *testing.T, p impPreview, want ...string) {
+	t.Helper()
+	got := make([]string, len(p.Rows))
+	for i, r := range p.Rows {
+		got[i] = r.Error
+		if r.Error == "" {
+			got[i] = fmt.Sprintf("%s %d %s", r.Status, r.Amount.AmountCents, r.Description)
+		}
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("rows = %q, want %q", got, want)
+	}
+}
+
+const expOtherSource = "this row belongs to another source"
+
+func TestExportTransferSign(t *testing.T) {
+	t.Parallel()
+	e := newSrcEnvDefault(t)
+	x, y := e.create("X", "bank", nil), e.create("Y", "savings", nil)
+	e.expTransfer(x.ID, y.ID, 2000, "2026-12-07", "in")
+	e.expTransfer(y.ID, x.ID, 500, "2026-12-06", "back")
+	for name, tc := range map[string]struct {
+		query url.Values
+		want  []string
+	}{
+		"no source": {nil, []string{"-20,00", "-5,00"}},
+		"from X":    {q("sourceId", x.ID), []string{"-20,00", "5,00"}},
+		"from Y":    {q("sourceId", y.ID, "type", "transfer"), []string{"20,00", "-5,00"}},
+	} {
+		var got []string
+		for _, r := range e.expRows(tc.query) {
+			got = append(got, r[2])
+		}
+		if !slices.Equal(got, tc.want) {
+			t.Errorf("%s: amounts = %q, want %q", name, got, tc.want)
+		}
+	}
+}
+
+func TestExportedSourceImportsIntoACopy(t *testing.T) {
+	t.Parallel()
+	e := newSrcEnvDefault(t)
+	x, y := e.create("=X", "bank", nil), e.create("-Y", "savings", nil)
+	food := e.categoryNamed("Food").ID
+	e.expTransfer(x.ID, y.ID, 2000, "2026-12-07", "in")
+	e.expTransfer(y.ID, x.ID, 500, "2026-12-06", "back")
+
+	// Every row involves both sources, so only the signs tell whose file it is.
+	for _, s := range []srcSource{x, y} {
+		c := e.create("Copy of both "+s.Name, "savings", nil)
+		e.expImport(c.ID, e.expFile(q("sourceId", s.ID)))
+		e.txWantBalances(c.ID, e.txBal(s.ID))
+	}
+
+	e.lsExpense(x.ID, food, "2026-12-05", 700, "only X")
+	e.lsExpense(y.ID, food, "2026-12-04", 100, "only Y")
+	for _, s := range []srcSource{x, y} {
+		c := e.create("Copy of "+s.Name, "savings", nil)
+		e.expImport(c.ID, e.expFile(q("sourceId", s.ID)))
+		e.txWantBalances(c.ID, e.txBal(s.ID))
+	}
+}
+
+func TestExportOfOnlyIncomingTransfersStaysPositive(t *testing.T) {
+	t.Parallel()
+	e := newSrcEnvDefault(t)
+	x, y := e.create("X", "bank", nil), e.create("Y", "savings", nil)
+	c := e.create("Y copy", "savings", nil)
+	e.expTransfer(x.ID, y.ID, 2000, "2026-12-07", "in")
+	expWantRows(t, e.impPreview(c.ID, e.expFile(q("sourceId", y.ID))), "new 2000 in")
+	// Without a source filter the only signs are the sender's.
+	expWantRows(t, e.impPreview(c.ID, e.expFile(nil)), "new -2000 in")
+}
+
+func TestExportOfEverythingOffersOnlyTheSourcesRows(t *testing.T) {
+	t.Parallel()
+	e := newSrcEnvDefault(t)
+	x, y, z := e.create("X", "bank", nil), e.create("Y", "savings", nil), e.create("Z", "cash", nil)
+	food := e.categoryNamed("Food").ID
+	e.lsExpense(x.ID, food, "2026-12-07", 700, "only X")
+	e.expTransfer(x.ID, y.ID, 2000, "2026-12-06", "in")
+	file := e.expFile(nil)
+	e.exec(`DELETE FROM transactions WHERE user_id = $1`, e.userA)
+	expWantRows(t, e.impPreview(y.ID, file), expOtherSource, "new 2000 in")
+	expWantRows(t, e.impPreview(x.ID, file), "new -700 only X", "new -2000 in")
+
+	e.lsExpense(x.ID, food, "2026-12-07", 700, "only X")
+	e.expTransfer(x.ID, y.ID, 2000, "2026-12-06", "in")
+	e.expTransfer(y.ID, x.ID, 500, "2026-12-05", "back")
+	e.lsExpense(y.ID, food, "2026-12-04", 100, "only Y")
+	file = e.expFile(nil)
+	expWantRows(t, e.impPreview(z.ID, file), expOtherSource, expOtherSource, expOtherSource, expOtherSource)
+	e.exec(`DELETE FROM transactions WHERE user_id = $1`, e.userA)
+	expWantRows(t, e.impPreview(y.ID, file), expOtherSource, "new 2000 in", "new -500 back", "new -100 only Y")
+	expWantRows(t, e.impPreview(x.ID, file), "new -700 only X", "new -2000 in", "new 500 back", expOtherSource)
+}
+
+func TestExportedMultilineNoteImportsAgain(t *testing.T) {
+	t.Parallel()
+	e := newSrcEnvDefault(t)
+	from, to := e.create("Bank", "bank", nil), e.create("Copy", "bank", nil)
+	food := e.categoryNamed("Food").ID
+	e.lsExpense(from.ID, food, "2026-12-05", 65000, "rent; flat\nsecond line")
+	e.lsExpense(from.ID, food, "2026-12-04", 100, "coffee")
+	file := e.expFile(q("sourceId", from.ID))
+	p := e.expImport(to.ID, file)
+	expWantRows(t, p, "new -65000 rent; flat second line", "new -100 coffee")
+	impWantStatuses(t, e.impPreview(to.ID, file), "imported", "imported")
+}
