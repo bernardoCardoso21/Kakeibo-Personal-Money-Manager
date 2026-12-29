@@ -134,7 +134,7 @@ Status legend: `⬜ Not started` · `🟡 In progress` · `✅ Done` · `⛔ Blo
 | 15 | Showcase & easy install | ✅ Done | 2026-12-28 | ADR-0015; taken ahead of 13 and 14 (§8) |
 | 16 | Named budgets | ✅ Done | 2026-12-28 | ADR-0016 |
 | 17 | CSV import & export | ✅ Done | 2026-12-29 | ADR-0017 |
-| 18 | Income stream trends | 🟡 In progress | 2026-12-29 | |
+| 18 | Income stream trends | ✅ Done | 2026-12-29 | ADR-0018 |
 | 19 | Forecast | ⬜ Not started | — | |
 | 20 | Tax set-aside | ⬜ Not started | — | |
 | B1+ | Backlog phases (optional, §7) | ⏸ Deferred | — | |
@@ -1364,25 +1364,33 @@ Until Phase 13 the local `kakeibo` database is the only copy of the owner's real
 ---
 
 ### Phase 18 — Income stream trends
-**Status:** 🟡 In progress
+**Status:** ✅ Done
 
 **Goal:** see each income category per month and whether it is growing.
 
 **Design:** `docs/superpowers/specs/2026-12-29-import-trends-forecast-tax-design.md` (section "Phase 18") · **Plan:** `docs/superpowers/plans/2026-12-29-income-stream-trends.md`
 
 **Tasks**
-- [ ] Trend maths in `domain/trend`.
-- [ ] `GET /summary/income-trend`.
-- [ ] Shared hook.
-- [ ] Chart and table in the Month view of Reports.
-- [ ] E2E and a browser review.
-- [ ] ADR-0018.
+- [x] Trend maths in `domain/trend`.
+- [x] `GET /summary/income-trend`.
+- [x] Shared hook.
+- [x] Chart and table in the Month view of Reports.
+- [x] E2E and a browser review.
+- [x] ADR-0018.
 
 **Acceptance criteria**
 - The Month view shows each income stream for the 12 months ending at the month shown, with total, monthly average and change.
 - The unfinished month never affects the average or the change.
 - Archived categories with income appear; another user's income never does.
 - Every figure in the chart can also be read as text.
+
+**Session log**
+- 2026-12-29. Built `GET /summary/income-trend` and the "Income by stream" section in the Month view of Reports: a stacked chart, a table with total, monthly average and change, and every month as a table. Web only, no migration.
+- Decisions (owner): averages use complete months only; the chart has its own colours (§8, ADR-0018).
+- The browser review and the final review found layout faults with long names and many streams, repeated axis labels, and no monthly total as text. All were fixed; the long-name fault has a browser test.
+- Deviations: an absent change reads "Nothing to compare". The daily spending chart's axis labels changed too, because both charts share the formatter.
+- Checked in Chromium with demo and made-up data. `GET /summary/income-trend?months=24` has a p95 of about 16 ms with 10k transactions.
+- Follow-ups are in §9.
 
 ---
 
