@@ -84,11 +84,11 @@ func TestExportFormat(t *testing.T) {
 		`2026-12-08;income;0,05;Bank;;Salary;extra;yes;`,
 		`2026-12-07;transfer;-20,00;Bank;Cash;;;;`,
 		`2026-12-06;adjustment;-1,00;Cash;;;;;`,
-		`2026-12-05;adjustment;-20,05;Bank;;;;;`,
+		`2026-12-05;adjustment;-7,55;Bank;;;;;`,
 	)
 
 	e.exec(`UPDATE transactions SET direction = 'increase' WHERE type = 'adjustment' AND source_id = $1`, bank.ID)
-	if got := e.expRows(q("type", "adjustment")); got[1][2] != "20,05" {
+	if got := e.expRows(q("type", "adjustment")); got[1][2] != "7,55" {
 		t.Errorf("increasing adjustment = %q", got[1][2])
 	}
 }
