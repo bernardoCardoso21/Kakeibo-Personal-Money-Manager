@@ -60,3 +60,12 @@ export function useSummary(ref: SummaryRef) {
     },
   });
 }
+
+export function useIncomeTrend(end: string) {
+  const api = useApi();
+  return useQuery({
+    queryKey: [...keys.summary, 'income-trend', end],
+    queryFn: () =>
+      unwrap(api.GET('/summary/income-trend', { params: { query: { end } } })),
+  });
+}
