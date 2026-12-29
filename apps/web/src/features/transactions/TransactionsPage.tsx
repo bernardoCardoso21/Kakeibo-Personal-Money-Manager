@@ -136,7 +136,7 @@ export function TransactionsPage() {
         ...filters,
         q: search.trim() || undefined,
       });
-      downloadBlob(csv, `kakeibo-transactions-${today}.csv`);
+      downloadBlob(csv, 'kakeibo-transactions.csv');
     } catch (error) {
       toast.error(errorMessage(error));
     }
