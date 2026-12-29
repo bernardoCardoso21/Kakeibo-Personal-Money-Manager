@@ -3,7 +3,6 @@ package csvimport
 import (
 	"encoding/csv"
 	"errors"
-	"fmt"
 	"io"
 	"slices"
 	"strconv"
@@ -39,6 +38,8 @@ var (
 const (
 	sampleRows          = 5
 	maxDescriptionRunes = 500
+	maxColumns          = 100
+	minYear, maxYear    = 1900, 2100
 )
 
 var errAmount = errors.New("csvimport: invalid amount")
@@ -62,8 +63,8 @@ func Parse(text string, m Mapping) (Table, error) {
 	for ; skipped < m.HeaderLine-1 && text != ""; skipped++ {
 		_, text, _ = strings.Cut(text, "\n")
 	}
-	records, err := read(text, m.Delimiter)
-	if err != nil {
+	records := read(text, m.Delimiter)
+	if err := checkColumns(records); err != nil {
 		return Table{}, err
 	}
 	var header []string
@@ -94,38 +95,103 @@ func clean(text string) (string, error) {
 	return strings.TrimPrefix(text, "\ufeff"), nil
 }
 
-// read returns the records of text, leaving out the ones with only blank fields.
-func read(text, delimiter string) ([]record, error) {
+// read returns the records of text, leaving out the ones with only blank fields. A file that is not
+// well-formed CSV is read line by line, so that a stray quote cannot swallow the rows after it.
+func read(text, delimiter string) []record {
 	r := csv.NewReader(strings.NewReader(text))
 	r.Comma = []rune(delimiter)[0]
-	r.LazyQuotes = true
 	r.FieldsPerRecord = -1
 	var records []record
 	for {
 		fields, err := r.Read()
 		if errors.Is(err, io.EOF) {
-			return records, nil
+			return records
 		}
 		if err != nil {
-			return nil, fmt.Errorf("csvimport: %w", err)
+			return readLines(text, delimiter[0])
 		}
-		if slices.ContainsFunc(fields, func(f string) bool { return strings.TrimSpace(f) != "" }) {
+		if !blank(fields) {
 			line, _ := r.FieldPos(0)
 			records = append(records, record{line, fields})
 		}
 	}
 }
 
-func columnNames(header []string, records []record) []string {
-	n := len(header)
-	if header == nil {
-		for _, r := range records {
-			n = max(n, len(r.fields))
+func readLines(text string, delimiter byte) []record {
+	var records []record
+	for i, line := range strings.Split(text, "\n") {
+		if fields := splitLine(strings.TrimSuffix(line, "\r"), delimiter); !blank(fields) {
+			records = append(records, record{i + 1, fields})
 		}
 	}
+	return records
+}
+
+// splitLine splits one line. A field is quoted only when its closing quote ends it; otherwise quotes are text.
+// encoding/csv's LazyQuotes would instead keep such a field open over the following delimiters.
+func splitLine(line string, delimiter byte) []string {
+	var fields []string
+	for {
+		field, end, ok := quoted(line, delimiter)
+		if !ok {
+			if end = strings.IndexByte(line, delimiter); end < 0 {
+				end = len(line)
+			}
+			field = line[:end]
+		}
+		fields = append(fields, field)
+		if end == len(line) {
+			return fields
+		}
+		line = line[end+1:]
+	}
+}
+
+// quoted reads the quoted field at the start of s, and reports where it ends.
+func quoted(s string, delimiter byte) (field string, end int, ok bool) {
+	if !strings.HasPrefix(s, `"`) {
+		return "", 0, false
+	}
+	for i := 1; i < len(s); i++ {
+		if s[i] != '"' {
+			continue
+		}
+		if i+1 < len(s) && s[i+1] == '"' {
+			i++
+			continue
+		}
+		if i+1 < len(s) && s[i+1] != delimiter {
+			break
+		}
+		return strings.ReplaceAll(s[1:i], `""`, `"`), i + 1, true
+	}
+	return "", 0, false
+}
+
+func blank(fields []string) bool {
+	return !slices.ContainsFunc(fields, func(f string) bool { return strings.TrimSpace(f) != "" })
+}
+
+func widest(records []record) int {
+	n := 0
+	for _, r := range records {
+		n = max(n, len(r.fields))
+	}
+	return n
+}
+
+func checkColumns(records []record) error {
+	if widest(records) > maxColumns {
+		return &txn.ValidationError{Field: "content", Message: "must have at most 100 columns"}
+	}
+	return nil
+}
+
+func columnNames(header []string, records []record) []string {
+	n := max(len(header), widest(records))
 	names := make([]string, n)
 	for i := range names {
-		if header != nil {
+		if i < len(header) {
 			names[i] = strings.TrimSpace(header[i])
 		}
 		if names[i] == "" {
@@ -163,7 +229,7 @@ func (m Mapping) row(fields []string) Row {
 // cents returns the signed amount of a row, or why it has none.
 func (m Mapping) cents(fields []string) (int64, string) {
 	var text string
-	sign := int64(0)
+	debited := false
 	if m.Amount != nil {
 		text = fields[*m.Amount]
 	} else {
@@ -172,9 +238,9 @@ func (m Mapping) cents(fields []string) (int64, string) {
 		case debit != "" && credit != "":
 			return 0, "both debit and credit are filled"
 		case debit != "":
-			text, sign = debit, -1
+			text, debited = debit, true
 		case credit != "":
-			text, sign = credit, 1
+			text = credit
 		default:
 			return 0, "no amount"
 		}
@@ -186,9 +252,10 @@ func (m Mapping) cents(fields []string) (int64, string) {
 	if cents == 0 {
 		return 0, "the amount is zero"
 	}
-	// Banks differ on whether a debit column is signed, so the column alone decides the direction.
-	if sign != 0 {
-		cents = sign * max(cents, -cents)
+	// Banks differ on whether a debit column is signed, so a debit is always money out.
+	// A negative credit is a reversal and keeps its sign.
+	if debited {
+		cents = -max(cents, -cents)
 	}
 	return cents, ""
 }
@@ -292,7 +359,7 @@ func parseDate(s string, format DateFormat) (time.Time, bool) {
 		y += 2000
 	}
 	date := time.Date(int(y), time.Month(mo), int(d), 0, 0, 0, 0, time.UTC)
-	return date, date.Day() == int(d) && date.Month() == time.Month(mo)
+	return date, y >= minYear && y <= maxYear && date.Day() == int(d) && date.Month() == time.Month(mo)
 }
 
 func description(s string) string {

@@ -80,8 +80,11 @@ func Detect(text string) (Mapping, error) {
 	if strings.Trim(text, " \t\r\n;,") == "" {
 		return Mapping{}, ErrEmpty
 	}
-	delimiter, records, width, err := split(text)
-	if err != nil {
+	delimiter, records, width := split(text)
+	if len(records) == 0 {
+		return Mapping{}, ErrEmpty
+	}
+	if err := checkColumns(records); err != nil {
 		return Mapping{}, err
 	}
 	m := Mapping{Delimiter: delimiter}
@@ -109,13 +112,10 @@ func Detect(text string) (Mapping, error) {
 }
 
 // split picks the delimiter that gives the most dated rows of one width, then the most rows of one width.
-func split(text string) (delimiter string, records []record, width int, err error) {
+func split(text string) (delimiter string, records []record, width int) {
 	var best [3]int
 	for _, d := range delimiters {
-		rs, err := read(text, d)
-		if err != nil {
-			return "", nil, 0, err
-		}
+		rs := read(text, d)
 		if len(rs) == 0 {
 			continue
 		}
@@ -142,7 +142,7 @@ func split(text string) (delimiter string, records []record, width int, err erro
 	if delimiter == "" {
 		delimiter = delimiters[0]
 	}
-	return delimiter, records, width, nil
+	return delimiter, records, width
 }
 
 func hasDate(r record) bool {
@@ -348,7 +348,7 @@ func dateOrder(values []string) DateFormat {
 		if !ok {
 			continue
 		}
-		if len(p[0]) == 4 {
+		if _, ymd := parseDate(v, YMD); ymd && len(p[0]) == 4 {
 			return YMD
 		}
 		_, dmy := parseDate(v, DMY)
