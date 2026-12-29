@@ -31,6 +31,12 @@ describe('readCsvFile', () => {
     await expect(readCsvFile(file(bytes))).resolves.toBe('aç');
   });
 
+  it('explains that an invalid UTF-16 file is not text', async () => {
+    await expect(readCsvFile(file([0xff, 0xfe, 0x61]))).rejects.toThrow(
+      'The file could not be read as text.',
+    );
+  });
+
   it('accepts a file of exactly 2 MiB', async () => {
     const text = await readCsvFile(file(new Uint8Array(MAX).fill(0x61)));
     expect(text).toHaveLength(MAX);

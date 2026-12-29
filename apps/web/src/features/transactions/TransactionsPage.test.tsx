@@ -1,11 +1,15 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Toaster } from '@/components/ui/sonner';
+import { downloadBlob } from '@/lib/download';
 import { API, server } from '@/test/server';
-import { bank1, bank2, eur, food, renderWithApi } from '@/test/utils';
+import { bank1, bank2, eur, food, renderWithRouter } from '@/test/utils';
 import { TransactionsPage } from './TransactionsPage';
+
+vi.mock('@/lib/download', () => ({ downloadBlob: vi.fn() }));
+afterEach(() => vi.mocked(downloadBlob).mockClear());
 
 const expense = {
   id: 't1',
@@ -39,7 +43,7 @@ beforeEach(() => {
 });
 
 function renderPage() {
-  return renderWithApi(
+  return renderWithRouter(
     <>
       <TransactionsPage />
       <Toaster />
@@ -134,7 +138,7 @@ describe('TransactionsPage', () => {
     );
     renderPage();
     await userEvent.type(
-      screen.getByLabelText('Search notes and categories'),
+      await screen.findByLabelText('Search notes and categories'),
       'box',
     );
     await waitFor(() => expect(seen).toContain('box'));
@@ -268,5 +272,66 @@ describe('TransactionsPage', () => {
     expect(filtered).not.toHaveTextContent(/Received/);
     expect(filtered).toHaveTextContent(/Net -20,50\s€/);
     expect(seen).toContain(food.id);
+  });
+
+  it('links to the import page', async () => {
+    server.use(
+      http.get(`${API}/transactions`, () => HttpResponse.json({ items: [] })),
+    );
+    renderPage();
+    expect(await screen.findByRole('link', { name: 'Import' })).toHaveAttribute(
+      'href',
+      '/import',
+    );
+  });
+
+  it('exports the transactions of the active filters', async () => {
+    let query: Record<string, string> = {};
+    server.use(
+      http.get(`${API}/transactions`, () => HttpResponse.json({ items: [] })),
+      http.get(`${API}/transactions/export`, ({ request }) => {
+        query = Object.fromEntries(new URL(request.url).searchParams);
+        return new HttpResponse('date;type', {
+          headers: { 'Content-Type': 'text/csv' },
+        });
+      }),
+    );
+    renderPage();
+    await screen.findByRole('option', { name: 'Bank 2' });
+    await userEvent.selectOptions(screen.getByLabelText('Type'), 'expense');
+    await userEvent.selectOptions(screen.getByLabelText('Source'), 'Bank 2');
+    fireEvent.change(screen.getByLabelText('From'), {
+      target: { value: '2026-12-01' },
+    });
+    fireEvent.change(screen.getByLabelText('Search notes and categories'), {
+      target: { value: ' box ' },
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'Export CSV' }));
+    await waitFor(() => expect(downloadBlob).toHaveBeenCalledTimes(1));
+    expect(query).toEqual({
+      type: 'expense',
+      sourceId: bank2.id,
+      from: '2026-12-01',
+      q: 'box',
+    });
+    expect(vi.mocked(downloadBlob).mock.calls[0]?.[1]).toMatch(/\.csv$/);
+  });
+
+  it('says when the export fails', async () => {
+    server.use(
+      http.get(`${API}/transactions`, () => HttpResponse.json({ items: [] })),
+      http.get(`${API}/transactions/export`, () =>
+        HttpResponse.json(
+          { title: 'Error', status: 500, detail: 'The export failed.' },
+          { status: 500 },
+        ),
+      ),
+    );
+    renderPage();
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Export CSV' }),
+    );
+    expect(await screen.findByText('The export failed.')).toBeInTheDocument();
+    expect(downloadBlob).not.toHaveBeenCalled();
   });
 });
