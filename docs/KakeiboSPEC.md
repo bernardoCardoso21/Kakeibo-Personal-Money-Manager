@@ -225,7 +225,9 @@ Source          id, user_id, name, kind[bank|marketplace|platform|cash|savings],
                 opening_balance_cents, currency('EUR'), color, icon,
                 archived_at?, created_at, updated_at
 Category        id, user_id, name, kind[expense|income], color, icon,
-                is_system(bool), archived_at?, sort_order
+                is_system(bool), archived_at?, sort_order,
+                tax_rate_bps? (income only), tax_payments (bool, expense only),
+                tax_from? (set exactly when either is)
 Transaction     id, user_id, type[expense|income|transfer|adjustment],
                 amount_cents (>0 always; sign comes from type),
                 date (DATE, local), source_id,
@@ -273,7 +275,7 @@ balance(source) = opening_balance
 - An adjustment carries a signed delta, stored as `amount_cents` plus a direction field or a signed column. Phase 1 decides which and records it in an ADR.
 - Balances are **computed in SQL** (a view or an aggregate query) and not stored. If a cached balance is ever needed, it comes with an ADR.
 - **Net worth** = Σ balance(all non-archived sources).
-- **Allocated to goals** = Σ contributions(all goals). **Free money** = net worth − allocated.
+- **Allocated to goals** = Σ contributions(all goals). **Free money** = net worth − allocated − tax reserve (§4.11).
 
 ### 4.3 Monthly budget (week and day are derived)
 Named budgets with their own period and categories are in §4.7. They don't change anything in this section.
@@ -347,6 +349,15 @@ Named budgets with their own period and categories are in §4.7. They don't chan
   - In each month, amounts already entered outside a rule are subtracted, to a minimum of 0.
 - **Balance:** opens with net worth without entries dated after today, then adds committed and projected income and subtracts committed and projected expenses. A second balance uses committed amounts only.
 - Transfers and adjustments never count as income or expense.
+
+### 4.11 Tax set-aside
+- An income category can have a **tax rate**, 0.01% to 100% with two decimals, and a **counts from** date. An expense category can be marked as **tax payments**, also with a date.
+- `set_aside(category)` = Σ income in the category since its date × rate, rounded up to the cent.
+- `tax_reserve` = max(0, Σ set_aside − Σ tax payments since their date).
+- Entries dated in the future, archived categories and entries on archived sources count.
+- A new rate applies to all income since the date.
+- Safe-to-spend, budgets, named budgets and the forecast ignore the reserve.
+- It is an estimate, not a tax calculation.
 
 ---
 
@@ -452,7 +463,8 @@ GET    /summary/week/{yyyy-Www}
 GET    /summary/month/{yyyy-mm}     # totals, by-category, by-day series, budget status
 GET    /summary/income-trend?end&months   # income per category and month, average, change
 GET    /forecast?months             # committed and projected balances per month
-GET    /dashboard                   # income bar, safe-to-spend, net worth, allocated/free, upcoming recurring
+GET    /tax-reserve                 # reserve, set-aside per category, payments
+GET    /dashboard                   # income bar, safe-to-spend, net worth, allocated/reserved/free, upcoming recurring
 
 GET    /recurring             POST /recurring
 GET/PATCH/DELETE /recurring/{id}
@@ -1444,14 +1456,14 @@ Until Phase 13 the local `kakeibo` database is the only copy of the owner's real
 **Design:** `docs/superpowers/specs/2026-12-29-import-trends-forecast-tax-design.md` (section "Phase 20") · **Plan:** `docs/superpowers/plans/2026-12-29-tax-set-aside.md`
 
 **Tasks**
-- [ ] Reserve maths in `domain/tax`.
-- [ ] Migration 00008 and the tax fields on categories.
-- [ ] `GET /tax-reserve`, and the reserve in `GET /dashboard`.
-- [ ] Demo data.
-- [ ] Shared hook and form fields.
-- [ ] Category dialog, dashboard and Goals page.
-- [ ] E2E and a browser review.
-- [ ] ADR-0020.
+- [x] Reserve maths in `domain/tax`.
+- [x] Migration 00008 and the tax fields on categories.
+- [x] `GET /tax-reserve`, and the reserve in `GET /dashboard`.
+- [x] Demo data.
+- [x] Shared hook and form fields.
+- [x] Category dialog, dashboard and Goals page.
+- [x] E2E and a browser review.
+- [x] ADR-0020.
 
 **Acceptance criteria**
 - Setting a rate on an income category lowers free money by the reserve, and the dashboard shows how it was worked out.
@@ -1543,6 +1555,7 @@ Each one is a single-session phase. Add it to the tracker when you pick it up.
 | 2026-12-29 | CSV imports use a column mapping remembered per source, flag possible duplicates instead of skipping them, never add income to the budget unasked, and can be undone as a whole | Owner approved the design; works for any bank and keeps the budget and history predictable | ADR-0017 |
 | 2026-12-29 | Income trends: the monthly average counts complete months only, and the chart uses its own colours instead of the category colours | Owner's choice: an unfinished month shouldn't lower the average, and similar category colours blur together in a stack | ADR-0018 |
 | 2026-12-29 | Forecast: the month of the first entry counts in the average only when that entry is dated the 1st; "first entry" means the first income or expense outside a rule | Owner's choice for the part month: accuracy over an earlier projection. Backfilled rule history would otherwise read as months without spending | ADR-0019 |
+| 2026-12-29 | Tax set-aside: a rate per income category lowers free money only; safe-to-spend and budgets don't change. Future entries, archived categories and entries on archived sources count | Owner's choice: streams are taxed differently, and the daily figures stay as they are. The tax is owed wherever the money sits | ADR-0020 |
 
 ---
 
@@ -1616,6 +1629,7 @@ Each one is a single-session phase. Add it to the tracker when you pick it up.
 - [ ] Phase 16: a named budget deleted in another tab disappears about 1.4 s after paging it, and keyboard focus is lost.
 - [ ] `localToday` is repeated in five services; share it when one of them next changes.
 - [ ] Phase 19: forecast on mobile.
+- [ ] Phase 20: tax settings and reserve on mobile. Until then its Home figures don't add up once a rate is set, because free money already leaves the reserve out.
 - [ ] Phase 18: income trends on mobile.
 - [ ] Phase 18: averages read low and changes high in the first year, because months before the first income count as 0. Consider counting from the first transaction, as the forecast will (Phase 19).
 - [ ] Phase 17: import and export on mobile.
