@@ -26,6 +26,8 @@ type Table struct {
 	Columns []string   // header names, or "Column 1"… without a header
 	Sample  [][]string // first 5 data rows
 	Rows    []Row
+
+	export []exportRow // one per row when the file is an export of this app
 }
 
 const MaxBytes, MaxRows = 2 << 20, 5000
@@ -102,6 +104,12 @@ func Parse(text string, m Mapping) (Table, error) {
 	}
 	for _, r := range above {
 		t.Rows = append(t.Rows, Row{Line: r.line, Err: errAboveFirst})
+	}
+	if isExportHeader(header) {
+		t.export = make([]exportRow, len(above), cap(t.Rows))
+		for _, r := range records {
+			t.export = append(t.export, newExportRow(r.fields))
+		}
 	}
 	for _, r := range records {
 		row := m.row(r.fields)
@@ -181,24 +189,27 @@ func clean(text string) (string, error) {
 // read returns the records of text, leaving out the ones with only blank fields. A file that is not
 // well-formed CSV is read line by line, so that a stray quote cannot swallow the rows after it. So is one
 // with a field holding both a line break and the delimiter: two stray quotes that pair up look like that.
+// The app's own export is trusted, because its notes may hold both.
 func read(text, delimiter string) []record {
 	r := csv.NewReader(strings.NewReader(text))
 	r.Comma = []rune(delimiter)[0]
 	r.FieldsPerRecord = -1
 	var records []record
+	merged := false
 	for {
 		fields, err := r.Read()
 		if errors.Is(err, io.EOF) {
+			if merged && !slices.ContainsFunc(records, func(r record) bool { return isExportHeader(r.fields) }) {
+				return readLines(text, delimiter[0])
+			}
 			return records
 		}
 		if err != nil {
 			return readLines(text, delimiter[0])
 		}
-		if slices.ContainsFunc(fields, func(f string) bool {
+		merged = merged || slices.ContainsFunc(fields, func(f string) bool {
 			return strings.Contains(f, "\n") && strings.Contains(f, delimiter)
-		}) {
-			return readLines(text, delimiter[0])
-		}
+		})
 		if !blank(fields) {
 			line, _ := r.FieldPos(0)
 			records = append(records, record{line, fields})

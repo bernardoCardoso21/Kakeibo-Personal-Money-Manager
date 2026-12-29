@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/BernardoCardoso/kakeibo/server/internal/domain/balance"
+	"github.com/BernardoCardoso/kakeibo/server/internal/domain/csvimport"
 	"github.com/BernardoCardoso/kakeibo/server/internal/domain/txn"
 	"github.com/BernardoCardoso/kakeibo/server/internal/store/db"
 )
@@ -31,9 +32,9 @@ func (s *Transactions) Export(ctx context.Context, userID uuid.UUID, lq ListQuer
 	w := csv.NewWriter(out)
 	w.Comma, w.UseCRLF = ';', true
 	records := make([][]string, 1, len(rows)+1)
-	records[0] = []string{"date", "type", "amount", "source", "to_source", "category", "income_kind", "adds_to_budget", "note"}
+	records[0] = csvimport.ExportHeader
 	for _, r := range rows {
-		records = append(records, exportRecord(r))
+		records = append(records, exportRecord(r, lq.SourceID))
 	}
 	if err := w.WriteAll(records); err != nil {
 		return nil, err
@@ -41,12 +42,17 @@ func (s *Transactions) Export(ctx context.Context, userID uuid.UUID, lq ListQuer
 	return out.Bytes(), nil
 }
 
-func exportRecord(r db.ExportTransactionsRow) []string {
+// exportRecord signs transfers from the point of view of the sender, or of the only source exported.
+func exportRecord(r db.ExportTransactionsRow, source *uuid.UUID) []string {
 	t := r.Transaction
 	cents := t.AmountCents
 	switch txn.Type(t.Type) {
-	case txn.Expense, txn.Transfer:
+	case txn.Expense:
 		cents = -cents
+	case txn.Transfer:
+		if source == nil || t.ToSourceID.UUID != *source {
+			cents = -cents
+		}
 	case txn.Adjustment:
 		if balance.Direction(t.Direction.String) == balance.Decrease {
 			cents = -cents

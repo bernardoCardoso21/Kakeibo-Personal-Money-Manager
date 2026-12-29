@@ -300,7 +300,7 @@ export interface paths {
         };
         /**
          * Download the matching transactions as CSV
-         * @description Every row the filters match, ordered by `date` desc, then `id` desc. UTF-8 with a BOM, separated by semicolons, with decimal commas. Notes and names a spreadsheet would read as a formula start with `'`.
+         * @description Every row the filters match, ordered by `date` desc, then `id` desc. UTF-8 with a BOM, separated by semicolons, with decimal commas. Notes and names a spreadsheet would read as a formula start with `'`. Transfers are negative, except the ones into `sourceId` when it is given.
          */
         get: operations["exportTransactions"];
         put?: never;

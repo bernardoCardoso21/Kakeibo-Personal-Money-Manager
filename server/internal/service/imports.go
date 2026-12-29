@@ -129,6 +129,7 @@ func (s *Imports) Preview(ctx context.Context, userID, sourceID uuid.UUID, conte
 		if err != nil {
 			return importError(err)
 		}
+		table.TakeSide(source.Source.Name)
 		out = ImportPreview{Columns: table.Columns, Sample: table.Sample, Mapping: table.Mapping}
 		out.Rows, err = classify(ctx, q, userID, sourceID, table.Rows)
 		return err
