@@ -84,29 +84,6 @@ func (q *Queries) FallbackCategory(ctx context.Context, arg FallbackCategoryPara
 	return id, err
 }
 
-const getImport = `-- name: GetImport :one
-SELECT id, user_id, source_id, file_name, created_at FROM imports
-WHERE user_id = $1 AND id = $2
-`
-
-type GetImportParams struct {
-	UserID uuid.UUID
-	ID     uuid.UUID
-}
-
-func (q *Queries) GetImport(ctx context.Context, arg GetImportParams) (Import, error) {
-	row := q.db.QueryRow(ctx, getImport, arg.UserID, arg.ID)
-	var i Import
-	err := row.Scan(
-		&i.ID,
-		&i.UserID,
-		&i.SourceID,
-		&i.FileName,
-		&i.CreatedAt,
-	)
-	return i, err
-}
-
 const getImportMapping = `-- name: GetImportMapping :one
 SELECT mapping FROM import_mappings
 WHERE user_id = $1 AND source_id = $2
@@ -251,6 +228,24 @@ func (q *Queries) ListImports(ctx context.Context, userID uuid.UUID) ([]ListImpo
 	return items, nil
 }
 
+const lockImport = `-- name: LockImport :one
+SELECT id FROM imports
+WHERE user_id = $1 AND id = $2
+FOR UPDATE
+`
+
+type LockImportParams struct {
+	UserID uuid.UUID
+	ID     uuid.UUID
+}
+
+func (q *Queries) LockImport(ctx context.Context, arg LockImportParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, lockImport, arg.UserID, arg.ID)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const lockImportTransactions = `-- name: LockImportTransactions :many
 SELECT id, user_id, type, amount_cents, direction, date, source_id, to_source_id, category_id, income_kind, adds_to_budget, note, recurring_rule_id, occurrence_date, created_at, updated_at, import_id, import_key FROM transactions
 WHERE user_id = $1 AND import_id = $2
@@ -322,7 +317,7 @@ func (q *Queries) SaveImportMapping(ctx context.Context, arg SaveImportMappingPa
 
 const suggestImportCategories = `-- name: SuggestImportCategories :many
 SELECT DISTINCT ON (d.description, t.type)
-       d.description::text AS description, t.type, t.category_id, t.income_kind, t.adds_to_budget
+       d.description::text AS description, t.type, t.category_id, t.income_kind
 FROM unnest($1::text[]) AS d (description)
 JOIN transactions t ON lower(t.note) = lower(d.description)
 JOIN categories c ON c.user_id = t.user_id AND c.id = t.category_id
@@ -336,11 +331,10 @@ type SuggestImportCategoriesParams struct {
 }
 
 type SuggestImportCategoriesRow struct {
-	Description  string
-	Type         string
-	CategoryID   uuid.NullUUID
-	IncomeKind   pgtype.Text
-	AddsToBudget bool
+	Description string
+	Type        string
+	CategoryID  uuid.NullUUID
+	IncomeKind  pgtype.Text
 }
 
 // The latest transaction of each type with each description, ignoring case and archived categories.
@@ -358,7 +352,6 @@ func (q *Queries) SuggestImportCategories(ctx context.Context, arg SuggestImport
 			&i.Type,
 			&i.CategoryID,
 			&i.IncomeKind,
-			&i.AddsToBudget,
 		); err != nil {
 			return nil, err
 		}

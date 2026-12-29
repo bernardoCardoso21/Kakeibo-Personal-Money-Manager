@@ -104,7 +104,7 @@ func toImportPreviewRow(r service.ImportPreviewRow) gen.ImportPreviewRow {
 	out.Description, out.CategoryId = &r.Description, &r.Suggestion.CategoryID
 	if k := r.Suggestion.IncomeKind; k != nil {
 		kind := gen.IncomeKind(*k)
-		out.IncomeKind, out.AddsToBudget = &kind, &r.Suggestion.AddsToBudget
+		out.IncomeKind, out.AddsToBudget = &kind, new(bool)
 	}
 	if d := r.DuplicateOf; d != nil {
 		out.DuplicateOf = &gen.ImportDuplicate{Id: d.ID, Date: openapi_types.Date{Time: d.Date}, Note: d.Note}

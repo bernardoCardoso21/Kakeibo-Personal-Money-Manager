@@ -56,9 +56,8 @@ type ImportPreviewRow struct {
 
 // ImportSuggestion is how to record a row. IncomeKind is nil for expenses.
 type ImportSuggestion struct {
-	CategoryID   uuid.UUID
-	IncomeKind   *txn.IncomeKind
-	AddsToBudget bool
+	CategoryID uuid.UUID
+	IncomeKind *txn.IncomeKind
 }
 
 type ImportDuplicate struct {
@@ -237,10 +236,9 @@ func findDuplicates(ctx context.Context, q *db.Queries, userID, sourceID uuid.UU
 	if from.IsZero() {
 		return nil, nil
 	}
-	const matchDays = 3
 	candidates, err := q.ListDuplicateCandidates(ctx, db.ListDuplicateCandidatesParams{
 		UserID: userID, SourceID: sourceID,
-		FromDate: pgDate(from.AddDate(0, 0, -matchDays)), ToDate: pgDate(to.AddDate(0, 0, matchDays)),
+		FromDate: pgDate(from.AddDate(0, 0, -csvimport.DuplicateDays)), ToDate: pgDate(to.AddDate(0, 0, csvimport.DuplicateDays)),
 	})
 	if err != nil {
 		return nil, err
@@ -290,7 +288,7 @@ func suggestions(ctx context.Context, q *db.Queries, userID uuid.UUID, rows []cs
 	}
 	found := make(map[key]ImportSuggestion, len(matches))
 	for _, m := range matches {
-		s := ImportSuggestion{CategoryID: m.CategoryID.UUID, AddsToBudget: m.AddsToBudget}
+		s := ImportSuggestion{CategoryID: m.CategoryID.UUID}
 		if m.IncomeKind.Valid {
 			kind := txn.IncomeKind(m.IncomeKind.String)
 			s.IncomeKind = &kind
@@ -372,11 +370,15 @@ func hasControl(s string) bool { return strings.ContainsFunc(s, unicode.IsContro
 
 func rowField(i int, field string) string { return fmt.Sprintf("rows[%d].%s", i, field) }
 
-// rowError points a validation error at row i.
+// rowError names row i in a validation or conflict error.
 func rowError(i int, err error) error {
 	var ve *ValidationError
 	if errors.As(err, &ve) {
 		return &ValidationError{rowField(i, ve.Field), ve.Message}
+	}
+	var ce *ConflictError
+	if errors.As(err, &ce) {
+		return &ConflictError{fmt.Sprintf("rows[%d]: %s", i, ce.Detail)}
 	}
 	return err
 }
@@ -525,7 +527,8 @@ func (s *Imports) List(ctx context.Context, userID uuid.UUID) ([]db.ListImportsR
 // Undo deletes every transaction the import created, including ones edited since, and its record.
 func (s *Imports) Undo(ctx context.Context, userID, id uuid.UUID) error {
 	return inTx(ctx, s.pool, func(q *db.Queries) error {
-		if _, err := q.GetImport(ctx, db.GetImportParams{UserID: userID, ID: id}); err != nil {
+		// Deleting a source reaches the import before its transactions, so lock them in that order too.
+		if _, err := q.LockImport(ctx, db.LockImportParams{UserID: userID, ID: id}); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return ErrNotFound
 			}

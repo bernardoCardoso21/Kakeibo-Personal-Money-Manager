@@ -1666,7 +1666,7 @@ components:
           description: Incomes only.
         addsToBudget:
           type: boolean
-          description: Incomes only.
+          description: Incomes only. Always false; an import raises the budget only when asked to.
         duplicateOf:
           $ref: '#/components/schemas/ImportDuplicate'
           description: Only with status `possibleDuplicate`.

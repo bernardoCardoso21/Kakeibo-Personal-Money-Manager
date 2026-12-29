@@ -722,7 +722,7 @@ type ImportPreviewRequest struct {
 
 // ImportPreviewRow Rows with status `error` have only `line`, `status` and `error`.
 type ImportPreviewRow struct {
-	// AddsToBudget Incomes only.
+	// AddsToBudget Incomes only. Always false; an import raises the budget only when asked to.
 	AddsToBudget *bool `json:"addsToBudget,omitempty"`
 
 	// Amount Negative is an expense, positive an income.

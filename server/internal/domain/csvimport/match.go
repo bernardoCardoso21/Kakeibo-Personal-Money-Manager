@@ -10,10 +10,10 @@ import (
 	"github.com/google/uuid"
 )
 
-const (
-	day             = 24 * time.Hour
-	duplicateWindow = 3 * day
-)
+// DuplicateDays is how many days apart a row and an existing transaction may be to match.
+const DuplicateDays = 3
+
+const day = 24 * time.Hour
 
 // Keys returns one lower-case hex SHA-256 per row, "" for error rows.
 func Keys(sourceID uuid.UUID, rows []Row) []string {
@@ -40,7 +40,7 @@ type Existing struct {
 }
 
 // MatchDuplicates maps row index → existing transaction; each existing one is used at most once.
-// Dates at most 3 days apart match. Closer pairs are matched first, so that no row takes the exact
+// Dates at most DuplicateDays apart match. Closer pairs are matched first, so that no row takes the exact
 // match of another; then file order, then the order of existing. skip may be nil.
 func MatchDuplicates(rows []Row, skip func(i int) bool, existing []Existing) map[int]uuid.UUID {
 	byCents := map[int64][]Existing{}
@@ -49,7 +49,7 @@ func MatchDuplicates(rows []Row, skip func(i int) bool, existing []Existing) map
 	}
 	matches := map[int]uuid.UUID{}
 	used := map[uuid.UUID]bool{}
-	for gap := time.Duration(0); gap <= duplicateWindow; gap += day {
+	for gap := time.Duration(0); gap <= DuplicateDays*day; gap += day {
 		for i, r := range rows {
 			if _, done := matches[i]; done || r.Err != "" || skip != nil && skip(i) {
 				continue

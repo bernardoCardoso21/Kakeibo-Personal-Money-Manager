@@ -1137,7 +1137,7 @@ export interface components {
             categoryId?: string;
             /** @description Incomes only. */
             incomeKind?: components["schemas"]["IncomeKind"];
-            /** @description Incomes only. */
+            /** @description Incomes only. Always false; an import raises the budget only when asked to. */
             addsToBudget?: boolean;
             /** @description Only with status `possibleDuplicate`. */
             duplicateOf?: components["schemas"]["ImportDuplicate"];

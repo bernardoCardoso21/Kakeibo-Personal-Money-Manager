@@ -26,7 +26,7 @@ ORDER BY t.date, t.created_at, t.id;
 -- name: SuggestImportCategories :many
 -- The latest transaction of each type with each description, ignoring case and archived categories.
 SELECT DISTINCT ON (d.description, t.type)
-       d.description::text AS description, t.type, t.category_id, t.income_kind, t.adds_to_budget
+       d.description::text AS description, t.type, t.category_id, t.income_kind
 FROM unnest(sqlc.arg(descriptions)::text[]) AS d (description)
 JOIN transactions t ON lower(t.note) = lower(d.description)
 JOIN categories c ON c.user_id = t.user_id AND c.id = t.category_id
@@ -62,9 +62,10 @@ WHERE i.user_id = sqlc.arg(user_id)
 ORDER BY i.created_at DESC, i.id DESC
 LIMIT 20;
 
--- name: GetImport :one
-SELECT * FROM imports
-WHERE user_id = sqlc.arg(user_id) AND id = sqlc.arg(id);
+-- name: LockImport :one
+SELECT id FROM imports
+WHERE user_id = sqlc.arg(user_id) AND id = sqlc.arg(id)
+FOR UPDATE;
 
 -- name: LockImportTransactions :many
 SELECT * FROM transactions
