@@ -133,7 +133,7 @@ Status legend: `⬜ Not started` · `🟡 In progress` · `✅ Done` · `⛔ Blo
 | 14 | Portfolio polish | ⏸ Deferred | 2026-12-16 | Needs the live demo and APK links from Phase 13 |
 | 15 | Showcase & easy install | ✅ Done | 2026-12-28 | ADR-0015; taken ahead of 13 and 14 (§8) |
 | 16 | Named budgets | ✅ Done | 2026-12-28 | ADR-0016 |
-| 17 | CSV import & export | 🟡 In progress | 2026-12-29 | |
+| 17 | CSV import & export | ✅ Done | 2026-12-29 | ADR-0017 |
 | 18 | Income stream trends | ⬜ Not started | — | |
 | 19 | Forecast | ⬜ Not started | — | |
 | 20 | Tax set-aside | ⬜ Not started | — | |
@@ -1323,7 +1323,7 @@ Until Phase 13 the local `kakeibo` database is the only copy of the owner's real
 ---
 
 ### Phase 17 — CSV import & export
-**Status:** 🟡 In progress
+**Status:** ✅ Done
 
 **Goal:** import transactions from any bank's CSV without duplicates, undo an import, and export transactions.
 
@@ -1344,6 +1344,14 @@ Until Phase 13 the local `kakeibo` database is the only copy of the owner's real
 - Undoing an import restores the balance.
 - An exported file can be imported again.
 - Importing income with the default settings doesn't change the month's budget.
+
+**Session log**
+- 2026-12-29. Built CSV import (column detection, review, possible duplicates, undo) and export, on the web only.
+- The whole-branch review found ordinary files that would have been stored wrongly: a changed header, reworded descriptions, re-imported exports, other currencies and stray quotes. All were fixed with regression tests; §4.8 describes the result.
+- Deviations: an import never copies "adds to budget" from an earlier transaction, and the two import requests accept 4 MiB, because 5,000 rows can exceed 2 MiB.
+- Also fixed: long notes and names widened Transactions, Dashboard and Sources.
+- Checked with made-up data in Chromium only. No real bank file has been tried yet.
+- Follow-ups are in §9.
 
 ---
 
