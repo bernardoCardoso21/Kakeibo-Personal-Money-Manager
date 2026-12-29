@@ -12,9 +12,11 @@ Every transaction was typed by hand. Banks export CSV files, but each bank uses 
 ### One general parser, with a mapping per source
 
 - `domain/csvimport` detects the delimiter, header, columns and formats. The user can correct them, and the mapping used is saved for that source.
-- A saved mapping that no longer fits the file is ignored and detection runs again.
+- The mapping is saved with the cells of its header. It is reused only for a file with a line of the same cells, wherever that line is, or, without a header, when the first line reads as a transaction. Otherwise detection runs again: a wrong column could turn a balance into an amount without any error.
+- Transactions on or above the header line are shown as errors, so a wrong header line can't hide them.
+- A row whose currency column (`Moeda`, `Currency` or `Divisa`) holds anything but euros is an error.
 - The browser decodes the file (UTF-16 by its byte order mark, then UTF-8, then Windows-1252) and sends text.
-- The file is read strictly first. If its quotes are malformed, it is split line by line, so a stray quote can't swallow the rows after it.
+- The file is read strictly first. If its quotes are malformed, or a field holds both a line break and the delimiter, it is split line by line, so stray quotes can't swallow or merge rows. Kakeibo's own export is exempt, because its notes may hold both.
 
 ### Preview, then commit
 
@@ -24,7 +26,7 @@ Every transaction was typed by hand. Banks export CSV files, but each bank uses 
 ### Duplicates
 
 - Each imported row stores a key: a hash of source, date, signed amount, description and its position among identical rows in the file. It is unique per user, so sending a file or a request twice adds nothing. Its format is pinned by a test, because changing it would import old rows again.
-- An existing transaction with the same signed amount within 3 days, which didn't come from an import into this source, is only flagged. The user decides, because two equal purchases in a week are normal. Closest dates are matched first.
+- An existing transaction with the same signed amount within 3 days, whose own line isn't in the file, is only flagged. This includes lines imported before whose text has changed. Those imported into the same source count only between the file's first and last date, or a daily purchase would match the end of the previous statement. The user decides, because two equal purchases in a week are normal. Closest dates are matched first.
 
 ### Defaults that don't surprise
 
@@ -40,6 +42,8 @@ Every transaction was typed by hand. Banks export CSV files, but each bank uses 
 
 - `GET /transactions/export` takes the list's filters. The file is UTF-8 with a byte order mark, `;` and decimal commas, which Excel expects with Portuguese settings.
 - Text starting with `=`, `+`, `-`, `@`, a tab or a carriage return gets a leading `'`, so it can't run as a formula. The import removes it again.
+- A transfer is negative, except into the source the list is filtered by, so a source's export adds up to its balance change.
+- The import recognises the export by its header. If the file names the chosen source, signs come from its side and rows of other sources are errors. Otherwise the file is about the source common to every row, and can be copied into any source that it doesn't name. When two are common, the one the signs already fit is used, else the first row's `source`. Without a common source every row is an error.
 
 ## Alternatives considered
 
@@ -51,7 +55,7 @@ Every transaction was typed by hand. Banks export CSV files, but each bank uses 
 ## Consequences
 
 - An imported transaction that was deleted can be imported again.
-- A description spanning several lines is read as separate lines when the file has malformed quotes, and two stray quotes that happen to pair up can still merge rows.
+- In a file that is read line by line, a description spanning several lines gives error rows, or is cut at its first line.
 - Line breaks and repeated spaces in a note become single spaces when an exported file is imported.
 - Older history changes a source's balance, so the last step offers to reconcile it.
 - Mobile can't import or export yet.

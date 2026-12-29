@@ -321,13 +321,16 @@ Named budgets with their own period and categories are in §4.7. They don't chan
 
 ### 4.8 CSV import and export
 - **File:** decoded in the browser, at most 2 MiB and 5,000 rows. The column mapping is detected the first time and remembered per source.
-- **Amounts** are parsed to cents by string arithmetic. A row with a bad date or a bad or zero amount is shown as an error and never imported.
+- **Mapping reuse:** only for a file with exactly the same header cells, on whatever line, or without a header when its first line reads as a transaction. Otherwise the columns are detected again. Transactions on or above the header line are shown as errors.
+- **Quotes:** a file with malformed quotes, or with a field holding both a line break and the delimiter, is read line by line. Kakeibo's own export is exempt.
+- **Amounts** are parsed to cents by string arithmetic. A row with a bad date or a bad or zero amount is shown as an error and never imported. So is a row whose `Moeda`, `Currency` or `Divisa` column holds anything but EUR.
 - **Type:** negative is an expense, positive an income. The user can turn a row into a transfer with another source.
 - **Already imported:** each imported row stores a key, a hash of source, date, signed amount, description and its position among identical rows in the file. The same line is never imported twice.
-- **Possible duplicate:** an existing transaction on the source with the same signed amount within 3 days that didn't come from an import into this source. Unticked by default; the user decides.
+- **Possible duplicate:** an existing transaction on the source with the same signed amount within 3 days whose own line isn't in the file. Those imported into this source count only between the file's first and last date. Unticked by default; the user decides.
 - **Category and income kind** are copied from the latest transaction of the same type with the same description, otherwise *Other* / *Other income* and `regular`. An import doesn't raise the budget unless asked.
 - **Commit** is all or nothing. **Undo** deletes everything an import created, including rows edited since; 409 if an involved source is archived.
-- **Export:** the transactions matching the list's filters, UTF-8 with BOM, `;` and decimal commas. Text that could run as a formula is escaped with `'`.
+- **Export:** the transactions matching the list's filters, UTF-8 with BOM, `;` and decimal commas. Text that could run as a formula is escaped with `'`. Transfers are negative, except the ones into the source the list is filtered by.
+- **Importing an export:** if the file names the chosen source, signs are taken from its side and rows of other sources are errors. Otherwise the source common to every row is used; between two, the one the signs already fit, else the first row's `source`. Without one, every row is an error.
 
 ---
 
@@ -1524,7 +1527,10 @@ Each one is a single-session phase. Add it to the tracker when you pick it up.
 - [ ] Phase 17: import and export on mobile.
 - [ ] Phase 17: error rows in the import review show only the line and reason; show the row's text (API contract change).
 - [ ] Phase 17: at 1024 px long bank descriptions wrap over many lines in the import review, and focus behind its sticky bar has no automated test.
-- [ ] Phase 17: two stray quotes on different CSV rows can pair up and merge the rows between them without an error.
+- [ ] Phase 17: files with unsigned amounts (a D/C column, or card statements listing purchases as positive) import purchases as income; add an "amounts are reversed" option.
+- [ ] Phase 17: pending or reverted rows and separate fee columns in a CSV file are not recognised.
+- [ ] Phase 17: restoring a deleted imported transaction loses its link to the import, so undoing that import leaves it behind.
+- [ ] Phase 17: US dates that are all in the first 12 days of a month are read as day-month.
 - [ ] Phase 17: "Past imports" has no retry when its list fails to load.
 - [ ] Web, dark mode: native checkboxes and date icons keep their light style; try `color-scheme: dark`.
 - [ ] Deleting a source while one of its transactions is being edited, deleted or undone may deadlock (one request gets a 500, no data lost). Reasoned from the lock order, not reproduced.
