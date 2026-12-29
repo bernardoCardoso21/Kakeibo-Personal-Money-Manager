@@ -59,6 +59,8 @@ describe('IncomeTrend', () => {
     expect(rows[2]).toHaveTextContent('Nov 2026');
     expect(rows[2]).toHaveTextContent(money(1500));
     expect(rows[2]).toHaveTextContent(money(185000));
+    expect(rows[0]).toHaveTextContent('Total');
+    expect(rows[2]).toHaveTextContent(money(186500));
   });
 
   it('says when there is no income', async () => {
