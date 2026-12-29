@@ -485,6 +485,56 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '409': { $ref: '#/components/responses/Conflict' }
 
+  /transactions/export:
+    get:
+      tags: [Transactions]
+      operationId: exportTransactions
+      summary: Download the matching transactions as CSV
+      description: >-
+        Every row the filters match, ordered by `date` desc, then `id` desc. UTF-8 with a BOM, separated by
+        semicolons, with decimal commas. Notes and names a spreadsheet would read as a formula start with `'`.
+      parameters:
+        - name: from
+          in: query
+          description: Inclusive start date.
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          description: Inclusive end date.
+          schema: { type: string, format: date }
+        - name: type
+          in: query
+          schema: { $ref: '#/components/schemas/TransactionType' }
+        - name: sourceId
+          in: query
+          description: Matches either side of a transfer.
+          schema: { type: string, format: uuid }
+        - name: categoryId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: q
+          in: query
+          description: Text search on the note and the category name.
+          schema: { type: string, maxLength: 200 }
+        - name: minCents
+          in: query
+          schema: { type: integer, format: int64, minimum: 0 }
+        - name: maxCents
+          in: query
+          schema: { type: integer, format: int64, minimum: 0 }
+      responses:
+        '200':
+          description: The CSV file.
+          headers:
+            Content-Disposition:
+              required: true
+              schema: { type: string, example: attachment; filename="kakeibo-transactions.csv" }
+          content:
+            text/csv; charset=utf-8:
+              schema: { type: string }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
   /transactions/{id}:
     parameters:
       - $ref: '#/components/parameters/Id'

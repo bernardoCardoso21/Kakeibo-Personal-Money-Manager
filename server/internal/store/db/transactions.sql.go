@@ -135,6 +135,97 @@ func (q *Queries) DeleteTransaction(ctx context.Context, arg DeleteTransactionPa
 	return err
 }
 
+const exportTransactions = `-- name: ExportTransactions :many
+SELECT t.id, t.user_id, t.type, t.amount_cents, t.direction, t.date, t.source_id, t.to_source_id, t.category_id, t.income_kind, t.adds_to_budget, t.note, t.recurring_rule_id, t.occurrence_date, t.created_at, t.updated_at, t.import_id, t.import_key, s.name AS source_name, ts.name AS to_source_name, c.name AS category_name
+FROM transactions t
+JOIN sources s ON s.user_id = t.user_id AND s.id = t.source_id
+LEFT JOIN sources ts ON ts.user_id = t.user_id AND ts.id = t.to_source_id
+LEFT JOIN categories c ON c.user_id = t.user_id AND c.id = t.category_id
+WHERE t.user_id = $1
+  AND ($2::date IS NULL OR t.date >= $2::date)
+  AND ($3::date IS NULL OR t.date <= $3::date)
+  AND ($4::text IS NULL OR t.type = $4::text)
+  AND ($5::uuid IS NULL
+       OR t.source_id = $5::uuid OR t.to_source_id = $5::uuid)
+  AND ($6::uuid IS NULL OR t.category_id = $6::uuid)
+  AND ($7::bigint IS NULL OR t.amount_cents >= $7::bigint)
+  AND ($8::bigint IS NULL OR t.amount_cents <= $8::bigint)
+  AND ($9::text IS NULL
+       OR t.note ILIKE $9::text OR c.name ILIKE $9::text)
+ORDER BY t.date DESC, t.id DESC
+`
+
+type ExportTransactionsParams struct {
+	UserID     uuid.UUID
+	FromDate   pgtype.Date
+	ToDate     pgtype.Date
+	Type       pgtype.Text
+	SourceID   uuid.NullUUID
+	CategoryID uuid.NullUUID
+	MinCents   pgtype.Int8
+	MaxCents   pgtype.Int8
+	Pattern    pgtype.Text
+}
+
+type ExportTransactionsRow struct {
+	Transaction  Transaction
+	SourceName   string
+	ToSourceName pgtype.Text
+	CategoryName pgtype.Text
+}
+
+func (q *Queries) ExportTransactions(ctx context.Context, arg ExportTransactionsParams) ([]ExportTransactionsRow, error) {
+	rows, err := q.db.Query(ctx, exportTransactions,
+		arg.UserID,
+		arg.FromDate,
+		arg.ToDate,
+		arg.Type,
+		arg.SourceID,
+		arg.CategoryID,
+		arg.MinCents,
+		arg.MaxCents,
+		arg.Pattern,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ExportTransactionsRow{}
+	for rows.Next() {
+		var i ExportTransactionsRow
+		if err := rows.Scan(
+			&i.Transaction.ID,
+			&i.Transaction.UserID,
+			&i.Transaction.Type,
+			&i.Transaction.AmountCents,
+			&i.Transaction.Direction,
+			&i.Transaction.Date,
+			&i.Transaction.SourceID,
+			&i.Transaction.ToSourceID,
+			&i.Transaction.CategoryID,
+			&i.Transaction.IncomeKind,
+			&i.Transaction.AddsToBudget,
+			&i.Transaction.Note,
+			&i.Transaction.RecurringRuleID,
+			&i.Transaction.OccurrenceDate,
+			&i.Transaction.CreatedAt,
+			&i.Transaction.UpdatedAt,
+			&i.Transaction.ImportID,
+			&i.Transaction.ImportKey,
+			&i.SourceName,
+			&i.ToSourceName,
+			&i.CategoryName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getTransaction = `-- name: GetTransaction :one
 SELECT id, user_id, type, amount_cents, direction, date, source_id, to_source_id, category_id, income_kind, adds_to_budget, note, recurring_rule_id, occurrence_date, created_at, updated_at, import_id, import_key FROM transactions
 WHERE user_id = $1 AND id = $2

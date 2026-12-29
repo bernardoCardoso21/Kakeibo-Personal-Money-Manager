@@ -76,3 +76,22 @@ WHERE t.user_id = sqlc.arg(user_id)
   AND (sqlc.narg(max_cents)::bigint IS NULL OR t.amount_cents <= sqlc.narg(max_cents)::bigint)
   AND (sqlc.narg(pattern)::text IS NULL
        OR t.note ILIKE sqlc.narg(pattern)::text OR c.name ILIKE sqlc.narg(pattern)::text);
+
+-- name: ExportTransactions :many
+SELECT sqlc.embed(t), s.name AS source_name, ts.name AS to_source_name, c.name AS category_name
+FROM transactions t
+JOIN sources s ON s.user_id = t.user_id AND s.id = t.source_id
+LEFT JOIN sources ts ON ts.user_id = t.user_id AND ts.id = t.to_source_id
+LEFT JOIN categories c ON c.user_id = t.user_id AND c.id = t.category_id
+WHERE t.user_id = sqlc.arg(user_id)
+  AND (sqlc.narg(from_date)::date IS NULL OR t.date >= sqlc.narg(from_date)::date)
+  AND (sqlc.narg(to_date)::date IS NULL OR t.date <= sqlc.narg(to_date)::date)
+  AND (sqlc.narg(type)::text IS NULL OR t.type = sqlc.narg(type)::text)
+  AND (sqlc.narg(source_id)::uuid IS NULL
+       OR t.source_id = sqlc.narg(source_id)::uuid OR t.to_source_id = sqlc.narg(source_id)::uuid)
+  AND (sqlc.narg(category_id)::uuid IS NULL OR t.category_id = sqlc.narg(category_id)::uuid)
+  AND (sqlc.narg(min_cents)::bigint IS NULL OR t.amount_cents >= sqlc.narg(min_cents)::bigint)
+  AND (sqlc.narg(max_cents)::bigint IS NULL OR t.amount_cents <= sqlc.narg(max_cents)::bigint)
+  AND (sqlc.narg(pattern)::text IS NULL
+       OR t.note ILIKE sqlc.narg(pattern)::text OR c.name ILIKE sqlc.narg(pattern)::text)
+ORDER BY t.date DESC, t.id DESC;

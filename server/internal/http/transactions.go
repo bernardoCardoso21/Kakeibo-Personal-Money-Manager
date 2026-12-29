@@ -1,7 +1,11 @@
 package http
 
 import (
+	"bytes"
 	"context"
+
+	"github.com/google/uuid"
+	openapi_types "github.com/oapi-codegen/runtime/types"
 
 	"github.com/BernardoCardoso/kakeibo/server/internal/domain/txn"
 	"github.com/BernardoCardoso/kakeibo/server/internal/gen"
@@ -78,22 +82,30 @@ func (a *API) CreateTransfer(ctx context.Context, req gen.CreateTransferRequestO
 	return gen.CreateTransfer201JSONResponse(toTransaction(t)), nil
 }
 
-func (a *API) ListTransactions(ctx context.Context, req gen.ListTransactionsRequestObject) (gen.ListTransactionsResponseObject, error) {
-	p := req.Params
+func listFilter(
+	from, to *openapi_types.Date, typ *gen.TransactionType, sourceID, categoryID *uuid.UUID, q *string, minCents, maxCents *int64,
+) service.ListQuery {
 	lq := service.ListQuery{
-		Filter:   txn.Filter{MinCents: p.MinCents, MaxCents: p.MaxCents},
-		SourceID: p.SourceId, CategoryID: p.CategoryId, Text: p.Q, Cursor: p.Cursor, Limit: p.Limit,
+		Filter:   txn.Filter{MinCents: minCents, MaxCents: maxCents},
+		SourceID: sourceID, CategoryID: categoryID, Text: q,
 	}
-	if p.From != nil {
-		lq.From = &p.From.Time
+	if from != nil {
+		lq.From = &from.Time
 	}
-	if p.To != nil {
-		lq.To = &p.To.Time
+	if to != nil {
+		lq.To = &to.Time
 	}
-	if p.Type != nil {
-		t := string(*p.Type)
+	if typ != nil {
+		t := string(*typ)
 		lq.Type = &t
 	}
+	return lq
+}
+
+func (a *API) ListTransactions(ctx context.Context, req gen.ListTransactionsRequestObject) (gen.ListTransactionsResponseObject, error) {
+	p := req.Params
+	lq := listFilter(p.From, p.To, p.Type, p.SourceId, p.CategoryId, p.Q, p.MinCents, p.MaxCents)
+	lq.Cursor, lq.Limit = p.Cursor, p.Limit
 	page, err := a.Transactions.List(ctx, userID(ctx), lq)
 	if err != nil {
 		return nil, err
@@ -109,4 +121,20 @@ func (a *API) ListTransactions(ctx context.Context, req gen.ListTransactionsRequ
 		}
 	}
 	return resp, nil
+}
+
+func (a *API) ExportTransactions(ctx context.Context, req gen.ExportTransactionsRequestObject) (gen.ExportTransactionsResponseObject, error) {
+	p := req.Params
+	lq := listFilter(p.From, p.To, p.Type, p.SourceId, p.CategoryId, p.Q, p.MinCents, p.MaxCents)
+	body, err := a.Transactions.Export(ctx, userID(ctx), lq)
+	if err != nil {
+		return nil, err
+	}
+	return gen.ExportTransactions200TextcsvCharsetUtf8Response{
+		Body:          bytes.NewReader(body),
+		ContentLength: int64(len(body)),
+		Headers: gen.ExportTransactions200ResponseHeaders{
+			ContentDisposition: `attachment; filename="kakeibo-transactions.csv"`,
+		},
+	}, nil
 }
