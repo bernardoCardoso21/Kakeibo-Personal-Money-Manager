@@ -6,6 +6,7 @@ export const apiPaths = [
   '/categories',
   '/transactions',
   '/transfers',
+  '/imports',
   '/budgets',
   '/named-budgets',
   '/summary',
