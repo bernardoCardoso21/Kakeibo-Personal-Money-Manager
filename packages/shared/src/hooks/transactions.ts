@@ -82,3 +82,19 @@ export function useCreateTransfer() {
     unwrap(api.POST('/transfers', { body })),
   );
 }
+
+export function useExportTransactions() {
+  const api = useApi();
+  return useMutation({
+    mutationFn: (filters: TransactionFilters) => {
+      const query = { ...filters };
+      delete query.limit;
+      return unwrap(
+        api.GET('/transactions/export', {
+          params: { query },
+          parseAs: 'blob',
+        }),
+      );
+    },
+  });
+}

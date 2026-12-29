@@ -4,7 +4,7 @@ import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import type { ReactNode } from 'react';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { createApiClient } from '@kakeibo/api-client';
+import { createApiClient, type Schemas } from '@kakeibo/api-client';
 import {
   ApiError,
   ApiProvider,
@@ -30,14 +30,14 @@ const imported = {
   transactionCount: 2,
   createdAt: '2026-12-01T00:00:00Z',
 };
-const mapping = {
+const mapping: Schemas['CsvMapping'] = {
   delimiter: ';',
-  hasHeader: true,
+  headerLine: 1,
   dateColumn: 0,
-  dateFormat: 'DD/MM/YYYY' as const,
+  dateFormat: 'dmy',
   descriptionColumn: 1,
   amountColumn: 2,
-  decimalSeparator: ',' as const,
+  decimalSeparator: ',',
 };
 const moneyKeys = [
   queryKeys.sources,
