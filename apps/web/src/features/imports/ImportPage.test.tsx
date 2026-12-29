@@ -1037,4 +1037,20 @@ describe('ImportPage: focus', () => {
     await waitFor(() => expect(document.activeElement).toContainElement(alert));
     expect(document.body).not.toHaveFocus();
   });
+
+  it('moves to the review after the columns, not to an old message', async () => {
+    serve({ commit: () => problem(500, 'Try later.') });
+    await openReview();
+    await userEvent.click(importButton());
+    await screen.findByRole('alert');
+    await userEvent.click(screen.getByRole('button', { name: 'Edit columns' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Review rows' }));
+    expect(screen.getByRole('heading', { name: '3. Review' })).toHaveFocus();
+    await userEvent.click(importButton());
+    await waitFor(() =>
+      expect(document.activeElement).toContainElement(
+        screen.getByRole('alert'),
+      ),
+    );
+  });
 });
