@@ -560,6 +560,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/forecast": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Committed and projected balances for the coming months */
+        get: operations["getForecast"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/dashboard": {
         parameters: {
             query?: never;
@@ -1419,6 +1436,52 @@ export interface components {
             average?: components["schemas"]["Money"];
             /** @description Last 3 complete months against the 3 before them. Absent with fewer than 6 complete months or no earlier income. */
             changePercent?: number;
+        };
+        Forecast: {
+            /** Format: date */
+            today: string;
+            /** @description Net worth today, without entries dated in the future. */
+            openingBalance: components["schemas"]["Money"];
+            /** @description Complete months behind the averages. 0 means there is no projection yet. */
+            averagedMonths: number;
+            /** @description Average monthly income entered outside recurring rules. Absent without a projection. */
+            averageIncome?: components["schemas"]["Money"];
+            /** @description Average monthly expense entered outside recurring rules. Absent without a projection. */
+            averageExpense?: components["schemas"]["Money"];
+            /** @description The current month first. */
+            months: components["schemas"]["ForecastMonth"][];
+        };
+        ForecastMonth: {
+            /** @example 2026-12 */
+            month: string;
+            committedIncome: components["schemas"]["Money"];
+            committedExpense: components["schemas"]["Money"];
+            /** @description An estimate, the average less what is already entered for the month. */
+            projectedIncome: components["schemas"]["Money"];
+            /** @description An estimate, the average less what is already entered for the month. */
+            projectedExpense: components["schemas"]["Money"];
+            /** @description Closing balance with committed and projected amounts. */
+            balance: components["schemas"]["Money"];
+            /** @description Closing balance with committed amounts only. */
+            committedBalance: components["schemas"]["Money"];
+            /** @description The committed amounts, by date. */
+            items: components["schemas"]["ForecastItem"][];
+        };
+        ForecastItem: {
+            /** Format: date */
+            date: string;
+            type: components["schemas"]["RecurringType"];
+            amount: components["schemas"]["Money"];
+            /** Format: uuid */
+            sourceId: string;
+            /** Format: uuid */
+            categoryId: string;
+            note?: string;
+            /**
+             * Format: uuid
+             * @description Present on an occurrence of a recurring rule that isn't posted yet.
+             */
+            ruleId?: string;
         };
         IncomeBar: {
             /** @example 2026-12 */
@@ -2762,6 +2825,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["IncomeTrend"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getForecast: {
+        parameters: {
+            query?: {
+                /** @description Full months after the current one. */
+                months?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rest of the current month, then the requested months. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Forecast"];
                 };
             };
             400: components["responses"]["BadRequest"];

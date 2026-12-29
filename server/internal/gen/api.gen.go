@@ -585,6 +585,80 @@ type DemoLoginRequest struct {
 	Client *ClientKind `json:"client,omitempty"`
 }
 
+// Forecast defines model for Forecast.
+type Forecast struct {
+	// AverageExpense Average monthly expense entered outside recurring rules. Absent without a projection.
+	//
+	// Example: {"amountCents":1234,"currency":"EUR"}
+	AverageExpense *Money `json:"averageExpense,omitempty"`
+
+	// AverageIncome Average monthly income entered outside recurring rules. Absent without a projection.
+	//
+	// Example: {"amountCents":1234,"currency":"EUR"}
+	AverageIncome *Money `json:"averageIncome,omitempty"`
+
+	// AveragedMonths Complete months behind the averages. 0 means there is no projection yet.
+	AveragedMonths int `json:"averagedMonths"`
+
+	// Months The current month first.
+	Months []ForecastMonth `json:"months"`
+
+	// OpeningBalance Net worth today, without entries dated in the future.
+	//
+	// Example: {"amountCents":1234,"currency":"EUR"}
+	OpeningBalance Money              `json:"openingBalance"`
+	Today          openapi_types.Date `json:"today"`
+}
+
+// ForecastItem defines model for ForecastItem.
+type ForecastItem struct {
+	// Amount Example: {"amountCents":1234,"currency":"EUR"}
+	Amount     Money              `json:"amount"`
+	CategoryId openapi_types.UUID `json:"categoryId"`
+	Date       openapi_types.Date `json:"date"`
+	Note       *string            `json:"note,omitempty"`
+
+	// RuleId Present on an occurrence of a recurring rule that isn't posted yet.
+	RuleId   *openapi_types.UUID `json:"ruleId,omitempty"`
+	SourceId openapi_types.UUID  `json:"sourceId"`
+	Type     RecurringType       `json:"type"`
+}
+
+// ForecastMonth defines model for ForecastMonth.
+type ForecastMonth struct {
+	// Balance Closing balance with committed and projected amounts.
+	//
+	// Example: {"amountCents":1234,"currency":"EUR"}
+	Balance Money `json:"balance"`
+
+	// CommittedBalance Closing balance with committed amounts only.
+	//
+	// Example: {"amountCents":1234,"currency":"EUR"}
+	CommittedBalance Money `json:"committedBalance"`
+
+	// CommittedExpense Example: {"amountCents":1234,"currency":"EUR"}
+	CommittedExpense Money `json:"committedExpense"`
+
+	// CommittedIncome Example: {"amountCents":1234,"currency":"EUR"}
+	CommittedIncome Money `json:"committedIncome"`
+
+	// Items The committed amounts, by date.
+	Items []ForecastItem `json:"items"`
+
+	// Month Example: 2026-12
+	Month string `json:"month"`
+
+	// ProjectedExpense An estimate, the average less what is already entered for the month.
+	//
+	// Example: {"amountCents":1234,"currency":"EUR"}
+	ProjectedExpense Money `json:"projectedExpense"`
+
+	// ProjectedIncome An estimate, the average less what is already entered for the month.
+	//
+	// Example: {"amountCents":1234,"currency":"EUR"}
+	ProjectedIncome Money `json:"projectedIncome"`
+}
+
 // Frequency defines model for Frequency.
 type Frequency string
 
@@ -1380,6 +1454,12 @@ type ListCategoriesParams struct {
 	IncludeArchived *bool         `form:"includeArchived,omitempty" json:"includeArchived,omitempty"`
 }
 
+// GetForecastParams defines parameters for GetForecast.
+type GetForecastParams struct {
+	// Months Full months after the current one.
+	Months *int `form:"months,omitempty" json:"months,omitempty"`
+}
+
 // ListGoalsParams defines parameters for ListGoals.
 type ListGoalsParams struct {
 	IncludeArchived *bool `form:"includeArchived,omitempty" json:"includeArchived,omitempty"`
@@ -1560,6 +1640,9 @@ type ServerInterface interface {
 	// GetDashboard Income bar, safe-to-spend, net worth and upcoming recurring
 	// (GET /dashboard)
 	GetDashboard(w http.ResponseWriter, r *http.Request)
+	// GetForecast Committed and projected balances for the coming months
+	// (GET /forecast)
+	GetForecast(w http.ResponseWriter, r *http.Request, params GetForecastParams)
 	// ListGoals List savings goals with progress
 	// (GET /goals)
 	ListGoals(w http.ResponseWriter, r *http.Request, params ListGoalsParams)
@@ -1763,6 +1846,12 @@ func (_ Unimplemented) ArchiveCategory(w http.ResponseWriter, r *http.Request, i
 // GetDashboard Income bar, safe-to-spend, net worth and upcoming recurring
 // (GET /dashboard)
 func (_ Unimplemented) GetDashboard(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetForecast Committed and projected balances for the coming months
+// (GET /forecast)
+func (_ Unimplemented) GetForecast(w http.ResponseWriter, r *http.Request, params GetForecastParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -2312,6 +2401,39 @@ func (siw *ServerInterfaceWrapper) GetDashboard(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetDashboard(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetForecast operation middleware
+func (siw *ServerInterfaceWrapper) GetForecast(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetForecastParams
+
+	// ------------- Optional query parameter "months" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "months", r.URL.Query(), &params.Months, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "months"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "months", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetForecast(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3887,6 +4009,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/summary/income-trend", wrapper.GetIncomeTrend)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/forecast", wrapper.GetForecast)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/dashboard", wrapper.GetDashboard)
 	})
 	r.Group(func(r chi.Router) {
@@ -4640,6 +4765,60 @@ type GetDashboard401ApplicationProblemPlusJSONResponse struct {
 }
 
 func (response GetDashboard401ApplicationProblemPlusJSONResponse) VisitGetDashboardResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetForecastRequestObject struct {
+	Params GetForecastParams
+}
+
+type GetForecastResponseObject interface {
+	VisitGetForecastResponse(w http.ResponseWriter) error
+}
+
+type GetForecast200JSONResponse Forecast
+
+func (response GetForecast200JSONResponse) VisitGetForecastResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetForecast400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response GetForecast400ApplicationProblemPlusJSONResponse) VisitGetForecastResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetForecast401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetForecast401ApplicationProblemPlusJSONResponse) VisitGetForecastResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
@@ -7427,6 +7606,9 @@ type StrictServerInterface interface {
 	// GetDashboard Income bar, safe-to-spend, net worth and upcoming recurring
 	// (GET /dashboard)
 	GetDashboard(ctx context.Context, request GetDashboardRequestObject) (GetDashboardResponseObject, error)
+	// GetForecast Committed and projected balances for the coming months
+	// (GET /forecast)
+	GetForecast(ctx context.Context, request GetForecastRequestObject) (GetForecastResponseObject, error)
 	// ListGoals List savings goals with progress
 	// (GET /goals)
 	ListGoals(ctx context.Context, request ListGoalsRequestObject) (ListGoalsResponseObject, error)
@@ -7935,6 +8117,32 @@ func (sh *strictHandler) GetDashboard(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetDashboardResponseObject); ok {
 		if err := validResponse.VisitGetDashboardResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetForecast operation middleware
+func (sh *strictHandler) GetForecast(w http.ResponseWriter, r *http.Request, params GetForecastParams) {
+	var request GetForecastRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetForecast(ctx, request.(GetForecastRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetForecast")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetForecastResponseObject); ok {
+		if err := validResponse.VisitGetForecastResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

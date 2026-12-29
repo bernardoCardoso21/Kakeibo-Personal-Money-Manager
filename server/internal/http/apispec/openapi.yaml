@@ -36,6 +36,8 @@ tags:
     description: Day, ISO-week and month totals.
   - name: Dashboard
     description: The daily overview.
+  - name: Forecast
+    description: Committed and projected money for the coming months.
   - name: Recurring
     description: Recurring expenses and incomes, posted automatically.
   - name: Goals
@@ -891,6 +893,25 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/IncomeTrend' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /forecast:
+    get:
+      tags: [Forecast]
+      operationId: getForecast
+      summary: Committed and projected balances for the coming months
+      parameters:
+        - name: months
+          in: query
+          description: Full months after the current one.
+          schema: { type: integer, minimum: 1, maximum: 12, default: 6 }
+      responses:
+        '200':
+          description: The rest of the current month, then the requested months.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Forecast' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
 
@@ -2059,6 +2080,69 @@ components:
         changePercent:
           type: number
           description: Last 3 complete months against the 3 before them. Absent with fewer than 6 complete months or no earlier income.
+
+    Forecast:
+      type: object
+      required: [today, openingBalance, averagedMonths, months]
+      properties:
+        today: { type: string, format: date }
+        openingBalance:
+          $ref: '#/components/schemas/Money'
+          description: Net worth today, without entries dated in the future.
+        averagedMonths:
+          type: integer
+          minimum: 0
+          maximum: 3
+          description: Complete months behind the averages. 0 means there is no projection yet.
+        averageIncome:
+          $ref: '#/components/schemas/Money'
+          description: Average monthly income entered outside recurring rules. Absent without a projection.
+        averageExpense:
+          $ref: '#/components/schemas/Money'
+          description: Average monthly expense entered outside recurring rules. Absent without a projection.
+        months:
+          type: array
+          description: The current month first.
+          items: { $ref: '#/components/schemas/ForecastMonth' }
+
+    ForecastMonth:
+      type: object
+      required: [month, committedIncome, committedExpense, projectedIncome, projectedExpense, balance, committedBalance, items]
+      properties:
+        month: { type: string, example: 2026-12 }
+        committedIncome: { $ref: '#/components/schemas/Money' }
+        committedExpense: { $ref: '#/components/schemas/Money' }
+        projectedIncome:
+          $ref: '#/components/schemas/Money'
+          description: An estimate, the average less what is already entered for the month.
+        projectedExpense:
+          $ref: '#/components/schemas/Money'
+          description: An estimate, the average less what is already entered for the month.
+        balance:
+          $ref: '#/components/schemas/Money'
+          description: Closing balance with committed and projected amounts.
+        committedBalance:
+          $ref: '#/components/schemas/Money'
+          description: Closing balance with committed amounts only.
+        items:
+          type: array
+          description: The committed amounts, by date.
+          items: { $ref: '#/components/schemas/ForecastItem' }
+
+    ForecastItem:
+      type: object
+      required: [date, type, amount, sourceId, categoryId]
+      properties:
+        date: { type: string, format: date }
+        type: { $ref: '#/components/schemas/RecurringType' }
+        amount: { $ref: '#/components/schemas/Money' }
+        sourceId: { type: string, format: uuid }
+        categoryId: { type: string, format: uuid }
+        note: { type: string }
+        ruleId:
+          type: string
+          format: uuid
+          description: Present on an occurrence of a recurring rule that isn't posted yet.
 
     IncomeBar:
       type: object
