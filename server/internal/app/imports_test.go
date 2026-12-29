@@ -1030,3 +1030,72 @@ func TestImportControlCharactersInHeader(t *testing.T) {
 	}
 	impWantStatuses(t, e.impPreview(bank.ID, csv), "imported")
 }
+
+func TestImportSameLinesWithAnotherText(t *testing.T) {
+	t.Parallel()
+	note := func(p impPreview, i int) string {
+		if d := p.Rows[i].DuplicateOf; d != nil && d.Note != nil {
+			return *d.Note
+		}
+		return ""
+	}
+
+	t.Run("another description column", func(t *testing.T) {
+		e := newSrcEnvDefault(t)
+		bank := e.create("Bank 1", "bank", nil)
+		csv := "Data;Descritivo;Valor;Tipo\n10-12-2026;RENDA;-650,00;DEBITO\n11-12-2026;CAFE;-1,00;COMPRA\n"
+		p := e.impPreview(bank.ID, csv)
+		e.impCommit(bank.ID, impRows(p))
+		body := impPreviewBody(bank.ID, csv)
+		p.Mapping.DescriptionColumn = 3
+		body["mapping"] = p.Mapping
+		p = decodeInto[impPreview](t, e.a("POST", "/imports/preview", body), 200)
+		impWantStatuses(t, p, "possibleDuplicate", "possibleDuplicate")
+		if note(p, 0) != "RENDA" || note(p, 1) != "CAFE" {
+			t.Fatalf("duplicates = %+v", p.Rows)
+		}
+	})
+
+	t.Run("reworded by the bank", func(t *testing.T) {
+		e := newSrcEnvDefault(t)
+		bank := e.create("Bank 1", "bank", nil)
+		e.impCommit(bank.ID, impRows(e.impPreview(bank.ID, impCSV("10-12-2026;COMPRA 123;-5,00", "11-12-2026;RENDA;-650,00"))))
+		p := e.impPreview(bank.ID, impCSV("10-12-2026;LOJA DO BAIRRO;-5,00", "11-12-2026;RENDA;-650,00", "12-12-2026;NOVO;-7,00"))
+		impWantStatuses(t, p, "possibleDuplicate", "imported", "new")
+		if note(p, 0) != "COMPRA 123" {
+			t.Fatalf("duplicate = %+v", p.Rows[0])
+		}
+	})
+
+	t.Run("edited note exported and imported again", func(t *testing.T) {
+		e := newSrcEnvDefault(t)
+		bank := e.create("Bank 1", "bank", nil)
+		e.impCommit(bank.ID, impRows(e.impPreview(bank.ID, impCSV("10-12-2026;RENDA;-650,00", "11-12-2026;CAFE;-1,00"))))
+		for _, tx := range e.impTxs(bank.ID) {
+			if *tx.Note == "RENDA" {
+				e.txPatch(tx.ID, map[string]any{"note": "Rent"})
+			}
+		}
+		p := e.impPreview(bank.ID, e.expFile(q("sourceId", bank.ID)))
+		impWantStatuses(t, p, "imported", "possibleDuplicate")
+		if note(p, 1) != "Rent" {
+			t.Fatalf("duplicate = %+v", p.Rows[1])
+		}
+	})
+}
+
+func TestImportConsecutiveStatements(t *testing.T) {
+	t.Parallel()
+	e := newSrcEnvDefault(t)
+	bank := e.create("Bank 1", "bank", nil)
+	daily := func(from, to int) string {
+		var lines []string
+		for d := from; d <= to; d++ {
+			lines = append(lines, fmt.Sprintf("%02d-12-2026;CAFE;-0,80", d))
+		}
+		return impCSV(lines...)
+	}
+	e.impCommit(bank.ID, impRows(e.impPreview(bank.ID, daily(1, 5))))
+	impWantStatuses(t, e.impPreview(bank.ID, daily(6, 10)), "new", "new", "new", "new", "new")
+	impWantStatuses(t, e.impPreview(bank.ID, daily(4, 7)), "imported", "imported", "new", "new")
+}
