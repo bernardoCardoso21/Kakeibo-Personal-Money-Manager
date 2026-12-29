@@ -88,7 +88,8 @@ function ProjectionNote({ forecast }: { forecast: Forecast }) {
 }
 
 const AMOUNT = 'tabular py-1.5 pl-4 text-right whitespace-nowrap';
-const GROUP = 'py-1 pl-4 text-right font-medium whitespace-nowrap';
+const GROUP = 'border-b py-1 text-center font-medium whitespace-nowrap';
+const HEAD = 'py-1 pl-4 text-right font-medium whitespace-nowrap';
 
 function MonthsTable({ forecast }: { forecast: Forecast }) {
   const projection = forecast.averagedMonths > 0;
@@ -102,7 +103,7 @@ function MonthsTable({ forecast }: { forecast: Forecast }) {
       <table aria-label="Forecast by month" className="w-full text-sm">
         <thead className="text-muted-foreground">
           <tr>
-            <td />
+            <td className="sticky left-0 bg-card" />
             <th colSpan={2} scope="colgroup" className={GROUP}>
               Committed
             </th>
@@ -116,30 +117,33 @@ function MonthsTable({ forecast }: { forecast: Forecast }) {
             </th>
           </tr>
           <tr>
-            <th scope="col" className="py-1 text-left font-medium">
+            <th
+              scope="col"
+              className="sticky left-0 bg-card py-1 pr-2 text-left font-medium"
+            >
               Month
             </th>
-            <th scope="col" className={GROUP}>
+            <th scope="col" className={HEAD}>
               In
             </th>
-            <th scope="col" className={GROUP}>
+            <th scope="col" className={HEAD}>
               Out
             </th>
             {projection ? (
               <>
-                <th scope="col" className={GROUP}>
+                <th scope="col" className={HEAD}>
                   In
                 </th>
-                <th scope="col" className={GROUP}>
+                <th scope="col" className={HEAD}>
                   Out
                 </th>
               </>
             ) : null}
-            <th scope="col" className={GROUP}>
+            <th scope="col" className={HEAD}>
               Committed only
             </th>
             {projection ? (
-              <th scope="col" className={GROUP}>
+              <th scope="col" className={HEAD}>
                 With projection
               </th>
             ) : null}
@@ -150,7 +154,7 @@ function MonthsTable({ forecast }: { forecast: Forecast }) {
             <tr key={m.month} className="border-t">
               <th
                 scope="row"
-                className="py-1.5 text-left font-normal whitespace-nowrap"
+                className="sticky left-0 bg-card py-1.5 pr-2 text-left font-normal whitespace-nowrap"
               >
                 {monthYear(m.month)}
                 {i === 0 ? (
