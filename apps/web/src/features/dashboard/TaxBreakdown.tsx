@@ -41,7 +41,8 @@ function Lines({ tax }: { tax: Schemas['TaxReserve'] }) {
         ))}
         <Line
           title="Tax payments"
-          amount={formatMoney(-tax.payments.amountCents)}
+          // 0 - x, because -0 would be shown as "-0,00 €".
+          amount={formatMoney(0 - tax.payments.amountCents)}
         />
         <Line
           title={<strong>Reserved</strong>}
