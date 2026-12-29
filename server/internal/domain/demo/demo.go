@@ -74,6 +74,12 @@ type NamedBudget struct {
 	Categories    []string
 }
 
+type TaxRate struct {
+	Category string
+	RateBps  int
+	From     time.Time
+}
+
 type Dataset struct {
 	Sources      []Source
 	Transactions []Transaction
@@ -81,6 +87,7 @@ type Dataset struct {
 	Goals        []Goal
 	Budgets      []Budget
 	NamedBudgets []NamedBudget
+	TaxRates     []TaxRate
 }
 
 const (

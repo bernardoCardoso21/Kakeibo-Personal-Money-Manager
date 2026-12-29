@@ -252,3 +252,25 @@ func TestDemoResetReplacesNamedBudgets(t *testing.T) {
 		t.Errorf("named budgets = %d, want 2", n)
 	}
 }
+
+func TestDemoResetRestoresTaxRates(t *testing.T) {
+	pool, _, d := newDemo(t)
+	ctx := context.Background()
+	for range 2 {
+		if err := d.Reset(ctx); err != nil {
+			t.Fatal(err)
+		}
+		var got string
+		if err := pool.QueryRow(ctx, `
+			SELECT string_agg(concat_ws(' ', name, tax_rate_bps, tax_from), ', ' ORDER BY name)
+			FROM categories WHERE tax_from IS NOT NULL`).Scan(&got); err != nil {
+			t.Fatal(err)
+		}
+		if want := "Cardmarket sales 2000 2026-06-01, Metafy 2500 2026-06-01"; got != want {
+			t.Errorf("tax rates = %q, want %q", got, want)
+		}
+		if _, err := pool.Exec(ctx, "UPDATE categories SET tax_rate_bps = NULL, tax_from = NULL"); err != nil {
+			t.Fatal(err)
+		}
+	}
+}

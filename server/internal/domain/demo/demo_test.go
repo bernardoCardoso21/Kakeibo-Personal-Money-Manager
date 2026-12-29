@@ -238,3 +238,13 @@ func TestGenerateHasNamedBudgets(t *testing.T) {
 		}
 	}
 }
+
+func TestGenerateHasTaxRates(t *testing.T) {
+	want := []demo.TaxRate{
+		{Category: "Cardmarket sales", RateBps: 2000, From: day(2026, time.June, 1)},
+		{Category: "Metafy", RateBps: 2500, From: day(2026, time.June, 1)},
+	}
+	if got := demo.Generate(1, today).TaxRates; !reflect.DeepEqual(got, want) {
+		t.Errorf("tax rates = %+v, want %+v", got, want)
+	}
+}
