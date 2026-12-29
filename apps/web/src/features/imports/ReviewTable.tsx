@@ -66,10 +66,13 @@ export function ReviewTable({
   const [bulk, setBulk] = useState('');
   const list = useRef<HTMLUListElement>(null);
   const refusal = useRef<HTMLDivElement>(null);
+  const seenError = useRef(error);
 
   // Sending disables the Import button, which drops the focus it had.
+  // An error from before this step was opened again keeps the focus on the heading.
   useEffect(() => {
-    if (error) refusal.current?.focus();
+    if (error && error !== seenError.current) refusal.current?.focus();
+    seenError.current = error;
   }, [error]);
 
   // "Show more" may go away with the focus it had.
