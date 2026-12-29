@@ -103,6 +103,10 @@ Permission deny rules: `Read(./.env*)`, `Read(**/secrets/**)`. Permission **ask*
 | 14 | Sonnet 5.5 | low | Playwright MCP (screenshots), docs-checker |
 | 15 | Opus 5.6 | medium | `executing-plans`, one final reviewer |
 | 16 | Opus 5.6 | medium | `subagent-driven-development`, one final reviewer |
+| 17 | Opus 5.6 | medium | `subagent-driven-development`, one final reviewer |
+| 18 | Opus 5.6 | medium | dataviz guidance, one final reviewer |
+| 19 | Opus 5.6 | medium | dataviz guidance, one final reviewer |
+| 20 | Opus 5.6 | medium | one final reviewer |
 
 ---
 
@@ -129,6 +133,10 @@ Status legend: `⬜ Not started` · `🟡 In progress` · `✅ Done` · `⛔ Blo
 | 14 | Portfolio polish | ⏸ Deferred | 2026-12-16 | Needs the live demo and APK links from Phase 13 |
 | 15 | Showcase & easy install | ✅ Done | 2026-12-28 | ADR-0015; taken ahead of 13 and 14 (§8) |
 | 16 | Named budgets | ✅ Done | 2026-12-28 | ADR-0016 |
+| 17 | CSV import & export | 🟡 In progress | 2026-12-29 | |
+| 18 | Income stream trends | ⬜ Not started | — | |
+| 19 | Forecast | ⬜ Not started | — | |
+| 20 | Tax set-aside | ⬜ Not started | — | |
 | B1+ | Backlog phases (optional, §7) | ⏸ Deferred | — | |
 
 ---
@@ -225,12 +233,15 @@ Transaction     id, user_id, type[expense|income|transfer|adjustment],
                 income_kind?[regular|extra] (income only),
                 adds_to_budget (bool, default true for extra income),
                 note?, recurring_rule_id?, occurrence_date?,
+                import_id?, import_key?,
                 created_at, updated_at
 MonthlyBudget   id, user_id, month (DATE = first day of month), amount_cents
 NamedBudget     id, user_id, name, amount_cents, period[weeks|month|year],
                 interval_weeks? (1–52, weeks only), start_week? (a Monday, weeks only),
                 archived_at?, created_at, updated_at
 NamedBudgetCategory  user_id, budget_id, category_id
+Import          id, user_id, source_id, file_name, created_at
+ImportMapping   user_id, source_id, mapping (columns and formats of the source's CSV), updated_at
 RecurringRule   id, user_id, type[expense|income], amount_cents, source_id,
                 category_id, income_kind?, note?,
                 frequency[daily|weekly|monthly|yearly], interval (int ≥1),
@@ -251,6 +262,7 @@ Constraints:
 - A transfer needs `to_source_id ≠ source_id` and has no category.
 - A source with transactions can only be **archived**, not deleted. A source with none can be hard-deleted.
 - A category with transactions can only be archived.
+- `import_key` is unique per user, so a CSV line is imported once (§4.8).
 
 ### 4.2 Balances
 ```
@@ -306,6 +318,16 @@ Named budgets with their own period and categories are in §4.7. They don't chan
 - No rollover, and extra income doesn't raise a named budget.
 - Archived budgets are hidden by default and can be restored unless their name is taken. Deleting a budget never touches transactions.
 - The current period is the one containing today in `APP_TIMEZONE`.
+
+### 4.8 CSV import and export
+- **File:** decoded in the browser, at most 2 MiB and 5,000 rows. The column mapping is detected the first time and remembered per source.
+- **Amounts** are parsed to cents by string arithmetic. A row with a bad date or a bad or zero amount is shown as an error and never imported.
+- **Type:** negative is an expense, positive an income. The user can turn a row into a transfer with another source.
+- **Already imported:** each imported row stores a key, a hash of source, date, signed amount, description and its position among identical rows in the file. The same line is never imported twice.
+- **Possible duplicate:** an existing transaction on the source with the same signed amount within 3 days that didn't come from an import into this source. Unticked by default; the user decides.
+- **Category and income kind** are copied from the latest transaction of the same type with the same description, otherwise *Other* / *Other income* and `regular`. An import doesn't raise the budget unless asked.
+- **Commit** is all or nothing. **Undo** deletes everything an import created, including rows edited since; 409 if an involved source is archived.
+- **Export:** the transactions matching the list's filters, UTF-8 with BOM, `;` and decimal commas. Text that could run as a formula is escaped with `'`.
 
 ---
 
@@ -397,6 +419,10 @@ POST   /categories/{id}/archive
 GET    /transactions?from&to&type&sourceId&categoryId&q&minCents&maxCents&cursor&limit
 POST   /transactions          GET/PATCH/DELETE /transactions/{id}
 POST   /transfers             (creates a type=transfer transaction)
+GET    /transactions/export?<same filters>    (text/csv)
+
+POST   /imports/preview       POST /imports           GET /imports
+DELETE /imports/{id}          (undo)
 
 GET    /budgets/{yyyy-mm}     PUT /budgets/{yyyy-mm}
 GET    /named-budgets?date&includeArchived   POST /named-budgets
@@ -1293,17 +1319,69 @@ Until Phase 13 the local `kakeibo` database is the only copy of the owner's real
 
 ---
 
+### Phase 17 — CSV import & export
+**Status:** 🟡 In progress
+
+**Goal:** import transactions from any bank's CSV without duplicates, undo an import, and export transactions.
+
+**Design:** `docs/superpowers/specs/2026-12-29-import-trends-forecast-tax-design.md` · **Plan:** `docs/superpowers/plans/2026-12-29-csv-import-export.md`
+
+**Tasks**
+- [ ] CSV parsing and column detection in `domain/csvimport`.
+- [ ] Import keys and duplicate matching.
+- [ ] Tables, service and `/imports` endpoints.
+- [ ] `GET /transactions/export`.
+- [ ] Shared hooks and file reading.
+- [ ] Import page and export button.
+- [ ] E2E and a browser review.
+- [ ] ADR-0017.
+
+**Acceptance criteria**
+- Importing the same file twice adds nothing the second time.
+- Undoing an import restores the balance.
+- An exported file can be imported again.
+- Importing income with the default settings doesn't change the month's budget.
+
+---
+
+### Phase 18 — Income stream trends
+**Status:** ⬜ Not started
+
+**Goal:** see each income category per month and whether it is growing.
+
+**Design:** `docs/superpowers/specs/2026-12-29-import-trends-forecast-tax-design.md` (section "Phase 18"). The plan, tasks and acceptance criteria are written when the phase starts.
+
+---
+
+### Phase 19 — Forecast
+**Status:** ⬜ Not started
+
+**Goal:** see committed and projected money for the coming months, always shown apart.
+
+**Design:** `docs/superpowers/specs/2026-12-29-import-trends-forecast-tax-design.md` (section "Phase 19"). The plan, tasks and acceptance criteria are written when the phase starts.
+
+---
+
+### Phase 20 — Tax set-aside
+**Status:** ⬜ Not started
+
+**Goal:** know how much income to keep for tax, and have free money reflect it.
+
+**Design:** `docs/superpowers/specs/2026-12-29-import-trends-forecast-tax-design.md` (section "Phase 20"). The plan, tasks and acceptance criteria are written when the phase starts.
+
+---
+
 ## 7. Backlog phases (optional, after v1)
 
 Each one is a single-session phase. Add it to the tracker when you pick it up.
 
 | ID | Idea | Value |
 |----|------|-------|
-| B1 | **CSV import** of bank statements (ActivoBank / moey! / Millennium formats), with column mapping, duplicate detection and category rules | Saves typing; strong portfolio feature |
+| B1 | **CSV import** of bank statements (ActivoBank / moey! / Millennium formats), with column mapping, duplicate detection and category rules. Covered by Phase 17, except bank presets and category rules (B4) | Saves typing; strong portfolio feature |
 | B2 | **Per-category monthly budgets** (e.g. TCGs ≤ €150) with warnings. Covered by Phase 16 | Controls specific habits |
 | B3 | **Push notifications** (Expo): budget at 80%/100%, recurring posted, weekly summary | Engagement |
 | B4 | **Auto-categorisation rules** ("note contains 'Continente' → Food") | Faster logging |
-| B5 | **Export** CSV/JSON + monthly PDF report | Data ownership |
+| B5 | **Export** CSV/JSON + monthly PDF report. CSV covered by Phase 17 | Data ownership |
 | B6 | **i18n**: EN / PT / JA | Japan portfolio angle |
 | B7 | **Multi-currency** (JPY for the Osaka move): per-source currency, daily FX rates, base-currency totals | Future-proofing |
 | B8 | **Offline queue** on mobile (record expenses with no signal, sync later) | Real-world mobile UX |
@@ -1369,6 +1447,7 @@ Each one is a single-session phase. Add it to the tracker when you pick it up.
 | 2026-12-16 | Phase 12 closed as Done with the owner's real-data entry and the Lighthouse run on that data moved to §9 | Owner's choice; everything else in the phase met its criteria | — |
 | 2026-12-28 | New Phase 15 "Showcase & easy install", done ahead of the deferred Phases 13 and 14: the demo for friends is a recorded tour (nothing hosted), and forks install with Docker and a start script that builds locally | Owner's choice: no hosting to pay for or maintain, and one tool to install for non-developers | ADR-0015 |
 | 2026-12-28 | New Phase 16 "Named budgets", ahead of the deferred phases: they sit next to the monthly budget instead of replacing it, count by category, and repeat every N weeks, month or year. Web only | Owner's choice: several budgets with their own periods, without changing safe-to-spend, dashboard or reports | ADR-0016 |
+| 2026-12-29 | New Phases 17 to 20 (CSV import and export, income trends, forecast, tax set-aside), ahead of the deferred phases | Owner's choice after comparing with MyCFO: the gaps worth closing in a self-hosted app | — |
 
 ---
 
