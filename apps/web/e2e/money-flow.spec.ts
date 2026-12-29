@@ -21,6 +21,7 @@ interface Dashboard {
   safeToSpendToday: Money;
   netWorth: Money;
   freeMoney: Money;
+  taxReserve?: Money;
   monthBudget: {
     effective: Money;
     spent: Money;
@@ -299,4 +300,63 @@ test('log in, add a source and an expense, set a budget, and read the same numbe
   await expect(page).toHaveURL(/\/forecast\?months=3$/);
   await page.reload();
   await expect(upcoming.getByRole('row')).toHaveCount(2 + 4);
+
+  d = await openDashboard(page);
+  const FREE = d.freeMoney.amountCents;
+  expect(d.taxReserve).toBeUndefined();
+  await expect(page.getByTestId('tax-reserve')).toHaveCount(0);
+
+  await page.getByRole('link', { name: 'Categories' }).click();
+  await page.getByRole('button', { name: 'Edit Metafy' }).click();
+  const category = page.getByRole('dialog', { name: 'Edit category' });
+  await category.getByLabel('Set aside for tax').check();
+  await category.getByLabel('Tax rate (%)').fill('25,5');
+  await category.getByRole('button', { name: 'Save' }).click();
+  await expect(category).toBeHidden();
+  await expect(page.getByText('Tax 25,5%')).toBeVisible();
+  await page.getByRole('button', { name: 'Add category' }).click();
+  const newCategory = page.getByRole('dialog', { name: 'New category' });
+  await newCategory.getByLabel('Name').fill('IRS');
+  await newCategory.getByLabel('Counts as tax payments').check();
+  await newCategory.getByRole('button', { name: 'Save' }).click();
+  await expect(newCategory).toBeHidden();
+  await expect(page.getByText('Tax payments')).toBeVisible();
+
+  await page.getByRole('link', { name: 'Transactions' }).click();
+  await page.getByRole('button', { name: 'Add transaction' }).click();
+  await drawer.getByRole('tab', { name: 'Income' }).click();
+  await drawer.getByLabel('Amount').fill('400,01');
+  await drawer.getByLabel('Source').selectOption({ label: 'E2E Bank' });
+  await drawer.getByLabel('Category').selectOption({ label: 'Metafy' });
+  await drawer.getByLabel('Regular').check();
+  await drawer.getByRole('button', { name: 'Save' }).click();
+  await expect(drawer).toBeHidden();
+
+  const SET_ASIDE = 10201;
+  const EARNED = 40001;
+  d = await openDashboard(page);
+  expect(d.taxReserve?.amountCents).toBe(SET_ASIDE);
+  expect(d.freeMoney.amountCents).toBe(FREE + EARNED - SET_ASIDE);
+  await expect(page.getByTestId('tax-reserve')).toHaveText(fmt(SET_ASIDE));
+
+  await page.getByRole('link', { name: 'Transactions' }).click();
+  await page.getByRole('button', { name: 'Add transaction' }).click();
+  await drawer.getByLabel('Amount').fill('60');
+  await drawer.getByLabel('Source').selectOption({ label: 'E2E Bank' });
+  await drawer.getByLabel('Category').selectOption({ label: 'IRS' });
+  await drawer.getByRole('button', { name: 'Save' }).click();
+  await expect(drawer).toBeHidden();
+
+  d = await openDashboard(page);
+  expect(d.taxReserve?.amountCents).toBe(SET_ASIDE - 6000);
+  expect(d.freeMoney.amountCents).toBe(FREE + EARNED - SET_ASIDE);
+  await expect(page.getByTestId('free-money')).toHaveText(
+    fmt(FREE + EARNED - SET_ASIDE),
+  );
+  await page.getByText('How the reserve is worked out').click();
+  const breakdown = page.getByRole('list', { name: 'Tax reserve' });
+  await expect(breakdown).toContainText('× 25,5% since 1 Jan');
+  await expect(breakdown.getByRole('listitem').last()).toContainText(
+    fmt(SET_ASIDE - 6000),
+  );
 });
