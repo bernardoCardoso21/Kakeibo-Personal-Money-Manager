@@ -22,6 +22,7 @@ type Row struct {
 }
 
 type Table struct {
+	Mapping Mapping    // the one the rows were read with, with the cells of its header
 	Columns []string   // header names, or "Column 1"… without a header
 	Sample  [][]string // first 5 data rows
 	Rows    []Row
@@ -34,6 +35,8 @@ var (
 	ErrTooManyRows = errors.New("csvimport: file has more than 5000 rows")
 	ErrEmpty       = errors.New("csvimport: file has no data rows")
 )
+
+const errAboveFirst = "this line is above the first transaction; check the header line"
 
 const (
 	sampleRows          = 5
@@ -51,6 +54,7 @@ type record struct {
 
 // Parse reads the data rows of text as described by m. A row that cannot be used carries its reason in Err.
 func Parse(text string, m Mapping) (Table, error) {
+	m.HeaderCells = nil
 	text, err := clean(text)
 	if err != nil {
 		return Table{}, err
@@ -59,37 +63,112 @@ func Parse(text string, m Mapping) (Table, error) {
 		return Table{}, err
 	}
 	// The preamble is cut before the CSV reader sees it, so a stray quote there cannot swallow the data.
-	skipped := 0
-	for ; skipped < m.HeaderLine-1 && text != ""; skipped++ {
-		_, text, _ = strings.Cut(text, "\n")
+	skipped, rest := 0, text
+	for ; skipped < m.HeaderLine-1 && rest != ""; skipped++ {
+		_, rest, _ = strings.Cut(rest, "\n")
 	}
-	records := read(text, m.Delimiter)
+	above := m.transactions(readLines(text[:len(text)-len(rest)], m.Delimiter[0]))
+	records := read(rest, m.Delimiter)
 	if err := checkColumns(records); err != nil {
 		return Table{}, err
 	}
-	var header []string
-	if len(records) > 0 && records[0].line+skipped == m.HeaderLine {
-		header, records = records[0].fields, records[1:]
+	for i := range records {
+		records[i].line += skipped
 	}
-	if len(records) == 0 {
+	var header []string
+	if len(records) > 0 && records[0].line == m.HeaderLine {
+		header = records[0].fields
+		m.HeaderCells = headerCells(header)
+		above = append(above, m.transactions(records[:1])...)
+		records = records[1:]
+	}
+	if len(above)+len(records) == 0 {
 		return Table{}, ErrEmpty
 	}
-	if len(records) > MaxRows {
+	if len(above)+len(records) > MaxRows {
 		return Table{}, ErrTooManyRows
 	}
 	currency := currencyColumns(header)
-	t := Table{Columns: columnNames(header, records), Rows: make([]Row, len(records))}
-	for i, r := range records {
-		if i < sampleRows {
-			t.Sample = append(t.Sample, r.fields)
-		}
-		t.Rows[i] = m.row(r.fields)
-		t.Rows[i].Line = r.line + skipped
-		if t.Rows[i].Err == "" && !inEuros(r.fields, currency) {
-			t.Rows[i].Err = "the amount is not in euros"
+	shown := records
+	if len(shown) == 0 {
+		shown = above
+		if err := checkColumns(shown); err != nil {
+			return Table{}, err
 		}
 	}
+	t := Table{Mapping: m, Columns: columnNames(header, shown), Rows: make([]Row, 0, len(above)+len(records))}
+	for _, r := range shown[:min(sampleRows, len(shown))] {
+		t.Sample = append(t.Sample, r.fields)
+	}
+	for _, r := range above {
+		t.Rows = append(t.Rows, Row{Line: r.line, Err: errAboveFirst})
+	}
+	for _, r := range records {
+		row := m.row(r.fields)
+		row.Line = r.line
+		if row.Err == "" && !inEuros(r.fields, currency) {
+			row.Err = "the amount is not in euros"
+		}
+		t.Rows = append(t.Rows, row)
+	}
 	return t, nil
+}
+
+// ParseSaved reads text with a mapping saved from an earlier file. It reports false when the file is not of
+// the same kind: a wrong column could turn a balance into an amount without any error.
+func ParseSaved(text string, m Mapping) (Table, bool) {
+	saved := m.HeaderCells
+	if m.HeaderLine > 0 {
+		if m.HeaderLine = findCells(text, m); m.HeaderLine == 0 {
+			return Table{}, false
+		}
+	}
+	t, err := Parse(text, m)
+	if err != nil {
+		return Table{}, false
+	}
+	if m.HeaderLine == 0 {
+		return t, t.Rows[0].Err == ""
+	}
+	usable := slices.ContainsFunc(t.Rows, func(r Row) bool { return r.Err == "" })
+	return t, usable && sameCells(t.Mapping.HeaderCells, saved)
+}
+
+// findCells returns the line with the header cells of m, or 0. Lines are tried on their own first, so that
+// a stray quote above the header cannot hide it.
+func findCells(text string, m Mapping) int {
+	text, err := clean(text)
+	if err != nil || m.Validate() != nil || len(m.HeaderCells) == 0 {
+		return 0
+	}
+	for _, records := range [][]record{readLines(text, m.Delimiter[0]), read(text, m.Delimiter)} {
+		for _, r := range records {
+			if len(r.fields) == len(m.HeaderCells) && sameCells(headerCells(r.fields), m.HeaderCells) {
+				return r.line
+			}
+		}
+	}
+	return 0
+}
+
+func sameCells(a, b []string) bool { return slices.EqualFunc(a, b, strings.EqualFold) }
+
+func headerCells(fields []string) []string {
+	cells := make([]string, len(fields))
+	for i, f := range fields {
+		cells[i] = strings.TrimSpace(strings.Map(func(r rune) rune {
+			if unicode.IsControl(r) {
+				return -1
+			}
+			return r
+		}, f))
+	}
+	return cells
+}
+
+// transactions returns the records that read as one.
+func (m Mapping) transactions(records []record) []record {
+	return slices.DeleteFunc(records, func(r record) bool { return m.row(r.fields).Err != "" })
 }
 
 func clean(text string) (string, error) {

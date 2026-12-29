@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
-	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -96,6 +95,7 @@ type ImportResult struct {
 type storedMapping struct {
 	Delimiter   string               `json:"delimiter"`
 	HeaderLine  int                  `json:"headerLine"`
+	HeaderCells []string             `json:"headerCells,omitempty"`
 	Date        int                  `json:"date"`
 	DateFormat  csvimport.DateFormat `json:"dateFormat"`
 	Description int                  `json:"description"`
@@ -125,11 +125,11 @@ func (s *Imports) Preview(ctx context.Context, userID, sourceID uuid.UUID, conte
 				return err
 			}
 		}
-		table, used, err := parseImport(content, mapping, saved)
+		table, err := parseImport(content, mapping, saved)
 		if err != nil {
 			return importError(err)
 		}
-		out = ImportPreview{Columns: table.Columns, Sample: table.Sample, Mapping: used}
+		out = ImportPreview{Columns: table.Columns, Sample: table.Sample, Mapping: table.Mapping}
 		out.Rows, err = classify(ctx, q, userID, sourceID, table.Rows)
 		return err
 	})
@@ -152,24 +152,22 @@ func savedMapping(ctx context.Context, q *db.Queries, userID, sourceID uuid.UUID
 	return &m, nil
 }
 
-// parseImport reads content with the requested mapping, else the saved one if it still fits, else a detected one.
-func parseImport(content string, requested, saved *csvimport.Mapping) (csvimport.Table, csvimport.Mapping, error) {
+// parseImport reads content with the requested mapping, else the saved one if the file is of the same kind,
+// else a detected one.
+func parseImport(content string, requested, saved *csvimport.Mapping) (csvimport.Table, error) {
 	if requested != nil {
-		table, err := csvimport.Parse(content, *requested)
-		return table, *requested, err
+		return csvimport.Parse(content, *requested)
 	}
 	if saved != nil {
-		table, err := csvimport.Parse(content, *saved)
-		if err == nil && slices.ContainsFunc(table.Rows, func(r csvimport.Row) bool { return r.Err == "" }) {
-			return table, *saved, nil
+		if table, ok := csvimport.ParseSaved(content, *saved); ok {
+			return table, nil
 		}
 	}
 	detected, err := csvimport.Detect(content)
 	if err != nil {
-		return csvimport.Table{}, csvimport.Mapping{}, err
+		return csvimport.Table{}, err
 	}
-	table, err := csvimport.Parse(content, detected)
-	return table, detected, err
+	return csvimport.Parse(content, detected)
 }
 
 func importError(err error) error {

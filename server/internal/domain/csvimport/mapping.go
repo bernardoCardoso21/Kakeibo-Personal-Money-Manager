@@ -19,8 +19,9 @@ const (
 
 // Mapping says where a file keeps its data. Columns are 0-based. Either Amount is set, or both Debit and Credit are.
 type Mapping struct {
-	Delimiter   string // "," ";" or "\t"
-	HeaderLine  int    // 1-based line of the header; 0 when the file has none
+	Delimiter   string   // "," ";" or "\t"
+	HeaderLine  int      // 1-based line of the header; 0 when the file has none
+	HeaderCells []string // the header as Parse read it, to recognise another file of the same kind
 	Date        int
 	DateFormat  DateFormat
 	Description int
@@ -64,6 +65,10 @@ func (m Mapping) Validate() error {
 		return invalid("debitColumn", notNegative)
 	case negative(m.Credit):
 		return invalid("creditColumn", notNegative)
+	case len(m.HeaderCells) > maxColumns:
+		return invalid("headerCells", "must have at most 100 items")
+	case slices.ContainsFunc(m.HeaderCells, func(c string) bool { return strings.ContainsFunc(c, unicode.IsControl) }):
+		return invalid("headerCells", "must not contain control characters")
 	}
 	return nil
 }

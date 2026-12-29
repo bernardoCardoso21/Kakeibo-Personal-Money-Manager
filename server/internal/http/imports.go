@@ -77,16 +77,24 @@ func (a *API) UndoImport(ctx context.Context, req gen.UndoImportRequestObject) (
 }
 
 func fromCsvMapping(m gen.CsvMapping) csvimport.Mapping {
+	var headerCells []string
+	if m.HeaderCells != nil {
+		headerCells = *m.HeaderCells
+	}
 	return csvimport.Mapping{
-		Delimiter: m.Delimiter, HeaderLine: m.HeaderLine, Date: m.DateColumn,
+		Delimiter: m.Delimiter, HeaderLine: m.HeaderLine, HeaderCells: headerCells, Date: m.DateColumn,
 		DateFormat: csvimport.DateFormat(m.DateFormat), Description: m.DescriptionColumn,
 		DecimalSep: string(m.DecimalSeparator), Amount: m.AmountColumn, Debit: m.DebitColumn, Credit: m.CreditColumn,
 	}
 }
 
 func toCsvMapping(m csvimport.Mapping) gen.CsvMapping {
+	var headerCells *[]string
+	if m.HeaderCells != nil {
+		headerCells = &m.HeaderCells
+	}
 	return gen.CsvMapping{
-		Delimiter: m.Delimiter, HeaderLine: m.HeaderLine, DateColumn: m.Date,
+		Delimiter: m.Delimiter, HeaderLine: m.HeaderLine, HeaderCells: headerCells, DateColumn: m.Date,
 		DateFormat: gen.CsvMappingDateFormat(m.DateFormat), DescriptionColumn: m.Description,
 		DecimalSeparator: gen.CsvMappingDecimalSeparator(m.DecimalSep),
 		AmountColumn:     m.Amount, DebitColumn: m.Debit, CreditColumn: m.Credit,

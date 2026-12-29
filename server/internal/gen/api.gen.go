@@ -522,6 +522,11 @@ type CsvMapping struct {
 	Delimiter         string `json:"delimiter"`
 	DescriptionColumn int    `json:"descriptionColumn"`
 
+	// HeaderCells The cells of the header line, filled by the preview and left out without a header. Send them back
+	// unchanged with the import: the saved mapping is only reused for files with the same header. The
+	// preview ignores the ones it is sent.
+	HeaderCells *[]string `json:"headerCells,omitempty"`
+
 	// HeaderLine Line of the header, counted from 1; 0 when the file has none.
 	HeaderLine int `json:"headerLine"`
 }

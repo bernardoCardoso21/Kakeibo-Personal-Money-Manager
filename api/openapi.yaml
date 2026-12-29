@@ -1638,6 +1638,14 @@ components:
           type: integer
           minimum: 0
           description: Line of the header, counted from 1; 0 when the file has none.
+        headerCells:
+          type: array
+          maxItems: 100
+          items: { type: string }
+          description: |
+            The cells of the header line, filled by the preview and left out without a header. Send them back
+            unchanged with the import: the saved mapping is only reused for files with the same header. The
+            preview ignores the ones it is sent.
         dateColumn: { type: integer, minimum: 0 }
         dateFormat:
           type: string

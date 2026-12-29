@@ -40,6 +40,7 @@ const oldCategory = {
 const mapping: Schemas['CsvMapping'] = {
   delimiter: ';',
   headerLine: 1,
+  headerCells: ['Data', 'Descritivo', 'Valor', 'Saldo'],
   dateColumn: 0,
   dateFormat: 'dmy',
   descriptionColumn: 1,

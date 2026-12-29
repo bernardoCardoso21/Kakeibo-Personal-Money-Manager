@@ -1108,6 +1108,12 @@ export interface components {
             delimiter: string;
             /** @description Line of the header, counted from 1; 0 when the file has none. */
             headerLine: number;
+            /**
+             * @description The cells of the header line, filled by the preview and left out without a header. Send them back
+             *     unchanged with the import: the saved mapping is only reused for files with the same header. The
+             *     preview ignores the ones it is sent.
+             */
+            headerCells?: string[];
             dateColumn: number;
             /** @enum {string} */
             dateFormat: "dmy" | "mdy" | "ymd";
