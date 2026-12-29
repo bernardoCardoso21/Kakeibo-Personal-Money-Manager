@@ -136,7 +136,7 @@ Status legend: `⬜ Not started` · `🟡 In progress` · `✅ Done` · `⛔ Blo
 | 17 | CSV import & export | ✅ Done | 2026-12-29 | ADR-0017 |
 | 18 | Income stream trends | ✅ Done | 2026-12-29 | ADR-0018 |
 | 19 | Forecast | ✅ Done | 2026-12-29 | ADR-0019 |
-| 20 | Tax set-aside | 🟡 In progress | 2026-12-29 | |
+| 20 | Tax set-aside | ✅ Done | 2026-12-29 | ADR-0020 |
 | B1+ | Backlog phases (optional, §7) | ⏸ Deferred | — | |
 
 ---
@@ -1449,7 +1449,7 @@ Until Phase 13 the local `kakeibo` database is the only copy of the owner's real
 ---
 
 ### Phase 20 — Tax set-aside
-**Status:** 🟡 In progress
+**Status:** ✅ Done
 
 **Goal:** know how much income to keep for tax, and have free money reflect it.
 
@@ -1472,6 +1472,14 @@ Until Phase 13 the local `kakeibo` database is the only copy of the owner's real
 - Without a rate, the dashboard and its API response look as before.
 - Another user's data never counts, and every rate and date rule is enforced by the API and the database.
 - The page says the reserve is an estimate, not tax advice.
+
+**Session log**
+- 2026-12-29. Built tax settings on categories (migration 00008), `GET /tax-reserve`, and the reserve in free money. The dashboard shows it with a breakdown on demand, and the Goals page and category badges show it too. Demo data has two rates. Web only.
+- Decisions: the API carries one `tax` object per category. Future entries, archived categories and entries on archived sources count (§8, ADR-0020).
+- The browser review found a "-0,00 €" and, on a phone, broken category badges and a page widened by long category names. The final review found that the latency check ran without rates, that a category's income had no upper limit, and that "over-allocated" could blame goals for the reserve. All were fixed with tests.
+- Checked in Chromium with demo data, light and dark, at 1280 and 390 px. The review used the throwaway `kakeibo_tour` database instead of `kakeibo_demo`.
+- With 10k transactions the p95 is about 5 ms for `GET /tax-reserve` and 20 ms for `GET /dashboard`.
+- Follow-ups are in §9.
 
 ---
 
