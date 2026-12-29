@@ -47,6 +47,7 @@ func TestListAndSummaryLatency(t *testing.T) {
 		"/summary/income-trend?months=24",
 		"/dashboard",
 		"/forecast?months=12",
+		"/tax-reserve",
 	} {
 		durations := make([]time.Duration, 0, 100)
 		for range 100 {

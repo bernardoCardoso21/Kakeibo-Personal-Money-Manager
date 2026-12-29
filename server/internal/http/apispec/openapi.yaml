@@ -915,6 +915,19 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
 
+  /tax-reserve:
+    get:
+      tags: [Dashboard]
+      operationId: getTaxReserve
+      summary: Income kept for tax, and how it is worked out
+      responses:
+        '200':
+          description: An estimate from the rates set on income categories.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TaxReserve' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
   /dashboard:
     get:
       tags: [Dashboard]
@@ -2200,6 +2213,38 @@ components:
         percent: { type: number }
         status: { $ref: '#/components/schemas/BudgetStatus' }
 
+    TaxReserve:
+      type: object
+      required: [reserve, setAside, payments, categories]
+      properties:
+        reserve:
+          $ref: '#/components/schemas/Money'
+          description: setAside − payments, never below 0.
+        setAside: { $ref: '#/components/schemas/Money' }
+        payments:
+          $ref: '#/components/schemas/Money'
+          description: Expenses in tax payment categories since their dates.
+        categories:
+          type: array
+          description: Income categories with a tax rate, archived ones included.
+          items: { $ref: '#/components/schemas/TaxedCategory' }
+
+    TaxedCategory:
+      type: object
+      required: [categoryId, name, color, rateBps, from, income, setAside]
+      properties:
+        categoryId: { type: string, format: uuid }
+        name: { type: string }
+        color: { type: string }
+        rateBps: { type: integer, minimum: 1, maximum: 10000 }
+        from: { type: string, format: date }
+        income:
+          $ref: '#/components/schemas/Money'
+          description: Income in the category since `from`.
+        setAside:
+          $ref: '#/components/schemas/Money'
+          description: The rate applied to the income, rounded up to the cent.
+
     Dashboard:
       type: object
       required: [today, incomeBar, safeToSpendToday, netWorth, allocatedToGoals, freeMoney, monthBudget, upcomingRecurring]
@@ -2211,9 +2256,12 @@ components:
           $ref: '#/components/schemas/Money'
           description: Sum of balances of unarchived sources.
         allocatedToGoals: { $ref: '#/components/schemas/Money' }
+        taxReserve:
+          $ref: '#/components/schemas/Money'
+          description: The reserve of `/tax-reserve`. Absent when no category has a tax rate.
         freeMoney:
           $ref: '#/components/schemas/Money'
-          description: netWorth − allocatedToGoals; negative means over-allocated.
+          description: netWorth − allocatedToGoals − taxReserve; negative means over-allocated.
         monthBudget: { $ref: '#/components/schemas/MonthBudgetStatus' }
         upcomingRecurring:
           type: array

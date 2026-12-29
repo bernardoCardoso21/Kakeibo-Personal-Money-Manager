@@ -568,7 +568,7 @@ type Dashboard struct {
 	// AllocatedToGoals Example: {"amountCents":1234,"currency":"EUR"}
 	AllocatedToGoals Money `json:"allocatedToGoals"`
 
-	// FreeMoney netWorth − allocatedToGoals; negative means over-allocated.
+	// FreeMoney netWorth − allocatedToGoals − taxReserve; negative means over-allocated.
 	//
 	// Example: {"amountCents":1234,"currency":"EUR"}
 	FreeMoney   Money             `json:"freeMoney"`
@@ -581,8 +581,13 @@ type Dashboard struct {
 	NetWorth Money `json:"netWorth"`
 
 	// SafeToSpendToday Example: {"amountCents":1234,"currency":"EUR"}
-	SafeToSpendToday Money              `json:"safeToSpendToday"`
-	Today            openapi_types.Date `json:"today"`
+	SafeToSpendToday Money `json:"safeToSpendToday"`
+
+	// TaxReserve The reserve of `/tax-reserve`. Absent when no category has a tax rate.
+	//
+	// Example: {"amountCents":1234,"currency":"EUR"}
+	TaxReserve *Money             `json:"taxReserve,omitempty"`
+	Today      openapi_types.Date `json:"today"`
 
 	// UpcomingRecurring The next 7 days.
 	UpcomingRecurring []UpcomingOccurrence `json:"upcomingRecurring"`
@@ -1299,6 +1304,44 @@ type SourceUpdate struct {
 	OpeningBalance *Money `json:"openingBalance,omitempty"`
 }
 
+// TaxReserve defines model for TaxReserve.
+type TaxReserve struct {
+	// Categories Income categories with a tax rate, archived ones included.
+	Categories []TaxedCategory `json:"categories"`
+
+	// Payments Expenses in tax payment categories since their dates.
+	//
+	// Example: {"amountCents":1234,"currency":"EUR"}
+	Payments Money `json:"payments"`
+
+	// Reserve setAside − payments, never below 0.
+	//
+	// Example: {"amountCents":1234,"currency":"EUR"}
+	Reserve Money `json:"reserve"`
+
+	// SetAside Example: {"amountCents":1234,"currency":"EUR"}
+	SetAside Money `json:"setAside"`
+}
+
+// TaxedCategory defines model for TaxedCategory.
+type TaxedCategory struct {
+	CategoryId openapi_types.UUID `json:"categoryId"`
+	Color      string             `json:"color"`
+	From       openapi_types.Date `json:"from"`
+
+	// Income Income in the category since `from`.
+	//
+	// Example: {"amountCents":1234,"currency":"EUR"}
+	Income  Money  `json:"income"`
+	Name    string `json:"name"`
+	RateBps int    `json:"rateBps"`
+
+	// SetAside The rate applied to the income, rounded up to the cent.
+	//
+	// Example: {"amountCents":1234,"currency":"EUR"}
+	SetAside Money `json:"setAside"`
+}
+
 // TokenResponse defines model for TokenResponse.
 type TokenResponse struct {
 	AccessToken string `json:"accessToken"`
@@ -1780,6 +1823,9 @@ type ServerInterface interface {
 	// GetWeekSummary Totals and budget status for one ISO week
 	// (GET /summary/week/{week})
 	GetWeekSummary(w http.ResponseWriter, r *http.Request, week string)
+	// GetTaxReserve Income kept for tax, and how it is worked out
+	// (GET /tax-reserve)
+	GetTaxReserve(w http.ResponseWriter, r *http.Request)
 	// ListTransactions Search and page through transactions
 	// (GET /transactions)
 	ListTransactions(w http.ResponseWriter, r *http.Request, params ListTransactionsParams)
@@ -2103,6 +2149,12 @@ func (_ Unimplemented) GetMonthSummary(w http.ResponseWriter, r *http.Request, m
 // GetWeekSummary Totals and budget status for one ISO week
 // (GET /summary/week/{week})
 func (_ Unimplemented) GetWeekSummary(w http.ResponseWriter, r *http.Request, week string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetTaxReserve Income kept for tax, and how it is worked out
+// (GET /tax-reserve)
+func (_ Unimplemented) GetTaxReserve(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -3420,6 +3472,20 @@ func (siw *ServerInterfaceWrapper) GetWeekSummary(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// GetTaxReserve operation middleware
+func (siw *ServerInterfaceWrapper) GetTaxReserve(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetTaxReserve(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListTransactions operation middleware
 func (siw *ServerInterfaceWrapper) ListTransactions(w http.ResponseWriter, r *http.Request) {
 
@@ -4033,6 +4099,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/forecast", wrapper.GetForecast)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/tax-reserve", wrapper.GetTaxReserve)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/dashboard", wrapper.GetDashboard)
@@ -7091,6 +7160,43 @@ func (response GetWeekSummary401ApplicationProblemPlusJSONResponse) VisitGetWeek
 	return err
 }
 
+type GetTaxReserveRequestObject struct {
+}
+
+type GetTaxReserveResponseObject interface {
+	VisitGetTaxReserveResponse(w http.ResponseWriter) error
+}
+
+type GetTaxReserve200JSONResponse TaxReserve
+
+func (response GetTaxReserve200JSONResponse) VisitGetTaxReserveResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTaxReserve401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetTaxReserve401ApplicationProblemPlusJSONResponse) VisitGetTaxReserveResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListTransactionsRequestObject struct {
 	Params ListTransactionsParams
 }
@@ -7746,6 +7852,9 @@ type StrictServerInterface interface {
 	// GetWeekSummary Totals and budget status for one ISO week
 	// (GET /summary/week/{week})
 	GetWeekSummary(ctx context.Context, request GetWeekSummaryRequestObject) (GetWeekSummaryResponseObject, error)
+	// GetTaxReserve Income kept for tax, and how it is worked out
+	// (GET /tax-reserve)
+	GetTaxReserve(ctx context.Context, request GetTaxReserveRequestObject) (GetTaxReserveResponseObject, error)
 	// ListTransactions Search and page through transactions
 	// (GET /transactions)
 	ListTransactions(ctx context.Context, request ListTransactionsRequestObject) (ListTransactionsResponseObject, error)
@@ -9220,6 +9329,30 @@ func (sh *strictHandler) GetWeekSummary(w http.ResponseWriter, r *http.Request, 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetWeekSummaryResponseObject); ok {
 		if err := validResponse.VisitGetWeekSummaryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetTaxReserve operation middleware
+func (sh *strictHandler) GetTaxReserve(w http.ResponseWriter, r *http.Request) {
+	var request GetTaxReserveRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetTaxReserve(ctx, request.(GetTaxReserveRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetTaxReserve")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetTaxReserveResponseObject); ok {
+		if err := validResponse.VisitGetTaxReserveResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

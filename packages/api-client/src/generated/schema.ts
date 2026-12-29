@@ -577,6 +577,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tax-reserve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Income kept for tax, and how it is worked out */
+        get: operations["getTaxReserve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/dashboard": {
         parameters: {
             query?: never;
@@ -1525,6 +1542,28 @@ export interface components {
             percent: number;
             status: components["schemas"]["BudgetStatus"];
         };
+        TaxReserve: {
+            /** @description setAside − payments, never below 0. */
+            reserve: components["schemas"]["Money"];
+            setAside: components["schemas"]["Money"];
+            /** @description Expenses in tax payment categories since their dates. */
+            payments: components["schemas"]["Money"];
+            /** @description Income categories with a tax rate, archived ones included. */
+            categories: components["schemas"]["TaxedCategory"][];
+        };
+        TaxedCategory: {
+            /** Format: uuid */
+            categoryId: string;
+            name: string;
+            color: string;
+            rateBps: number;
+            /** Format: date */
+            from: string;
+            /** @description Income in the category since `from`. */
+            income: components["schemas"]["Money"];
+            /** @description The rate applied to the income, rounded up to the cent. */
+            setAside: components["schemas"]["Money"];
+        };
         Dashboard: {
             /** Format: date */
             today: string;
@@ -1533,7 +1572,9 @@ export interface components {
             /** @description Sum of balances of unarchived sources. */
             netWorth: components["schemas"]["Money"];
             allocatedToGoals: components["schemas"]["Money"];
-            /** @description netWorth − allocatedToGoals; negative means over-allocated. */
+            /** @description The reserve of `/tax-reserve`. Absent when no category has a tax rate. */
+            taxReserve?: components["schemas"]["Money"];
+            /** @description netWorth − allocatedToGoals − taxReserve; negative means over-allocated. */
             freeMoney: components["schemas"]["Money"];
             monthBudget: components["schemas"]["MonthBudgetStatus"];
             /** @description The next 7 days. */
@@ -2874,6 +2915,27 @@ export interface operations {
                 };
             };
             400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getTaxReserve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description An estimate from the rates set on income categories. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxReserve"];
+                };
+            };
             401: components["responses"]["Unauthorized"];
         };
     };
