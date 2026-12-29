@@ -332,3 +332,27 @@ func TestParseKeepsQuotedDelimitersAndLineBreaksApart(t *testing.T) {
 		t.Errorf("rows = %+v", rows)
 	}
 }
+
+func TestParseOtherCurrencies(t *testing.T) {
+	const notEuros = "the amount is not in euros"
+	for name, tc := range map[string]struct{ header, cell, want string }{
+		"USD":            {"Moeda", "USD", notEuros},
+		"JPY":            {"currency", "JPY", notEuros},
+		"padded":         {" DIVISA ", " GBP ", notEuros},
+		"EUR":            {"Moeda", "EUR", ""},
+		"lower-case":     {"Currency", " eur ", ""},
+		"euro sign":      {"Divisa", "€", ""},
+		"empty":          {"Moeda", " ", ""},
+		"another column": {"Pais", "USD", ""},
+		"part of a name": {"Moeda original", "USD", ""},
+	} {
+		text := "Data;Descritivo;Valor;" + tc.header + "\n23-12-2026;a;-500;" + tc.cell + "\n22-12-2026;b;-1,00;EUR\n21-12-2026;c;-1,00\n"
+		rows := parse(t, text, signed()).Rows
+		if rows[0].Err != tc.want || rows[0].Line != 2 || rows[1].Err != "" || rows[2].Err != "" {
+			t.Errorf("%s: rows = %+v, want error %q on the first", name, rows, tc.want)
+		}
+	}
+	if r := parse(t, "Data;Descritivo;Valor\n23-12-2026;USD;-5,00\n", signed()).Rows[0]; r.Err != "" {
+		t.Errorf("without a currency column: %+v", r)
+	}
+}

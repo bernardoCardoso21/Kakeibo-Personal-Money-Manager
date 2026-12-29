@@ -828,3 +828,22 @@ func TestDeleteSourceWithUndoneImport(t *testing.T) {
 	}
 	e.txWantBalances(cash.ID, int64(-100))
 }
+
+func TestImportOtherCurrency(t *testing.T) {
+	t.Parallel()
+	e := newSrcEnvDefault(t)
+	bank := e.create("Bank 1", "bank", nil)
+	csv := "Data;Descritivo;Valor;Moeda\n10-12-2026;NYC;-20,00;USD\n11-12-2026;CAFE;-1,00;EUR\n"
+	p := e.impPreview(bank.ID, csv)
+	impWantStatuses(t, p, "error", "new")
+	if p.Rows[0].Error != "the amount is not in euros" {
+		t.Fatalf("error = %q", p.Rows[0].Error)
+	}
+	body := impPreviewBody(bank.ID, csv)
+	body["mapping"] = p.Mapping
+	impWantStatuses(t, decodeInto[impPreview](t, e.a("POST", "/imports/preview", body), 200), "error", "new")
+	create := impCreateBody(bank.ID, impRows(p))
+	create["mapping"] = p.Mapping
+	wantStatus(t, e.a("POST", "/imports", create), 201)
+	impWantStatuses(t, e.impPreview(bank.ID, csv), "error", "imported")
+}
