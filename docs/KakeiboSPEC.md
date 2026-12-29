@@ -1399,7 +1399,22 @@ Until Phase 13 the local `kakeibo` database is the only copy of the owner's real
 
 **Goal:** see committed and projected money for the coming months, always shown apart.
 
-**Design:** `docs/superpowers/specs/2026-12-29-import-trends-forecast-tax-design.md` (section "Phase 19"). The plan, tasks and acceptance criteria are written when the phase starts.
+**Design:** `docs/superpowers/specs/2026-12-29-import-trends-forecast-tax-design.md` (section "Phase 19") · **Plan:** `docs/superpowers/plans/2026-12-29-forecast.md`
+
+**Tasks**
+- [ ] Forecast maths in `domain/forecast`.
+- [ ] `GET /forecast`.
+- [ ] Shared hook.
+- [ ] Forecast page with chart, table and committed items.
+- [ ] E2E and a browser review.
+- [ ] ADR-0019.
+
+**Acceptance criteria**
+- The page shows the rest of this month and the next 3, 6 or 12 months, with committed and projected figures in separate, labelled columns and lines.
+- No entry counts twice: future-dated, posted by a rule, or already entered this month.
+- Paused and held rules, transfers, adjustments and other users' data never count.
+- Without a complete month there is no projection, and the page says why.
+- Every figure in the chart can also be read as text.
 
 ---
 
