@@ -77,6 +77,7 @@ func Parse(text string, m Mapping) (Table, error) {
 	if len(records) > MaxRows {
 		return Table{}, ErrTooManyRows
 	}
+	currency := currencyColumns(header)
 	t := Table{Columns: columnNames(header, records), Rows: make([]Row, len(records))}
 	for i, r := range records {
 		if i < sampleRows {
@@ -84,6 +85,9 @@ func Parse(text string, m Mapping) (Table, error) {
 		}
 		t.Rows[i] = m.row(r.fields)
 		t.Rows[i].Line = r.line + skipped
+		if t.Rows[i].Err == "" && !inEuros(r.fields, currency) {
+			t.Rows[i].Err = "the amount is not in euros"
+		}
 	}
 	return t, nil
 }
@@ -205,6 +209,27 @@ func columnNames(header []string, records []record) []string {
 		}
 	}
 	return names
+}
+
+func currencyColumns(header []string) []int {
+	var columns []int
+	for i, name := range header {
+		switch strings.ToLower(strings.TrimSpace(name)) {
+		case "moeda", "currency", "divisa":
+			columns = append(columns, i)
+		}
+	}
+	return columns
+}
+
+func inEuros(fields []string, currency []int) bool {
+	return !slices.ContainsFunc(currency, func(column int) bool {
+		if column >= len(fields) {
+			return false
+		}
+		c := strings.TrimSpace(fields[column])
+		return c != "" && c != "€" && !strings.EqualFold(c, "EUR")
+	})
 }
 
 func (m Mapping) row(fields []string) Row {
