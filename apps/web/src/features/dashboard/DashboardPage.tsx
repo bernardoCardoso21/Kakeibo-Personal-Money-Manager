@@ -240,7 +240,7 @@ export function DashboardPage() {
       ) : !d ? (
         <p className="text-sm text-muted-foreground">Loading…</p>
       ) : (
-        <div className="grid gap-4">
+        <div className="grid grid-cols-1 gap-4">
           <Card>
             <CardHeader>
               <CardTitle>Income this month</CardTitle>
@@ -286,7 +286,7 @@ export function DashboardPage() {
             </Card>
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
             <MonthBudget budget={d.monthBudget} />
             <Upcoming items={d.upcomingRecurring} />
             <Recent />

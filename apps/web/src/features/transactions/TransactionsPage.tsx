@@ -270,7 +270,7 @@ export function TransactionsPage() {
         </EmptyState>
       ) : null}
 
-      <div className="grid gap-6">
+      <div className="grid grid-cols-1 gap-6">
         {groups.map(([date, txs], index) => (
           <section key={date} aria-label={dayHeading(date, today)}>
             <div className="mb-2 flex items-baseline justify-between gap-2 px-1 text-sm text-muted-foreground">
