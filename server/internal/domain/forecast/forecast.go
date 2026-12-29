@@ -10,8 +10,9 @@ import (
 )
 
 const (
-	averaged = 3
-	maxCents = 1_000_000_000_000_000_000
+	// AveragedMonths is how many complete months the averages look back on.
+	AveragedMonths = 3
+	maxCents       = 1_000_000_000_000_000_000
 )
 
 // ErrTooLarge stops a balance that would pass 10^18 cents, far below where int64 wraps.
@@ -81,7 +82,7 @@ func average(in Input) (Flow, int) {
 	}
 	var total Flow
 	n := int64(0)
-	for m := in.Current.Prev(); n < averaged && !m.Before(start); m = m.Prev() {
+	for m := in.Current.Prev(); n < AveragedMonths && !m.Before(start); m = m.Prev() {
 		total.IncomeCents += in.Manual[m].IncomeCents
 		total.ExpenseCents += in.Manual[m].ExpenseCents
 		n++
