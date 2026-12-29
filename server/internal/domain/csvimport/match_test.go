@@ -28,6 +28,11 @@ func TestKeys(t *testing.T) {
 		t.Fatalf("key %q is not a lower-case hex SHA-256", base)
 	}
 
+	// Stored keys must keep matching, so the hashed format cannot change.
+	if want := "d7048d9057dd9635eff7523fb43fa9dac775a54a4c99ab4564557f7327036475"; base != want {
+		t.Errorf("key %q, want %q", base, want)
+	}
+
 	file := []csvimport.Row{coffee, row(11, -900, "Lunch"), coffee}
 	first := keys(file...)
 	if again := keys(file...); !slices.Equal(first, again) {
@@ -94,7 +99,9 @@ func TestMatchDuplicates(t *testing.T) {
 		{"each existing used once", rows(coffee, coffee), nil, []csvimport.Existing{existing(a, 10, -150), existing(b, 11, -150)}, map[int]uuid.UUID{0: a, 1: b}},
 		{"nearest date", rows(coffee), nil, []csvimport.Existing{existing(a, 12, -150), existing(b, 9, -150)}, map[int]uuid.UUID{0: b}},
 		{"equally near takes the first", rows(coffee), nil, []csvimport.Existing{existing(b, 11, -150), existing(a, 9, -150)}, map[int]uuid.UUID{0: b}},
-		{"rows match in file order", rows(row(12, -150, "Coffee"), coffee), nil, []csvimport.Existing{existing(a, 10, -150)}, map[int]uuid.UUID{0: a}},
+		{"an exact date beats an earlier row", rows(coffee, row(11, -150, "Coffee"), row(12, -150, "Coffee"), row(13, -150, "Coffee")), nil, []csvimport.Existing{existing(a, 13, -150)}, map[int]uuid.UUID{3: a}},
+		{"a nearer later row beats an earlier one", rows(row(12, -150, "Coffee"), row(11, -150, "Coffee")), nil, []csvimport.Existing{existing(a, 10, -150)}, map[int]uuid.UUID{1: a}},
+		{"equally near rows match in file order", rows(row(11, -150, "Coffee"), row(9, -150, "Coffee")), nil, []csvimport.Existing{existing(a, 10, -150)}, map[int]uuid.UUID{0: a}},
 		{"skipped row", rows(coffee, coffee), func(i int) bool { return i == 0 }, []csvimport.Existing{existing(a, 10, -150)}, map[int]uuid.UUID{1: a}},
 		{"error row", rows(failed, coffee), nil, []csvimport.Existing{existing(a, 10, -150)}, map[int]uuid.UUID{1: a}},
 	}
