@@ -16,7 +16,7 @@ Every transaction was typed by hand. Banks export CSV files, but each bank uses 
 - Transactions on or above the header line are shown as errors, so a wrong header line can't hide them.
 - A row whose currency column (`Moeda`, `Currency` or `Divisa`) holds anything but euros is an error.
 - The browser decodes the file (UTF-16 by its byte order mark, then UTF-8, then Windows-1252) and sends text.
-- The file is read strictly first. If its quotes are malformed, or a field holds both a line break and the delimiter, it is split line by line, so stray quotes can't swallow or merge rows. Kakeibo's own export is exempt, because its notes may hold both.
+- The file is read strictly first. If its quotes are malformed, or a quoted field holds what looks like another row after a line break, it is split line by line, so stray quotes can't swallow or merge rows. Kakeibo's own export is exempt, because its notes may hold anything.
 
 ### Preview, then commit
 
@@ -55,7 +55,7 @@ Every transaction was typed by hand. Banks export CSV files, but each bank uses 
 ## Consequences
 
 - An imported transaction that was deleted can be imported again.
-- In a file that is read line by line, a description spanning several lines gives error rows, or is cut at its first line.
+- In a file that is read line by line, a description spanning several lines gives error rows, or is cut at its first line, where a number in the text could be read as the amount.
 - Line breaks and repeated spaces in a note become single spaces when an exported file is imported.
 - Older history changes a source's balance, so the last step offers to reconcile it.
 - Mobile can't import or export yet.
