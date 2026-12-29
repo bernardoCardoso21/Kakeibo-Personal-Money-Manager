@@ -1,0 +1,224 @@
+package csvimport_test
+
+import (
+	"errors"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/BernardoCardoso/kakeibo/server/internal/domain/csvimport"
+)
+
+func ptr[T any](v T) *T { return &v }
+
+func signed() csvimport.Mapping {
+	return csvimport.Mapping{
+		Delimiter: ";", HeaderLine: 1, Date: 0, DateFormat: csvimport.DMY,
+		Description: 1, DecimalSep: ",", Amount: ptr(2),
+	}
+}
+
+func pair() csvimport.Mapping {
+	m := signed()
+	m.Amount, m.Debit, m.Credit = nil, ptr(2), ptr(3)
+	return m
+}
+
+func parse(t *testing.T, text string, m csvimport.Mapping) csvimport.Table {
+	t.Helper()
+	table, err := csvimport.Parse(text, m)
+	if err != nil {
+		t.Fatalf("Parse(%q): %v", text, err)
+	}
+	return table
+}
+
+func TestParseAmount(t *testing.T) {
+	ok := []struct {
+		in, sep string
+		want    int64
+	}{
+		{"-34,20", ",", -3420},
+		{"1.234,56", ",", 123456},
+		{"1.234", ",", 123400},
+		{"1,234.5", ".", 123450},
+		{"1 234,56 €", ",", 123456},
+		{"1\u00a0234,56\u00a0€", ",", 123456},
+		{"EUR 12,00", ",", 1200},
+		{"\u22125,00", ",", -500},
+		{"5,00-", ",", -500},
+		{"12,500", ",", 1250},
+		{"+7,05", ",", 705},
+		{"10000000000000,00", ",", 1_000_000_000_000_000},
+	}
+	for _, tc := range ok {
+		got, err := csvimport.ParseAmount(tc.in, tc.sep)
+		if err != nil || got != tc.want {
+			t.Errorf("ParseAmount(%q, %q) = %d, %v; want %d", tc.in, tc.sep, got, err, tc.want)
+		}
+	}
+	bad := []string{
+		"12,345", "1,2,3", "abc", "", "10000000000000,01", "99999999999999999999",
+		"1.5", "1.23,00", "-5,00-", "--5", "€", "1e3",
+	}
+	for _, in := range bad {
+		if got, err := csvimport.ParseAmount(in, ","); err == nil {
+			t.Errorf("ParseAmount(%q) = %d, want an error", in, got)
+		}
+	}
+}
+
+func TestParseSignedColumn(t *testing.T) {
+	text := "Data;Descritivo;Valor\n" +
+		"23-12-2026;a;-34,20\n" +
+		"23/12/2026;b;10,00\n" +
+		"23.12.26;c;1,00\n" +
+		"23-12-2026 10:15;d;1,00\n" +
+		"31-02-2026;e;1,00\n" +
+		"23-12/2026;f;1,00\n"
+	table := parse(t, text, signed())
+	if want := []string{"Data", "Descritivo", "Valor"}; !slices.Equal(table.Columns, want) {
+		t.Errorf("Columns = %q, want %q", table.Columns, want)
+	}
+	if len(table.Rows) != 6 || len(table.Sample) != 5 {
+		t.Fatalf("got %d rows and %d sample rows, want 6 and 5", len(table.Rows), len(table.Sample))
+	}
+	want := time.Date(2026, 12, 23, 0, 0, 0, 0, time.UTC)
+	for _, r := range table.Rows[:4] {
+		if r.Err != "" || !r.Date.Equal(want) {
+			t.Errorf("line %d: date = %v, err = %q; want %v", r.Line, r.Date, r.Err, want)
+		}
+	}
+	if r := table.Rows[0]; r.Cents != -3420 || r.Line != 2 || r.Description != "a" {
+		t.Errorf("first row = %+v", r)
+	}
+	for _, r := range table.Rows[4:] {
+		if r.Err == "" {
+			t.Errorf("line %d: want an error row, got %+v", r.Line, r)
+		}
+	}
+}
+
+func TestParseDateFormats(t *testing.T) {
+	want := time.Date(2026, 3, 4, 0, 0, 0, 0, time.UTC)
+	for format, in := range map[csvimport.DateFormat]string{
+		csvimport.DMY: "4/3/2026", csvimport.MDY: "3/4/2026", csvimport.YMD: "2026-03-04T09:00:00",
+	} {
+		m := signed()
+		m.HeaderLine, m.DateFormat = 0, format
+		r := parse(t, in+";x;1,00", m).Rows[0]
+		if r.Err != "" || !r.Date.Equal(want) {
+			t.Errorf("%s %q: date = %v, err = %q", format, in, r.Date, r.Err)
+		}
+	}
+}
+
+func TestParseDebitCredit(t *testing.T) {
+	text := "Data;Descritivo;Debito;Credito\n" +
+		"23-12-2026;a;10,00;\n" +
+		"23-12-2026;b;-10,00;\n" +
+		"23-12-2026;c;;10,00\n" +
+		"23-12-2026;d;10,00;10,00\n" +
+		"23-12-2026;e;;\n"
+	rows := parse(t, text, pair()).Rows
+	for i, want := range []int64{-1000, -1000, 1000} {
+		if rows[i].Err != "" || rows[i].Cents != want {
+			t.Errorf("line %d: cents = %d, err = %q; want %d", rows[i].Line, rows[i].Cents, rows[i].Err, want)
+		}
+	}
+	for _, r := range rows[3:] {
+		if r.Err == "" {
+			t.Errorf("line %d: want an error row, got %+v", r.Line, r)
+		}
+	}
+}
+
+func TestParseBadRowsKeepTheirLine(t *testing.T) {
+	text := "Data;Descritivo;Valor\n" +
+		"23-12-2026;\"two\nlines\";1,00\n" +
+		"23-12-2026;zero;0,00\n" +
+		"23-12-2026;short\n"
+	rows := parse(t, text, signed()).Rows
+	if len(rows) != 3 {
+		t.Fatalf("got %d rows, want 3", len(rows))
+	}
+	if rows[0].Description != "two lines" || rows[0].Line != 2 {
+		t.Errorf("first row = %+v", rows[0])
+	}
+	for i, line := range []int{4, 5} {
+		if r := rows[i+1]; r.Err == "" || r.Line != line {
+			t.Errorf("row %d = %+v, want an error on line %d", i+1, r, line)
+		}
+	}
+}
+
+func TestParsePreambleAndBlankLines(t *testing.T) {
+	text := "Conta \"à ordem\nNIB;123\n\nData;Descritivo;Valor\r\n\r\n23-12-2026;\"a;b\";1,00\r\n;;\r\n"
+	m := signed()
+	m.HeaderLine = 4
+	table := parse(t, text, m)
+	if len(table.Rows) != 1 || table.Rows[0].Line != 6 || table.Rows[0].Description != "a;b" {
+		t.Errorf("rows = %+v", table.Rows)
+	}
+	if table.Columns[0] != "Data" {
+		t.Errorf("Columns = %q", table.Columns)
+	}
+}
+
+func TestParseWithoutHeader(t *testing.T) {
+	m := signed()
+	m.HeaderLine = 0
+	table := parse(t, "\ufeff23-12-2026;a;1,00\n23-12-2026;b;2,00;extra", m)
+	if want := []string{"Column 1", "Column 2", "Column 3", "Column 4"}; !slices.Equal(table.Columns, want) {
+		t.Errorf("Columns = %q, want %q", table.Columns, want)
+	}
+	if r := table.Rows[0]; r.Err != "" || r.Line != 1 {
+		t.Errorf("first row = %+v", r)
+	}
+}
+
+func TestParseCleansDescriptions(t *testing.T) {
+	long := strings.Repeat("é", 501)
+	cases := map[string]string{
+		"  MB   WAY \t Ana ": "MB WAY Ana",
+		"a\x00b\x07c":        "abc",
+		"'=SUM":              "=SUM",
+		"'+351":              "+351",
+		"'-x":                "-x",
+		"'@x":                "@x",
+		"'\tx":               "x",
+		"'quoted'":           "'quoted'",
+		long:                 long[:1000],
+	}
+	for in, want := range cases {
+		m := signed()
+		m.HeaderLine = 0
+		got := parse(t, "23-12-2026;\""+in+"\";1,00", m).Rows[0].Description
+		if got != want {
+			t.Errorf("description of %q = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestParseLimits(t *testing.T) {
+	header := "Data;Descritivo;Valor\n"
+	row := "23-12-2026;a;1,00\n"
+	if got := len(parse(t, header+strings.Repeat(row, csvimport.MaxRows), signed()).Rows); got != csvimport.MaxRows {
+		t.Errorf("got %d rows, want %d", got, csvimport.MaxRows)
+	}
+	cases := []struct {
+		name, text string
+		want       error
+	}{
+		{"too many rows", header + strings.Repeat(row, csvimport.MaxRows+1), csvimport.ErrTooManyRows},
+		{"too large", strings.Repeat("a", csvimport.MaxBytes+1), csvimport.ErrTooLarge},
+		{"header only", header, csvimport.ErrEmpty},
+		{"empty", "", csvimport.ErrEmpty},
+	}
+	for _, tc := range cases {
+		if _, err := csvimport.Parse(tc.text, signed()); !errors.Is(err, tc.want) {
+			t.Errorf("%s: error = %v, want %v", tc.name, err, tc.want)
+		}
+	}
+}
