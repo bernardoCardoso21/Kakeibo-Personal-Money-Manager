@@ -134,7 +134,7 @@ Status legend: `⬜ Not started` · `🟡 In progress` · `✅ Done` · `⛔ Blo
 | 15 | Showcase & easy install | ✅ Done | 2026-12-28 | ADR-0015; taken ahead of 13 and 14 (§8) |
 | 16 | Named budgets | ✅ Done | 2026-12-28 | ADR-0016 |
 | 17 | CSV import & export | ✅ Done | 2026-12-29 | ADR-0017 |
-| 18 | Income stream trends | ⬜ Not started | — | |
+| 18 | Income stream trends | 🟡 In progress | 2026-12-29 | |
 | 19 | Forecast | ⬜ Not started | — | |
 | 20 | Tax set-aside | ⬜ Not started | — | |
 | B1+ | Backlog phases (optional, §7) | ⏸ Deferred | — | |
@@ -1356,7 +1356,7 @@ Until Phase 13 the local `kakeibo` database is the only copy of the owner's real
 ---
 
 ### Phase 18 — Income stream trends
-**Status:** ⬜ Not started
+**Status:** 🟡 In progress
 
 **Goal:** see each income category per month and whether it is growing.
 
