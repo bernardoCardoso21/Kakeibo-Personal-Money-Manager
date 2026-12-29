@@ -339,6 +339,15 @@ Named budgets with their own period and categories are in §4.7. They don't chan
 - **Monthly average** = income in the window's complete months ÷ their number, rounded half up to the cent. Absent with no complete month.
 - **Change** = the last 3 complete months of the window against the 3 before them, in percent. Absent with fewer than 6 complete months or when the earlier 3 have no income.
 
+### 4.10 Forecast
+- **Window:** the rest of the current month, then 1 to 12 full months (6 by default).
+- **Committed:** occurrences of active rules that aren't posted yet, plus income and expenses dated after today. An overdue occurrence counts in the current month. Paused rules, rules held by an archived source or category, and entries on an archived source don't count.
+- **Projected:** the average monthly income and expense over the last 3 complete months, rounded half up, without transactions posted by a rule (those with an `occurrence_date`).
+  - With less history, it uses the complete months since the first income or expense entered outside a rule. That entry's month counts only if it is dated the 1st. With none, there is no projection.
+  - In each month, amounts already entered outside a rule are subtracted, to a minimum of 0.
+- **Balance:** opens with net worth without entries dated after today, then adds committed and projected income and subtracts committed and projected expenses. A second balance uses committed amounts only.
+- Transfers and adjustments never count as income or expense.
+
 ---
 
 ## 5. Architecture & technology
@@ -442,6 +451,7 @@ GET    /summary/day/{yyyy-mm-dd}
 GET    /summary/week/{yyyy-Www}
 GET    /summary/month/{yyyy-mm}     # totals, by-category, by-day series, budget status
 GET    /summary/income-trend?end&months   # income per category and month, average, change
+GET    /forecast?months             # committed and projected balances per month
 GET    /dashboard                   # income bar, safe-to-spend, net worth, allocated/free, upcoming recurring
 
 GET    /recurring             POST /recurring
@@ -1506,6 +1516,7 @@ Each one is a single-session phase. Add it to the tracker when you pick it up.
 | 2026-12-29 | New Phases 17 to 20 (CSV import and export, income trends, forecast, tax set-aside), ahead of the deferred phases | Owner's choice after comparing with MyCFO: the gaps worth closing in a self-hosted app | — |
 | 2026-12-29 | CSV imports use a column mapping remembered per source, flag possible duplicates instead of skipping them, never add income to the budget unasked, and can be undone as a whole | Owner approved the design; works for any bank and keeps the budget and history predictable | ADR-0017 |
 | 2026-12-29 | Income trends: the monthly average counts complete months only, and the chart uses its own colours instead of the category colours | Owner's choice: an unfinished month shouldn't lower the average, and similar category colours blur together in a stack | ADR-0018 |
+| 2026-12-29 | Forecast: the month of the first entry counts in the average only when that entry is dated the 1st; "first entry" means the first income or expense outside a rule | Owner's choice for the part month: accuracy over an earlier projection. Backfilled rule history would otherwise read as months without spending | ADR-0019 |
 
 ---
 
@@ -1578,6 +1589,7 @@ Each one is a single-session phase. Add it to the tracker when you pick it up.
 - [ ] Phase 16: named budgets on mobile.
 - [ ] Phase 16: a named budget deleted in another tab disappears about 1.4 s after paging it, and keyboard focus is lost.
 - [ ] `localToday` is repeated in five services; share it when one of them next changes.
+- [ ] Phase 19: forecast on mobile.
 - [ ] Phase 18: income trends on mobile.
 - [ ] Phase 18: averages read low and changes high in the first year, because months before the first income count as 0. Consider counting from the first transaction, as the forecast will (Phase 19).
 - [ ] Phase 17: import and export on mobile.

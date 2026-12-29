@@ -18,6 +18,7 @@ _All the data in these images is fake._
 - **Bills and salary post themselves.** Set up a recurring payment once and see what is coming next.
 - **Reports by day, week and month.** Where your money went, by category and against your budget.
 - **Income by stream.** See each source of income month by month, and whether it is growing.
+- **Forecast.** See where your balance is heading in the coming months, with what is already committed kept apart from estimates.
 - **Savings goals.** Set money aside and see how much you need each month to get there in time.
 
 | Reports                                                                                                | Transactions                                                                            |
