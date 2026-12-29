@@ -5,6 +5,7 @@ import (
 	"errors"
 	"math"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/google/uuid"
@@ -13,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/BernardoCardoso/kakeibo/server/internal/domain/tax"
 	"github.com/BernardoCardoso/kakeibo/server/internal/store/db"
 )
 
@@ -29,6 +31,28 @@ type CategoryFields struct {
 	Color     *string
 	Icon      *string
 	SortOrder *int
+	SetTax    bool // on update, replaces the tax settings; a nil Tax clears them
+	Tax       *CategoryTax
+}
+
+// CategoryTax is a rate on an income category; on an expense category it marks tax payments and has no rate.
+type CategoryTax struct {
+	RateBps *int
+	From    time.Time
+}
+
+func (t *CategoryTax) validate(kind string) error {
+	switch {
+	case t.From.IsZero():
+		return &ValidationError{"tax.from", "is required"}
+	case kind == "expense" && t.RateBps != nil:
+		return &ValidationError{"tax.rateBps", "applies to income categories only"}
+	case kind == "income" && t.RateBps == nil:
+		return &ValidationError{"tax.rateBps", "is required for income categories"}
+	case t.RateBps != nil && (*t.RateBps < 1 || *t.RateBps > tax.MaxRateBps):
+		return &ValidationError{"tax.rateBps", "must be 1 to 10000"}
+	}
+	return validYear("tax.from", t.From)
 }
 
 func (f *CategoryFields) validate() error {
@@ -73,23 +97,43 @@ func (s *Categories) Create(ctx context.Context, userID uuid.UUID, f CategoryFie
 	if err := f.validate(); err != nil {
 		return db.Category{}, err
 	}
-	c, err := db.New(s.pool).CreateCategory(ctx, db.CreateCategoryParams{
+	p := db.CreateCategoryParams{
 		UserID: userID, Name: *f.Name, Kind: *f.Kind, Color: text(f.Color), Icon: text(f.Icon), SortOrder: int4(f.SortOrder),
-	})
+	}
+	if f.Tax != nil {
+		if err := f.Tax.validate(*f.Kind); err != nil {
+			return db.Category{}, err
+		}
+		p.TaxRateBps, p.TaxPayments, p.TaxFrom = int4(f.Tax.RateBps), *f.Kind == "expense", pgDate(f.Tax.From)
+	}
+	c, err := db.New(s.pool).CreateCategory(ctx, p)
 	return c, categoryError(err)
 }
 
 func (s *Categories) Update(ctx context.Context, userID, id uuid.UUID, f CategoryFields) (db.Category, error) {
-	if f.Name == nil && f.Color == nil && f.Icon == nil && f.SortOrder == nil {
+	if f.Name == nil && f.Color == nil && f.Icon == nil && f.SortOrder == nil && !f.SetTax {
 		return db.Category{}, &ValidationError{"body", "must set at least one field"}
 	}
 	if err := f.validate(); err != nil {
 		return db.Category{}, err
 	}
-	c, err := db.New(s.pool).UpdateCategory(ctx, db.UpdateCategoryParams{
+	q := db.New(s.pool)
+	p := db.UpdateCategoryParams{
 		Name: text(f.Name), Color: text(f.Color), Icon: text(f.Icon), SortOrder: int4(f.SortOrder),
-		UserID: userID, ID: id,
-	})
+		SetTax: f.SetTax, UserID: userID, ID: id,
+	}
+	if f.Tax != nil {
+		// A category's kind never changes, so reading it outside the update is safe.
+		current, err := q.GetCategory(ctx, db.GetCategoryParams{UserID: userID, ID: id})
+		if err != nil {
+			return db.Category{}, categoryError(err)
+		}
+		if err := f.Tax.validate(current.Kind); err != nil {
+			return db.Category{}, err
+		}
+		p.TaxRateBps, p.TaxPayments, p.TaxFrom = int4(f.Tax.RateBps), current.Kind == "expense", pgDate(f.Tax.From)
+	}
+	c, err := q.UpdateCategory(ctx, p)
 	return c, categoryError(err)
 }
 

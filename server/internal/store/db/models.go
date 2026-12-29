@@ -10,17 +10,20 @@ import (
 )
 
 type Category struct {
-	ID         uuid.UUID
-	UserID     uuid.UUID
-	Name       string
-	Kind       string
-	Color      string
-	Icon       string
-	IsSystem   bool
-	ArchivedAt pgtype.Timestamptz
-	SortOrder  int32
-	CreatedAt  pgtype.Timestamptz
-	UpdatedAt  pgtype.Timestamptz
+	ID          uuid.UUID
+	UserID      uuid.UUID
+	Name        string
+	Kind        string
+	Color       string
+	Icon        string
+	IsSystem    bool
+	ArchivedAt  pgtype.Timestamptz
+	SortOrder   int32
+	CreatedAt   pgtype.Timestamptz
+	UpdatedAt   pgtype.Timestamptz
+	TaxRateBps  pgtype.Int4
+	TaxPayments bool
+	TaxFrom     pgtype.Date
 }
 
 type DemoMarker struct {

@@ -3,6 +3,8 @@ package http
 import (
 	"context"
 
+	openapi_types "github.com/oapi-codegen/runtime/types"
+
 	"github.com/BernardoCardoso/kakeibo/server/internal/gen"
 	"github.com/BernardoCardoso/kakeibo/server/internal/service"
 	"github.com/BernardoCardoso/kakeibo/server/internal/store/db"
@@ -29,9 +31,11 @@ func (a *API) ListCategories(ctx context.Context, req gen.ListCategoriesRequestO
 func (a *API) CreateCategory(ctx context.Context, req gen.CreateCategoryRequestObject) (gen.CreateCategoryResponseObject, error) {
 	b := req.Body
 	kind := string(b.Kind)
-	c, err := a.Categories.Create(ctx, userID(ctx), service.CategoryFields{
-		Name: &b.Name, Kind: &kind, Color: b.Color, Icon: b.Icon, SortOrder: b.SortOrder,
-	})
+	f := service.CategoryFields{Name: &b.Name, Kind: &kind, Color: b.Color, Icon: b.Icon, SortOrder: b.SortOrder}
+	if b.Tax != nil {
+		f.Tax = &service.CategoryTax{RateBps: b.Tax.RateBps, From: b.Tax.From.Time}
+	}
+	c, err := a.Categories.Create(ctx, userID(ctx), f)
 	if err != nil {
 		return nil, err
 	}
@@ -40,9 +44,13 @@ func (a *API) CreateCategory(ctx context.Context, req gen.CreateCategoryRequestO
 
 func (a *API) UpdateCategory(ctx context.Context, req gen.UpdateCategoryRequestObject) (gen.UpdateCategoryResponseObject, error) {
 	b := req.Body
-	c, err := a.Categories.Update(ctx, userID(ctx), req.Id, service.CategoryFields{
-		Name: b.Name, Color: b.Color, Icon: b.Icon, SortOrder: b.SortOrder,
-	})
+	f := service.CategoryFields{
+		Name: b.Name, Color: b.Color, Icon: b.Icon, SortOrder: b.SortOrder, SetTax: b.Tax.IsSpecified(),
+	}
+	if t, err := b.Tax.Get(); err == nil {
+		f.Tax = &service.CategoryTax{RateBps: t.RateBps, From: t.From.Time}
+	}
+	c, err := a.Categories.Update(ctx, userID(ctx), req.Id, f)
 	if err != nil {
 		return nil, err
 	}
@@ -58,8 +66,16 @@ func (a *API) ArchiveCategory(ctx context.Context, req gen.ArchiveCategoryReques
 }
 
 func toCategory(c db.Category) gen.Category {
-	return gen.Category{
+	out := gen.Category{
 		Id: c.ID, Name: c.Name, Kind: gen.CategoryKind(c.Kind), Color: c.Color, Icon: c.Icon,
 		IsSystem: c.IsSystem, SortOrder: int(c.SortOrder), ArchivedAt: timePtr(c.ArchivedAt),
 	}
+	if c.TaxFrom.Valid {
+		out.Tax = &gen.CategoryTax{From: openapi_types.Date{Time: c.TaxFrom.Time}}
+		if c.TaxRateBps.Valid {
+			rate := int(c.TaxRateBps.Int32)
+			out.Tax.RateBps = &rate
+		}
+	}
+	return out
 }
