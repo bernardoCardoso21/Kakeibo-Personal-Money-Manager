@@ -333,6 +333,18 @@ func TestParseKeepsQuotedDelimitersAndLineBreaksApart(t *testing.T) {
 	}
 }
 
+func TestParseKeepsQuotedFieldWithDelimiterAndLineBreak(t *testing.T) {
+	for name, field := range map[string]string{
+		"delimiter first":  "\"Rua X; 12\nLisboa\"",
+		"line break first": "\"Rua X\n12; Lisboa\"",
+	} {
+		rows := parse(t, "Data;Descritivo;Valor\n23-12-2026;"+field+";-5,00\n22-12-2026;b;-2,00\n", signed()).Rows
+		if len(rows) != 2 || rows[0].Cents != -500 || rows[0].Err != "" || rows[1].Cents != -200 {
+			t.Errorf("%s: rows = %+v", name, rows)
+		}
+	}
+}
+
 func TestParseOtherCurrencies(t *testing.T) {
 	const notEuros = "the amount is not in euros"
 	for name, tc := range map[string]struct{ header, cell, want string }{
