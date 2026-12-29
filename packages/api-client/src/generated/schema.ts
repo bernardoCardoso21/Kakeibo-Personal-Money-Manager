@@ -291,6 +291,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/transactions/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download the matching transactions as CSV
+         * @description Every row the filters match, ordered by `date` desc, then `id` desc. UTF-8 with a BOM, separated by semicolons, with decimal commas. Notes and names a spreadsheet would read as a formula start with `'`. Transfers are negative, except the ones into `sourceId` when it is given.
+         */
+        get: operations["exportTransactions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/transactions/{id}": {
         parameters: {
             query?: never;
@@ -333,6 +353,72 @@ export interface paths {
          */
         post: operations["createTransfer"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/imports/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read a CSV file and classify its rows
+         * @description Writes nothing. Without a `mapping`, the one last used for the source applies when it still
+         *     fits the file; otherwise it is detected. The body may be up to 4 MiB.
+         */
+        post: operations["previewImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the latest 20 imports */
+        get: operations["listImports"];
+        put?: never;
+        /**
+         * Store the chosen rows of a CSV file
+         * @description All or nothing. Rows whose key was already imported are skipped. The mapping is remembered
+         *     for the source. The body may be up to 4 MiB.
+         */
+        post: operations["createImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/imports/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Undo an import
+         * @description Deletes every transaction the import created, including ones edited since. Conflicts when one
+         *     of them involves an archived source.
+         */
+        delete: operations["undoImport"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1014,6 +1100,135 @@ export interface components {
             received: components["schemas"]["Money"];
         };
         /**
+         * @description Where a file keeps its data. Columns are counted from 0. Send either `amountColumn`, or both
+         *     `debitColumn` and `creditColumn`.
+         */
+        CsvMapping: {
+            /** @description A comma, a semicolon or a tab. */
+            delimiter: string;
+            /** @description Line of the header, counted from 1; 0 when the file has none. */
+            headerLine: number;
+            /**
+             * @description The cells of the header line, filled by the preview and left out without a header. Send them back
+             *     unchanged with the import: the saved mapping is only reused for files with the same header. The
+             *     preview ignores the ones it is sent.
+             */
+            headerCells?: string[];
+            dateColumn: number;
+            /** @enum {string} */
+            dateFormat: "dmy" | "mdy" | "ymd";
+            descriptionColumn: number;
+            /** @enum {string} */
+            decimalSeparator: "," | ".";
+            /** @description Signed amounts; negative is money out. */
+            amountColumn?: number;
+            debitColumn?: number;
+            creditColumn?: number;
+        };
+        ImportPreviewRequest: {
+            /** Format: uuid */
+            sourceId: string;
+            /** @description The file as text, at most 2 MiB and 5000 rows. */
+            content: string;
+            mapping?: components["schemas"]["CsvMapping"];
+        };
+        ImportPreview: {
+            /** @description Header names, or `Column 1`, `Column 2` and so on without a header. */
+            columns: string[];
+            /** @description The first 5 data rows as they are in the file. */
+            sample: string[][];
+            /** @description The mapping the rows were read with. */
+            mapping: components["schemas"]["CsvMapping"];
+            rows: components["schemas"]["ImportPreviewRow"][];
+        };
+        /** @enum {string} */
+        ImportRowStatus: "new" | "imported" | "possibleDuplicate" | "error";
+        /** @description Rows with status `error` have only `line`, `status` and `error`. */
+        ImportPreviewRow: {
+            /** @description Line in the file, counted from 1. */
+            line: number;
+            status: components["schemas"]["ImportRowStatus"];
+            error?: string;
+            /** @description Identifies the row; send it back to import the row. */
+            key?: string;
+            /** Format: date */
+            date?: string;
+            /** @description Negative is an expense, positive an income. */
+            amount?: components["schemas"]["Money"];
+            description?: string;
+            /**
+             * Format: uuid
+             * @description Suggested category.
+             */
+            categoryId?: string;
+            /** @description Incomes only. */
+            incomeKind?: components["schemas"]["IncomeKind"];
+            /** @description Incomes only. Always false; an import raises the budget only when asked to. */
+            addsToBudget?: boolean;
+            /** @description Only with status `possibleDuplicate`. */
+            duplicateOf?: components["schemas"]["ImportDuplicate"];
+        };
+        /** @description An existing transaction the row may repeat. */
+        ImportDuplicate: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date */
+            date: string;
+            note?: string;
+        };
+        ImportCreate: {
+            /** Format: uuid */
+            sourceId: string;
+            fileName: string;
+            mapping: components["schemas"]["CsvMapping"];
+            rows: components["schemas"]["ImportRow"][];
+        };
+        ImportRow: {
+            key: string;
+            /** @enum {string} */
+            type: "expense" | "income" | "transfer";
+            /** Format: date */
+            date: string;
+            /** @description Negative for an expense, positive for an income. A transfer may be either; negative leaves the source. */
+            amount: components["schemas"]["Money"];
+            note?: string;
+            /**
+             * Format: uuid
+             * @description Required for expenses and incomes.
+             */
+            categoryId?: string;
+            /** @description Incomes only; defaults to `regular`. */
+            incomeKind?: components["schemas"]["IncomeKind"];
+            /** @description Extra incomes only; defaults to false. */
+            addsToBudget?: boolean;
+            /**
+             * Format: uuid
+             * @description Required for transfers.
+             */
+            otherSourceId?: string;
+        };
+        ImportResult: {
+            /**
+             * Format: uuid
+             * @description Absent when nothing was stored.
+             */
+            importId?: string;
+            imported: number;
+            /** @description Rows that were already imported. */
+            skipped: number;
+        };
+        Import: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            sourceId: string;
+            fileName: string;
+            /** @description Transactions of this import that still exist. */
+            transactionCount: number;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        /**
          * @description Whether the base budget was set for this month, inherited from an earlier month, or not set (0).
          * @enum {string}
          */
@@ -1412,6 +1627,15 @@ export interface components {
                  *       "detail": "This source has transactions and cannot be deleted. Archive it instead."
                  *     }
                  */
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description The request body is too large. */
+        TooLarge: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
@@ -1960,6 +2184,42 @@ export interface operations {
             409: components["responses"]["Conflict"];
         };
     };
+    exportTransactions: {
+        parameters: {
+            query?: {
+                /** @description Inclusive start date. */
+                from?: string;
+                /** @description Inclusive end date. */
+                to?: string;
+                type?: components["schemas"]["TransactionType"];
+                /** @description Matches either side of a transfer. */
+                sourceId?: string;
+                categoryId?: string;
+                /** @description Text search on the note and the category name. */
+                q?: string;
+                minCents?: number;
+                maxCents?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The CSV file. */
+            200: {
+                headers: {
+                    "Content-Disposition": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv; charset=utf-8": string;
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+        };
+    };
     getTransaction: {
         parameters: {
             query?: never;
@@ -2063,6 +2323,117 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    previewImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportPreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description The columns, the mapping used and every row. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportPreview"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["TooLarge"];
+        };
+    };
+    listImports: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Imports, newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["Import"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    createImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportCreate"];
+            };
+        };
+        responses: {
+            /** @description Every row was already imported; nothing was stored. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportResult"];
+                };
+            };
+            /** @description Imported. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["TooLarge"];
+        };
+    };
+    undoImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Undone. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
         };
     };

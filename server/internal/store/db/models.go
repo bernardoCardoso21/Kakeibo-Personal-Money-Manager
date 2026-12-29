@@ -37,6 +37,21 @@ type GoalContribution struct {
 	CreatedAt   pgtype.Timestamptz
 }
 
+type Import struct {
+	ID        uuid.UUID
+	UserID    uuid.UUID
+	SourceID  uuid.UUID
+	FileName  string
+	CreatedAt pgtype.Timestamptz
+}
+
+type ImportMapping struct {
+	UserID    uuid.UUID
+	SourceID  uuid.UUID
+	Mapping   []byte
+	UpdatedAt pgtype.Timestamptz
+}
+
 type MonthlyBudget struct {
 	ID          uuid.UUID
 	UserID      uuid.UUID
@@ -154,6 +169,8 @@ type Transaction struct {
 	OccurrenceDate  pgtype.Date
 	CreatedAt       pgtype.Timestamptz
 	UpdatedAt       pgtype.Timestamptz
+	ImportID        uuid.NullUUID
+	ImportKey       pgtype.Text
 }
 
 type User struct {

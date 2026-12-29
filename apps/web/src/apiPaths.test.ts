@@ -19,6 +19,10 @@ describe('home install routing', () => {
     expect(apiPaths).toContain('/named-budgets');
   });
 
+  it('includes imports', () => {
+    expect(apiPaths).toContain('/imports');
+  });
+
   it.each(apiPaths)('Caddy proxies %s', (p) => {
     expect(proxiedPaths).toContain(p);
     expect(proxiedPaths).toContain(`${p}/*`);

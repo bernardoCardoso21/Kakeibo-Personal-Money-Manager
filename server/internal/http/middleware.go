@@ -143,11 +143,19 @@ func clientIP(r *nethttp.Request) string {
 	return host
 }
 
-const maxBodyBytes = 64 << 10
+const (
+	maxBodyBytes = 64 << 10
+	// JSON adds overhead to the 2 MiB of CSV text an import may hold.
+	maxImportBodyBytes = 4 << 20
+)
 
 func limitBody(next nethttp.Handler) nethttp.Handler {
 	return nethttp.HandlerFunc(func(w nethttp.ResponseWriter, r *nethttp.Request) {
-		r.Body = nethttp.MaxBytesReader(w, r.Body, maxBodyBytes)
+		limit := int64(maxBodyBytes)
+		if r.Method == nethttp.MethodPost && (r.URL.Path == "/imports/preview" || r.URL.Path == "/imports") {
+			limit = maxImportBodyBytes
+		}
+		r.Body = nethttp.MaxBytesReader(w, r.Body, limit)
 		next.ServeHTTP(w, r)
 	})
 }

@@ -25,7 +25,7 @@ export function PageHeader({
         ) : null}
       </div>
       {actions ? (
-        <div className="flex items-center gap-2">{actions}</div>
+        <div className="flex flex-wrap items-center gap-2">{actions}</div>
       ) : null}
     </div>
   );
@@ -54,6 +54,7 @@ export function ConfirmDialog({
   title,
   description,
   confirmLabel,
+  pending = false,
   onConfirm,
   onCloseAutoFocus,
 }: {
@@ -62,6 +63,7 @@ export function ConfirmDialog({
   title: string;
   description: string;
   confirmLabel: string;
+  pending?: boolean;
   onConfirm: () => void | Promise<void>;
   onCloseAutoFocus?: (event: Event) => void;
 }) {
@@ -71,11 +73,16 @@ export function ConfirmDialog({
         <DialogTitle>{title}</DialogTitle>
         <DialogDescription>{description}</DialogDescription>
         <div className="flex justify-end gap-2">
-          <Button variant="ghost" onClick={() => onOpenChange(false)}>
+          <Button
+            variant="ghost"
+            disabled={pending}
+            onClick={() => onOpenChange(false)}
+          >
             Cancel
           </Button>
           <Button
             variant="destructive"
+            disabled={pending}
             onClick={async () => {
               await onConfirm();
               onOpenChange(false);
