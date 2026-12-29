@@ -167,14 +167,16 @@ func (m Mapping) cents(fields []string) (int64, string) {
 	if m.Amount != nil {
 		text = fields[*m.Amount]
 	} else {
-		debit, credit := strings.TrimSpace(fields[*m.Debit]), strings.TrimSpace(fields[*m.Credit])
+		debit, credit := m.filled(fields[*m.Debit]), m.filled(fields[*m.Credit])
 		switch {
 		case debit != "" && credit != "":
 			return 0, "both debit and credit are filled"
 		case debit != "":
 			text, sign = debit, -1
-		default:
+		case credit != "":
 			text, sign = credit, 1
+		default:
+			return 0, "no amount"
 		}
 	}
 	cents, err := ParseAmount(text, m.DecimalSep)
@@ -189,6 +191,15 @@ func (m Mapping) cents(fields []string) (int64, string) {
 		cents = sign * max(cents, -cents)
 	}
 	return cents, ""
+}
+
+// filled returns a debit or credit cell, or "" when it holds nothing or zero, as some banks write in the unused column.
+func (m Mapping) filled(cell string) string {
+	cell = strings.TrimSpace(cell)
+	if cents, err := ParseAmount(cell, m.DecimalSep); err == nil && cents == 0 {
+		return ""
+	}
+	return cell
 }
 
 var currencyAndSpace = strings.NewReplacer("€", "", "EUR", "", "\u2212", "-", " ", "", "\u00a0", "", "\u202f", "", "\t", "")
