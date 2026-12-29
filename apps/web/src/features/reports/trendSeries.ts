@@ -20,6 +20,14 @@ export function changeLabel(percent: number | undefined): string {
   return '0% steady';
 }
 
+const GAP = 2;
+
+// A gap separates stacked segments; it is taken from the top so the bar still starts at the axis.
+export function segmentBox(y: number, height: number, onTop: boolean) {
+  const drawn = onTop ? height : Math.min(height, Math.max(1, height - GAP));
+  return { y: y + height - drawn, height: drawn };
+}
+
 export function chartSeries(streams: Schemas['IncomeStream'][]): ChartSeries[] {
   const largest = new Set(
     [...streams]

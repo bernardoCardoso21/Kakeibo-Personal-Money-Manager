@@ -11,14 +11,12 @@ import {
   type BarShapeProps,
 } from 'recharts';
 import { compactEuros, monthYear } from '@/lib/amounts';
-import type { ChartSeries } from './trendSeries';
+import { segmentBox, type ChartSeries } from './trendSeries';
 
 interface Point {
   month: string;
   cents: number[];
 }
-
-const GAP = 2;
 
 function ChartTooltip({
   active,
@@ -59,13 +57,11 @@ function Segment({ index, ...props }: BarShapeProps & { index: number }) {
   const { cents } = props.payload as Point;
   if (!cents[index]) return null;
   const onTop = cents.slice(index + 1).every((c) => c === 0);
-  const height = Number(props.height);
   return (
     <Rectangle
       x={props.x}
-      y={Number(props.y) + (onTop ? 0 : GAP)}
       width={props.width}
-      height={onTop ? height : Math.max(1, height - GAP)}
+      {...segmentBox(Number(props.y), Number(props.height), onTop)}
       fill={props.fill}
       radius={onTop ? [4, 4, 0, 0] : 0}
     />

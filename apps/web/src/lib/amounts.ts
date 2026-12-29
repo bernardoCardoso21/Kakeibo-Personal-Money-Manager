@@ -37,7 +37,8 @@ const euros = new Intl.NumberFormat('pt-PT', {
   style: 'currency',
   currency: 'EUR',
   notation: 'compact',
-  maximumFractionDigits: 0,
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 1,
 });
 
 export function compactEuros(value: number): string {

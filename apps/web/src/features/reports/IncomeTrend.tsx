@@ -11,7 +11,7 @@ const IncomeTrendChart = lazy(() => import('./IncomeTrendChart'));
 
 function MonthsTable({ trend }: { trend: Schemas['IncomeTrend'] }) {
   return (
-    <details>
+    <details className="min-w-0">
       <summary className="cursor-pointer text-sm font-medium text-primary">
         Show months as table
       </summary>
@@ -70,55 +70,66 @@ function Streams({ trend }: { trend: Schemas['IncomeTrend'] }) {
       <Suspense fallback={<div className="h-64" />}>
         <IncomeTrendChart months={trend.months} series={series} />
       </Suspense>
-      <div className="grid gap-2">
-        <table aria-label="Income by stream" className="w-full text-sm">
-          <thead>
-            <tr className="text-left align-bottom text-muted-foreground">
-              <th className="py-1 font-medium">Stream</th>
-              <th className="py-1 pl-3 text-right font-medium">Total</th>
-              <th className="py-1 pl-3 text-right font-medium">
-                Monthly average
-              </th>
-              <th className="py-1 pl-3 text-right font-medium">Change</th>
-            </tr>
-          </thead>
-          <tbody>
-            {sorted.map((s) => (
-              <tr key={s.categoryId} className="border-t">
-                <td className="py-1.5">
-                  <span className="flex items-center gap-2">
-                    <span
-                      aria-hidden
-                      className="size-2.5 shrink-0 rounded-sm"
-                      style={{
-                        backgroundColor:
-                          colors.get(s.categoryId) ?? OTHER_COLOR,
-                      }}
-                    />
-                    <span
-                      title={s.name}
-                      className="line-clamp-2 [overflow-wrap:anywhere]"
-                    >
-                      {s.name}
-                    </span>
-                  </span>
-                </td>
-                <td className="tabular py-1.5 pl-3 text-right font-medium whitespace-nowrap">
-                  {formatMoney(s.total)}
-                </td>
-                <td className="tabular py-1.5 pl-3 text-right whitespace-nowrap">
-                  {s.average ? formatMoney(s.average) : '—'}
-                </td>
-                <td className="tabular py-1.5 pl-3 text-right">
-                  {changeLabel(s.changePercent)}
-                </td>
+      <div className="grid min-w-0 gap-2">
+        <div
+          role="region"
+          aria-label="Income by stream, scrollable"
+          tabIndex={0}
+          className="overflow-x-auto"
+        >
+          <table
+            aria-label="Income by stream"
+            className="w-full text-xs sm:text-sm"
+          >
+            <thead>
+              <tr className="text-left align-bottom text-muted-foreground">
+                <th className="py-1 font-medium">Stream</th>
+                <th className="py-1 pl-3 text-right font-medium">Total</th>
+                <th className="py-1 pl-3 text-right font-medium">
+                  Monthly average
+                </th>
+                <th className="py-1 pl-3 text-right font-medium">Change</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {sorted.map((s) => (
+                <tr key={s.categoryId} className="border-t">
+                  <td className="py-1.5">
+                    <span className="flex items-center gap-2">
+                      <span
+                        aria-hidden
+                        className="size-2.5 shrink-0 rounded-sm"
+                        style={{
+                          backgroundColor:
+                            colors.get(s.categoryId) ?? OTHER_COLOR,
+                        }}
+                      />
+                      <span
+                        title={s.name}
+                        className="line-clamp-2 max-w-28 break-words sm:max-w-none sm:[overflow-wrap:anywhere]"
+                      >
+                        {s.name}
+                      </span>
+                    </span>
+                  </td>
+                  <td className="tabular py-1.5 pl-3 text-right font-medium whitespace-nowrap">
+                    {formatMoney(s.total)}
+                  </td>
+                  <td className="tabular py-1.5 pl-3 text-right whitespace-nowrap">
+                    {s.average ? formatMoney(s.average) : '—'}
+                  </td>
+                  <td className="tabular py-1.5 pl-3 text-right">
+                    {changeLabel(s.changePercent)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
         <p className="text-xs text-muted-foreground">
-          Averages use finished months only. Change compares the last 3 finished
-          months with the 3 before them.
+          Averages use finished months only, and a month without income counts
+          as 0. Change compares the last 3 finished months with the 3 before
+          them.
         </p>
       </div>
       <MonthsTable trend={trend} />
