@@ -299,3 +299,36 @@ func TestParseYearRange(t *testing.T) {
 		}
 	}
 }
+
+func TestParseStrayQuotesThatPairUp(t *testing.T) {
+	text := "Data;Descritivo;Valor\r\n" +
+		"23-12-2026;\"RENDA;-650,00\r\n" +
+		"22-12-2026;CAFE;-1,00\r\n" +
+		"21-12-2026;PAO;-2,00\r\n" +
+		"20-12-2026;BAR\";-30,00\r\n"
+	for name, tc := range map[string]string{
+		"pair in one field":        text,
+		"with a closing delimiter": strings.Replace(text, `BAR"`, `"BAR`, 1),
+		"quoted last field": "Data;Valor;Descritivo\r\n23-12-2026;-650,00;\"RENDA\r\n" +
+			"22-12-2026;-1,00;CAFE\r\n21-12-2026;-2,00;PAO\r\n20-12-2026;-30,00;BAR\"\r\n",
+	} {
+		m, err := csvimport.Detect(tc)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		var got []int64
+		for _, r := range parse(t, tc, m).Rows {
+			got = append(got, r.Cents)
+		}
+		if want := []int64{-65000, -100, -200, -3000}; !slices.Equal(got, want) {
+			t.Errorf("%s: cents = %v, want %v", name, got, want)
+		}
+	}
+}
+
+func TestParseKeepsQuotedDelimitersAndLineBreaksApart(t *testing.T) {
+	rows := parse(t, "Data;Descritivo;Valor\n23-12-2026;\"two\nlines\";-1,00\n22-12-2026;\"a;b\";-2,00\n", signed()).Rows
+	if len(rows) != 2 || rows[0].Description != "two lines" || rows[1].Description != "a;b" {
+		t.Errorf("rows = %+v", rows)
+	}
+}
