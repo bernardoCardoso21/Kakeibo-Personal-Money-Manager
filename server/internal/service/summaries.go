@@ -86,6 +86,7 @@ type Dashboard struct {
 	SafeToSpendCents int64
 	NetWorthCents    int64
 	AllocatedCents   int64
+	TaxReserveCents  *int64 // nil when no category has a tax rate
 	FreeCents        int64
 	MonthBudget      MonthBudgetStatus
 	Upcoming         []Upcoming // today through today+6
@@ -207,6 +208,14 @@ func (s *Summaries) Dashboard(ctx context.Context, userID uuid.UUID) (Dashboard,
 		if out.AllocatedCents, err = q.AllocatedToGoals(ctx, userID); err != nil {
 			return err
 		}
+		reserve, err := loadTaxReserve(ctx, q, userID)
+		if err != nil {
+			return err
+		}
+		if len(reserve.Categories) > 0 {
+			out.TaxReserveCents = &reserve.ReserveCents
+		}
+		out.FreeCents = out.NetWorthCents - out.AllocatedCents - reserve.ReserveCents
 		expected, err := s.expected.ExpectedIncome(ctx, q, userID, m, today)
 		if err != nil {
 			return err
@@ -228,7 +237,6 @@ func (s *Summaries) Dashboard(ctx context.Context, userID uuid.UUID) (Dashboard,
 		}
 		return nil
 	})
-	out.FreeCents = out.NetWorthCents - out.AllocatedCents
 	return out, err
 }
 

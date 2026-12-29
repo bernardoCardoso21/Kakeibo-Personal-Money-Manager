@@ -94,7 +94,7 @@ func (a *API) GetDashboard(ctx context.Context, _ gen.GetDashboardRequestObject)
 		return nil, err
 	}
 	bar := d.IncomeBar
-	return gen.GetDashboard200JSONResponse{
+	out := gen.GetDashboard200JSONResponse{
 		Today: openapi_types.Date{Time: d.Today},
 		IncomeBar: gen.IncomeBar{
 			Month:     bar.Month.String(),
@@ -118,7 +118,12 @@ func (a *API) GetDashboard(ctx context.Context, _ gen.GetDashboardRequestObject)
 			Status:    gen.BudgetStatus(d.MonthBudget.Status),
 		},
 		UpcomingRecurring: toUpcoming(d.Upcoming),
-	}, nil
+	}
+	if d.TaxReserveCents != nil {
+		reserve := eurMoney(*d.TaxReserveCents)
+		out.TaxReserve = &reserve
+	}
+	return out, nil
 }
 
 func parseMonth(s string) (budget.Month, error) {
