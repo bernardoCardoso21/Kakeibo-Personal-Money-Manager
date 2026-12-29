@@ -41,16 +41,22 @@ function CategoryList({
                   className="size-3 shrink-0 rounded-full"
                   style={{ backgroundColor: c.color }}
                 />
-                <span className="truncate">{c.name}</span>
-                {c.isSystem ? <Badge>System</Badge> : null}
-                {c.archivedAt ? <Badge>Archived</Badge> : null}
-                {c.tax ? (
-                  <Badge>
-                    {c.tax.rateBps
-                      ? `Tax ${formatRate(c.tax.rateBps)}`
-                      : 'Tax payments'}
-                  </Badge>
-                ) : null}
+                <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+                  <span className="max-w-full truncate">{c.name}</span>
+                  {c.isSystem ? (
+                    <Badge className="whitespace-nowrap">System</Badge>
+                  ) : null}
+                  {c.archivedAt ? (
+                    <Badge className="whitespace-nowrap">Archived</Badge>
+                  ) : null}
+                  {c.tax ? (
+                    <Badge className="whitespace-nowrap">
+                      {c.tax.rateBps
+                        ? `Tax ${formatRate(c.tax.rateBps)}`
+                        : 'Tax payments'}
+                    </Badge>
+                  ) : null}
+                </div>
               </div>
               <div className="flex shrink-0">
                 <Button
