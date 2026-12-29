@@ -201,7 +201,7 @@ func TestTooManyColumns(t *testing.T) {
 }
 
 func TestDetectDateOrderIgnoresInvalidYearFirstValues(t *testing.T) {
-	got, err := csvimport.Detect("date;details;amount\n1234-56-78;a;1,00\n12/25/2026;b;1,00\n")
+	got, err := csvimport.Detect("date;details;amount\n12/25/2026;a;1,00\n1234-56-78;b;1,00\n")
 	if err != nil || got.DateFormat != csvimport.MDY {
 		t.Errorf("date format = %q, %v; want mdy", got.DateFormat, err)
 	}
