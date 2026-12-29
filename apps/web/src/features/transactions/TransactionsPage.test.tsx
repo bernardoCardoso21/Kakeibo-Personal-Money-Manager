@@ -314,7 +314,9 @@ describe('TransactionsPage', () => {
       from: '2026-12-01',
       q: 'box',
     });
-    expect(vi.mocked(downloadBlob).mock.calls[0]?.[1]).toMatch(/\.csv$/);
+    expect(vi.mocked(downloadBlob).mock.calls[0]?.[1]).toBe(
+      'kakeibo-transactions.csv',
+    );
   });
 
   it('says when the export fails', async () => {
