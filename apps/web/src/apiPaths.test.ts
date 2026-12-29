@@ -27,6 +27,10 @@ describe('home install routing', () => {
     expect(apiPaths).toContain('/forecast');
   });
 
+  it('includes the tax reserve', () => {
+    expect(apiPaths).toContain('/tax-reserve');
+  });
+
   it.each(apiPaths)('Caddy proxies %s', (p) => {
     expect(proxiedPaths).toContain(p);
     expect(proxiedPaths).toContain(`${p}/*`);
