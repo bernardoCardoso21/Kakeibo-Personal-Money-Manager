@@ -382,6 +382,8 @@ func TestImportCategorySuggestion(t *testing.T) {
 	e.lsExpense(cash.ID, food, "2026-01-10", 100, "Pastelaria São João")
 	e.lsExpense(cash.ID, trips, "2026-01-05", 100, "PASTELARIA SÃO JOÃO")
 	e.lsExpense(cash.ID, gone, "2026-01-05", 100, "Closed shop")
+	e.lsExpense(cash.ID, trips, "2026-01-05", 100, "Moved shop")
+	e.lsExpense(cash.ID, gone, "2026-01-06", 100, "Moved shop")
 	e.txArchiveCategory(gone)
 	income := func(category, date, note string, adds bool) {
 		body := txIncomeBody(cash.ID, category, 100, "extra")
@@ -405,18 +407,17 @@ func TestImportCategorySuggestion(t *testing.T) {
 		"10-12-2026;COACHING;5,00",
 		"10-12-2026;sale;6,00",
 		"10-12-2026;Pastelaria São João;7,00",
+		"10-12-2026;MOVED SHOP;-9,00",
 	)).Rows {
-		want := []struct {
-			category, kind string
-			adds           bool
-		}{
-			{food, "", false},
-			{otherExpense, "", false},
-			{otherExpense, "", false},
-			{otherExpense, "", false},
-			{metafy, "extra", false},
-			{sales, "extra", true},
-			{otherIncome, "regular", false},
+		want := []struct{ category, kind string }{
+			{food, ""},
+			{otherExpense, ""},
+			{otherExpense, ""},
+			{otherExpense, ""},
+			{metafy, "extra"},
+			{sales, "extra"},
+			{otherIncome, "regular"},
+			{trips, ""},
 		}[i]
 		if r.CategoryID == nil || *r.CategoryID != want.category {
 			t.Errorf("%s: category = %v, want %s", r.Description, r.CategoryID, want.category)
@@ -427,8 +428,8 @@ func TestImportCategorySuggestion(t *testing.T) {
 			}
 			continue
 		}
-		if r.IncomeKind == nil || *r.IncomeKind != want.kind || r.AddsToBudget == nil || *r.AddsToBudget != want.adds {
-			t.Errorf("%s: income kind %v, adds to budget %v; want %+v", r.Description, r.IncomeKind, r.AddsToBudget, want)
+		if r.IncomeKind == nil || *r.IncomeKind != want.kind || r.AddsToBudget == nil || *r.AddsToBudget {
+			t.Errorf("%s: income fields = %s, want kind %s and addsToBudget false", r.Description, mustJSON(t, r), want.kind)
 		}
 	}
 }
@@ -438,12 +439,18 @@ func TestImportIncomeKeepsBudget(t *testing.T) {
 	e := newSrcEnvDefault(t)
 	bank := e.create("Bank 1", "bank", nil)
 	e.budSet("2026-12", 150000)
+	manual := txIncomeBody(bank.ID, e.categoryNamed("Metafy").ID, 5000, "extra")
+	manual["date"], manual["note"] = "2026-11-10", "Coaching"
+	if tx := e.txCreate(manual); !tx.AddsToBudget {
+		t.Fatalf("the manual extra income does not add to the budget: %+v", tx)
+	}
 	before := string(e.a("GET", "/budgets/2026-12", nil).body)
 
-	rows := impRows(e.impPreview(bank.ID, impCSV("10-12-2026;PAY;500,00", "11-12-2026;NO KIND;10,00", "12-12-2026;EXTRA;20,00")))
+	rows := impRows(e.impPreview(bank.ID, impCSV(
+		"10-12-2026;PAY;500,00", "11-12-2026;NO KIND;10,00", "12-12-2026;EXTRA;20,00", "13-12-2026;COACHING;50,00")))
 	rows[1].IncomeKind, rows[1].AddsToBudget = nil, nil
 	rows[2].IncomeKind, rows[2].AddsToBudget = ptr("extra"), nil
-	impWantResult(t, e.impCommit(bank.ID, rows), 3, 0)
+	impWantResult(t, e.impCommit(bank.ID, rows), 4, 0)
 	if after := string(e.a("GET", "/budgets/2026-12", nil).body); after != before {
 		t.Fatalf("budget changed from %s to %s", before, after)
 	}
@@ -451,9 +458,14 @@ func TestImportIncomeKeepsBudget(t *testing.T) {
 	for _, tx := range e.impTxs(bank.ID) {
 		kinds[*tx.Note] = tx.IncomeKind
 	}
-	if want := map[string]string{"PAY": "regular", "NO KIND": "regular", "EXTRA": "extra"}; !maps.Equal(kinds, want) {
+	if want := map[string]string{"PAY": "regular", "NO KIND": "regular", "EXTRA": "extra", "COACHING": "extra", "Coaching": "extra"}; !maps.Equal(kinds, want) {
 		t.Fatalf("income kinds = %v, want %v", kinds, want)
 	}
+
+	rows = impRows(e.impPreview(bank.ID, impCSV("14-12-2026;COACHING;70,00")))
+	rows[0].AddsToBudget = ptr(true)
+	e.impCommit(bank.ID, rows)
+	budWantMoney(t, "effective budget after an explicit addsToBudget", e.budGet("2026-12").Effective, 157000)
 }
 
 // impTwoAmounts can be read with column 2 or 3 as the amount; detection picks 2.
@@ -525,7 +537,11 @@ func TestImportAllOrNothing(t *testing.T) {
 	e.txArchiveCategory(gone)
 	rows := impRows(e.impPreview(bank.ID, impCSV("10-12-2026;A;-1,00", "11-12-2026;B;-2,00")))
 	rows[1].CategoryID = &gone
-	wantProblem(t, e.a("POST", "/imports", impCreateBody(bank.ID, rows)), 409)
+	r := e.a("POST", "/imports", impCreateBody(bank.ID, rows))
+	wantProblem(t, r, 409)
+	if !strings.Contains(string(r.body), "rows[1]") {
+		t.Fatalf("the problem does not name the row: %s", r.body)
+	}
 	if n := e.txCount(bank.ID); n != 0 || len(e.impList()) != 0 {
 		t.Fatalf("stored %d transactions and %d imports", n, len(e.impList()))
 	}
@@ -683,6 +699,24 @@ func TestImportUndo(t *testing.T) {
 	impWantResult(t, e.impCommit(bank.ID, impRows(p)), 3, 0)
 }
 
+// waitForBlocked returns once n database sessions wait for a lock.
+func (e *srcEnv) waitForBlocked(n int) {
+	e.t.Helper()
+	for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+		var blocked int
+		if err := e.pool.QueryRow(context.Background(), `SELECT count(*) FROM pg_stat_activity
+			WHERE datname = current_database() AND wait_event_type = 'Lock'`).Scan(&blocked); err != nil {
+			e.t.Fatal(err)
+		}
+		if blocked >= n {
+			return
+		}
+		if time.Now().After(deadline) {
+			e.t.Fatalf("%d sessions wait for a lock, want %d", blocked, n)
+		}
+	}
+}
+
 // An edit that commits while the undo waits for it must be seen by the undo.
 func TestImportUndoSeesConcurrentEdit(t *testing.T) {
 	t.Parallel()
@@ -702,24 +736,41 @@ func TestImportUndoSeesConcurrentEdit(t *testing.T) {
 	}
 	undone := make(chan reply, 1)
 	go func() { undone <- e.impUndo(*res.ImportID) }()
-	for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(10 * time.Millisecond) {
-		var waiting bool
-		if err := e.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM pg_stat_activity
-			WHERE datname = current_database() AND wait_event_type = 'Lock')`).Scan(&waiting); err != nil {
-			t.Fatal(err)
-		}
-		if waiting {
-			break
-		}
-		if time.Now().After(deadline) {
-			t.Fatal("the undo did not wait for the edit")
-		}
-	}
+	e.waitForBlocked(1)
 	if err := tx.Commit(ctx); err != nil {
 		t.Fatal(err)
 	}
 	wantProblem(t, <-undone, 409)
 	e.txWantBalances(bank.ID, int64(-100), old.ID, int64(-200))
+}
+
+func TestImportUndoWhileDeletingSource(t *testing.T) {
+	t.Parallel()
+	e := newSrcEnvDefault(t)
+	bank, cash := e.create("Bank 1", "bank", nil), e.create("Cash", "cash", nil)
+	res := e.impCommit(bank.ID, impRows(e.impPreview(bank.ID, impCSV("10-12-2026;A;-1,00"))))
+	e.txPatch(e.impTxs(bank.ID)[0].ID, map[string]any{"sourceId": cash.ID})
+
+	ctx := context.Background()
+	tx, err := e.pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if _, err := tx.Exec(ctx, `SELECT 1 FROM sources WHERE id = $1 FOR UPDATE`, cash.ID); err != nil {
+		t.Fatal(err)
+	}
+	undone, deleted := make(chan reply, 1), make(chan reply, 1)
+	go func() { undone <- e.impUndo(*res.ImportID) }()
+	e.waitForBlocked(1)
+	go func() { deleted <- e.a("DELETE", "/sources/"+bank.ID, nil) }()
+	e.waitForBlocked(2)
+	if err := tx.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	wantStatus(t, <-undone, 204)
+	wantStatus(t, <-deleted, 204)
+	e.txWantBalances(cash.ID, int64(0))
 }
 
 func TestImportIsolation(t *testing.T) {
