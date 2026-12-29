@@ -34,6 +34,8 @@ func TestListAndSummaryLatency(t *testing.T) {
 		                    ORDER BY sort_order OFFSET g % 3 LIMIT 1) inc`,
 		e.userA, bank.ID, cash.ID)
 	e.exec(`INSERT INTO monthly_budgets (user_id, month, amount_cents) VALUES ($1, '2025-01-01', 150000)`, e.userA)
+	e.exec(`UPDATE categories SET tax_rate_bps = 2500, tax_from = '2024-01-01' WHERE user_id = $1 AND kind = 'income'`, e.userA)
+	e.exec(`UPDATE categories SET tax_payments = true, tax_from = '2024-01-01' WHERE user_id = $1 AND name = 'Food'`, e.userA)
 	e.exec(`ANALYZE`)
 
 	const budget = 150 * time.Millisecond

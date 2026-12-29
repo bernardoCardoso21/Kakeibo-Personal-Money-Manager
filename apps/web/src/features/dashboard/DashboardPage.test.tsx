@@ -278,6 +278,21 @@ describe('DashboardPage tax reserve', () => {
     expect(calls).toBe(1);
   });
 
+  it('does not blame goals when the reserve makes free money negative', async () => {
+    serve(
+      dashboard({
+        allocatedToGoals: eur(0),
+        taxReserve: eur(41250),
+        freeMoney: eur(-1250),
+      }),
+    );
+    renderWithRouter(<DashboardPage />);
+    expect(
+      await screen.findByText(/reserved for tax · more than you have/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/over-allocated/)).not.toBeInTheDocument();
+  });
+
   it('shows no minus sign when no tax was paid yet', async () => {
     serve(dashboard({ taxReserve: eur(51250) }));
     server.use(

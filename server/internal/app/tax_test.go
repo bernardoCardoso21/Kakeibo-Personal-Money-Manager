@@ -320,19 +320,26 @@ func TestTaxReserveIsolationAndAuth(t *testing.T) {
 
 func TestTaxReserveTooLargeFailsInsteadOfWrapping(t *testing.T) {
 	t.Parallel()
-	for _, kind := range []string{"income", "expense"} {
-		t.Run(kind, func(t *testing.T) {
+	for name, tc := range map[string]struct {
+		kind string
+		bps  int
+	}{
+		"set-aside": {"income", 10000},
+		"income":    {"income", 1},
+		"payments":  {"expense", 10000},
+	} {
+		t.Run(name, func(t *testing.T) {
 			e := newBudEnvDefault(t)
 			bank, metafy, irs := e.create("Bank", "bank", nil), e.categoryNamed("Metafy").ID, e.createCategory("IRS", "expense").ID
-			e.setTax(metafy, taxRate(10000, "2026-01-01"))
+			e.setTax(metafy, taxRate(tc.bps, "2026-01-01"))
 			e.setTax(irs, taxPayments("2026-01-01"))
 			cat, incomeKind := metafy, any("regular")
-			if kind == "expense" {
+			if tc.kind == "expense" {
 				cat, incomeKind = irs, nil
 			}
 			// Inserted directly: the API caps single amounts.
 			e.exec(`INSERT INTO transactions (user_id, type, amount_cents, date, source_id, category_id, income_kind)
-			        VALUES ($1, $2, 5000000000000000000, '2026-11-02', $3, $4, $5)`, e.userA, kind, bank.ID, cat, incomeKind)
+			        VALUES ($1, $2, 5000000000000000000, '2026-11-02', $3, $4, $5)`, e.userA, tc.kind, bank.ID, cat, incomeKind)
 			wantProblem(t, e.a("GET", "/tax-reserve", nil), 500)
 			wantProblem(t, e.a("GET", "/dashboard", nil), 500)
 		})
