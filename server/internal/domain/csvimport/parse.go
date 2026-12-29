@@ -96,7 +96,8 @@ func clean(text string) (string, error) {
 }
 
 // read returns the records of text, leaving out the ones with only blank fields. A file that is not
-// well-formed CSV is read line by line, so that a stray quote cannot swallow the rows after it.
+// well-formed CSV is read line by line, so that a stray quote cannot swallow the rows after it. So is one
+// with a field holding both a line break and the delimiter: two stray quotes that pair up look like that.
 func read(text, delimiter string) []record {
 	r := csv.NewReader(strings.NewReader(text))
 	r.Comma = []rune(delimiter)[0]
@@ -108,6 +109,11 @@ func read(text, delimiter string) []record {
 			return records
 		}
 		if err != nil {
+			return readLines(text, delimiter[0])
+		}
+		if slices.ContainsFunc(fields, func(f string) bool {
+			return strings.Contains(f, "\n") && strings.Contains(f, delimiter)
+		}) {
 			return readLines(text, delimiter[0])
 		}
 		if !blank(fields) {
