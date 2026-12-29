@@ -356,3 +356,22 @@ func TestParseOtherCurrencies(t *testing.T) {
 		t.Errorf("without a currency column: %+v", r)
 	}
 }
+
+func TestParseReportsTransactionsAboveTheHeader(t *testing.T) {
+	const above = "this line is above the first transaction; check the header line"
+	text := "Conta \"1\n23-12-2026;USD;-1,00\nSaldo;x;5,00\n22-12-2026;b;-2,00\n21-12-2026;c;-3,00\n"
+	m := signed()
+	m.HeaderLine = 4
+	rows := parse(t, text, m).Rows
+	if len(rows) != 3 || rows[0].Line != 2 || rows[0].Err != above || rows[1].Line != 4 || rows[1].Err != above ||
+		rows[2].Line != 5 || rows[2].Err != "" {
+		t.Errorf("rows = %+v", rows)
+	}
+
+	header := "x;y;z\n"
+	full := strings.Repeat("23-12-2026;a;1,00\n", csvimport.MaxRows)
+	m.HeaderLine = 2
+	if _, err := csvimport.Parse("23-12-2026;a;1,00\n"+header+full, m); !errors.Is(err, csvimport.ErrTooManyRows) {
+		t.Errorf("error = %v, want ErrTooManyRows", err)
+	}
+}

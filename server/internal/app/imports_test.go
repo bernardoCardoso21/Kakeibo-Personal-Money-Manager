@@ -12,15 +12,16 @@ import (
 )
 
 type impMapping struct {
-	Delimiter         string `json:"delimiter"`
-	HeaderLine        int    `json:"headerLine"`
-	DateColumn        int    `json:"dateColumn"`
-	DateFormat        string `json:"dateFormat"`
-	DescriptionColumn int    `json:"descriptionColumn"`
-	DecimalSeparator  string `json:"decimalSeparator"`
-	AmountColumn      *int   `json:"amountColumn,omitempty"`
-	DebitColumn       *int   `json:"debitColumn,omitempty"`
-	CreditColumn      *int   `json:"creditColumn,omitempty"`
+	Delimiter         string   `json:"delimiter"`
+	HeaderLine        int      `json:"headerLine"`
+	HeaderCells       []string `json:"headerCells,omitempty"`
+	DateColumn        int      `json:"dateColumn"`
+	DateFormat        string   `json:"dateFormat"`
+	DescriptionColumn int      `json:"descriptionColumn"`
+	DecimalSeparator  string   `json:"decimalSeparator"`
+	AmountColumn      *int     `json:"amountColumn,omitempty"`
+	DebitColumn       *int     `json:"debitColumn,omitempty"`
+	CreditColumn      *int     `json:"creditColumn,omitempty"`
 }
 
 type impDuplicate struct {
@@ -85,7 +86,7 @@ func impCSV(lines ...string) string {
 // impDefaultMapping describes the files impCSV makes.
 func impDefaultMapping() impMapping {
 	return impMapping{
-		Delimiter: ";", HeaderLine: 1, DateColumn: 0, DateFormat: "dmy",
+		Delimiter: ";", HeaderLine: 1, HeaderCells: []string{"Data", "Descritivo", "Valor"}, DateColumn: 0, DateFormat: "dmy",
 		DescriptionColumn: 1, DecimalSeparator: ",", AmountColumn: ptr(2),
 	}
 }
@@ -475,14 +476,19 @@ func TestImportMappingRemembered(t *testing.T) {
 	t.Parallel()
 	e := newSrcEnvDefault(t)
 	bank, other := e.create("Bank 1", "bank", nil), e.create("Bank 2", "bank", nil)
-	edited := impDefaultMapping()
-	edited.AmountColumn = ptr(3)
+	sent := impDefaultMapping()
+	sent.AmountColumn = ptr(3)
 	body := impPreviewBody(bank.ID, impTwoAmounts)
-	body["mapping"] = edited
+	body["mapping"] = sent
 	p := decodeInto[impPreview](t, e.a("POST", "/imports/preview", body), 200)
 	if p.Rows[0].Amount != eur(-200) || *p.Mapping.AmountColumn != 3 {
 		t.Fatalf("the sent mapping was not used: %+v", p)
 	}
+	if want := []string{"Data", "Descritivo", "Valor", "Valor final"}; !slices.Equal(p.Mapping.HeaderCells, want) {
+		t.Fatalf("header cells = %q, want %q instead of the ones sent", p.Mapping.HeaderCells, want)
+	}
+	edited, detected := p.Mapping, p.Mapping
+	detected.AmountColumn = ptr(2)
 	if got := e.impPreview(bank.ID, impTwoAmounts).Rows[0].Amount; got != eur(-100) {
 		t.Fatalf("a preview saved its mapping: amount = %+v", got)
 	}
@@ -497,7 +503,7 @@ func TestImportMappingRemembered(t *testing.T) {
 		t.Fatalf("another source used the mapping: %+v", p.Mapping)
 	}
 
-	create["mapping"] = impDefaultMapping()
+	create["mapping"] = detected
 	wantStatus(t, e.a("POST", "/imports", create), 200)
 	if p := e.impPreview(bank.ID, impTwoAmounts); *p.Mapping.AmountColumn != 2 {
 		t.Fatalf("a commit that stored nothing did not save its mapping: %+v", p.Mapping)
@@ -595,6 +601,9 @@ func TestImportValidation(t *testing.T) {
 
 	badMapping := impDefaultMapping()
 	badMapping.DebitColumn = ptr(1)
+	manyCells, controlCell := impDefaultMapping(), impDefaultMapping()
+	manyCells.HeaderCells = make([]string, 101)
+	controlCell.HeaderCells = []string{"a\x00"}
 	many := make([]impRow, 5001)
 	for i := range many {
 		many[i] = good[0]
@@ -606,6 +615,8 @@ func TestImportValidation(t *testing.T) {
 	}{
 		"unknown source":   {"sourceId", "sourceId", unknown},
 		"invalid mapping":  {"mapping.amountColumn", "mapping", badMapping},
+		"101 header cells": {"mapping.headerCells", "mapping", manyCells},
+		"NUL in a header":  {"mapping.headerCells", "mapping", controlCell},
 		"no rows":          {"rows", "rows", []impRow{}},
 		"5001 rows":        {"rows", "rows", many},
 		"blank file name":  {"fileName", "fileName", "  "},
@@ -846,4 +857,176 @@ func TestImportOtherCurrency(t *testing.T) {
 	create["mapping"] = p.Mapping
 	wantStatus(t, e.a("POST", "/imports", create), 201)
 	impWantStatuses(t, e.impPreview(bank.ID, csv), "error", "imported")
+}
+
+const impAboveFirst = "this line is above the first transaction; check the header line"
+
+// impSave imports csv into the source as the preview reads it, which saves its mapping.
+func (e *srcEnv) impSave(sourceID, csv string) impMapping {
+	e.t.Helper()
+	p := e.impPreview(sourceID, csv)
+	body := impCreateBody(sourceID, impRows(p))
+	body["mapping"] = p.Mapping
+	wantStatus(e.t, e.a("POST", "/imports", body), 201)
+	return p.Mapping
+}
+
+func impWantAmounts(t *testing.T, p impPreview, want ...int64) {
+	t.Helper()
+	got := make([]int64, len(p.Rows))
+	for i, r := range p.Rows {
+		got[i] = r.Amount.AmountCents
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("amounts = %v, want %v: %+v", got, want, p.Rows)
+	}
+}
+
+func TestImportSavedMappingFollowsTheHeader(t *testing.T) {
+	t.Parallel()
+	const (
+		header = "Data;Descritivo;Valor;Valor final\n"
+		rows   = "15-12-2026;RENDA;-9,00;-650,00\n16-12-2026;LUZ;-8,00;-45,00\n17-12-2026;CAFE;-7,00;-1,00\n"
+	)
+	for name, tc := range map[string]struct {
+		csv  string
+		line int
+	}{
+		"same line":         {"Banco\nConta;1\nTitular;Ana\n\n" + header + rows, 5},
+		"fewer lines above": {"Banco\nConta;1\n" + header + rows, 3},
+		"more lines above":  {"Banco\nConta;1\nTitular;Ana\nNIB;2\nMoeda;EUR\n\n" + header + rows, 7},
+		"case and padding":  {" DATA ;descritivo;Valor ;valor FINAL\n" + rows, 1},
+		"stray quote above": {"Conta \"ordem\n" + header + rows, 2},
+	} {
+		t.Run(name, func(t *testing.T) {
+			e := newSrcEnvDefault(t)
+			bank := e.create("Bank 1", "bank", nil)
+			saved := "Banco\nConta;1\nTitular;Ana\n\n" + header + "10-12-2026;A;-1,00;-2,00\n"
+			mapping := e.impPreview(bank.ID, saved).Mapping
+			mapping.AmountColumn = ptr(3)
+			body := impPreviewBody(bank.ID, saved)
+			body["mapping"] = mapping
+			p := decodeInto[impPreview](t, e.a("POST", "/imports/preview", body), 200)
+			create := impCreateBody(bank.ID, impRows(p))
+			create["mapping"] = p.Mapping
+			wantStatus(t, e.a("POST", "/imports", create), 201)
+
+			p = e.impPreview(bank.ID, tc.csv)
+			impWantStatuses(t, p, "new", "new", "new")
+			impWantAmounts(t, p, -65000, -4500, -100)
+			if p.Mapping.HeaderLine != tc.line {
+				t.Fatalf("header line = %d, want %d", p.Mapping.HeaderLine, tc.line)
+			}
+		})
+	}
+}
+
+func TestImportSavedMultilineHeader(t *testing.T) {
+	t.Parallel()
+	e := newSrcEnvDefault(t)
+	bank := e.create("Bank 1", "bank", nil)
+	header := "\"Data\nMov\";Descritivo;Valor;Valor final\n"
+	saved := e.impSave(bank.ID, "Banco\n"+header+"10-12-2026;A;-1,00;-2,00\n")
+	saved.AmountColumn = ptr(3)
+	create := impCreateBody(bank.ID, impRows(e.impPreview(bank.ID, "x;y\n"+header+"11-12-2026;B;-1,00;-2,00\n")))
+	create["mapping"] = saved
+	wantStatus(t, e.a("POST", "/imports", create), 201)
+	p := e.impPreview(bank.ID, header+"12-12-2026;C;-3,00;-4,00\n")
+	impWantAmounts(t, p, -400)
+	if p.Mapping.HeaderLine != 1 {
+		t.Fatalf("header line = %d, want 1", p.Mapping.HeaderLine)
+	}
+}
+
+func TestImportSavedMappingWithoutTheHeader(t *testing.T) {
+	t.Parallel()
+	e := newSrcEnvDefault(t)
+	bank := e.create("Bank 1", "bank", nil)
+	e.impSave(bank.ID, impCSV("10-12-2026;A;-1,00"))
+	p := e.impPreview(bank.ID, "11-12-2026;B;-2,00\n12-12-2026;C;-3,00\n")
+	impWantStatuses(t, p, "new", "new")
+	impWantAmounts(t, p, -200, -300)
+	if p.Mapping.HeaderLine != 0 || p.Mapping.HeaderCells != nil {
+		t.Fatalf("mapping = %+v, want no header", p.Mapping)
+	}
+}
+
+func TestImportSavedMappingWithSwappedColumns(t *testing.T) {
+	t.Parallel()
+	e := newSrcEnvDefault(t)
+	bank := e.create("Bank 1", "bank", nil)
+	e.impSave(bank.ID, "Data;Descritivo;Valor;Saldo\n10-12-2026;A;-1,00;1.000,00\n")
+	p := e.impPreview(bank.ID, "Data;Descritivo;Saldo;Valor\n11-12-2026;RENDA;350,00;-650,00\n")
+	impWantStatuses(t, p, "new")
+	impWantAmounts(t, p, -65000)
+}
+
+func TestImportSavedMappingWithoutCells(t *testing.T) {
+	t.Parallel()
+	e := newSrcEnvDefault(t)
+	bank := e.create("Bank 1", "bank", nil)
+	old := impDefaultMapping()
+	old.HeaderCells, old.AmountColumn = nil, ptr(3)
+	create := impCreateBody(bank.ID, impRows(e.impPreview(bank.ID, impTwoAmounts)))
+	create["mapping"] = old
+	wantStatus(t, e.a("POST", "/imports", create), 201)
+	if p := e.impPreview(bank.ID, impTwoAmounts); *p.Mapping.AmountColumn != 2 {
+		t.Fatalf("a mapping without header cells was reused: %+v", p.Mapping)
+	}
+}
+
+func TestImportSavedHeaderlessMapping(t *testing.T) {
+	t.Parallel()
+	e := newSrcEnvDefault(t)
+	bank := e.create("Bank 1", "bank", nil)
+	m := impDefaultMapping()
+	m.HeaderLine, m.HeaderCells, m.AmountColumn = 0, nil, ptr(3)
+	create := impCreateBody(bank.ID, impRows(e.impPreview(bank.ID, impTwoAmounts)))
+	create["mapping"] = m
+	wantStatus(t, e.a("POST", "/imports", create), 201)
+
+	p := e.impPreview(bank.ID, "11-12-2026;B;-3,00;-4,00\n12-12-2026;C;-5,00;-6,00\n")
+	impWantAmounts(t, p, -400, -600)
+	p = e.impPreview(bank.ID, impTwoAmounts)
+	if p.Mapping.HeaderLine != 1 || *p.Mapping.AmountColumn != 2 {
+		t.Fatalf("a headerless mapping was reused for a file with a header: %+v", p.Mapping)
+	}
+}
+
+func TestImportHeaderLineOverTransactions(t *testing.T) {
+	t.Parallel()
+	e := newSrcEnvDefault(t)
+	bank := e.create("Bank 1", "bank", nil)
+	csv := impCSV("10-12-2026;A;-1,00", "11-12-2026;B;-2,00", "12-12-2026;C;-3,00")
+	for line, want := range map[int][]string{
+		3:  {"2 " + impAboveFirst, "3 " + impAboveFirst, "4 "},
+		50: {"2 " + impAboveFirst, "3 " + impAboveFirst, "4 " + impAboveFirst},
+	} {
+		m := impDefaultMapping()
+		m.HeaderLine = line
+		body := impPreviewBody(bank.ID, csv)
+		body["mapping"] = m
+		p := decodeInto[impPreview](t, e.a("POST", "/imports/preview", body), 200)
+		var got []string
+		for _, r := range p.Rows {
+			got = append(got, fmt.Sprintf("%d %s", r.Line, r.Error))
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("header line %d: rows = %q, want %q", line, got, want)
+		}
+		if len(p.Columns) != 3 || len(p.Sample) == 0 {
+			t.Errorf("header line %d: columns = %q, sample = %q", line, p.Columns, p.Sample)
+		}
+	}
+}
+
+func TestImportControlCharactersInHeader(t *testing.T) {
+	t.Parallel()
+	e := newSrcEnvDefault(t)
+	bank := e.create("Bank 1", "bank", nil)
+	csv := "Data;Descritivo\x00;Valor\n10-12-2026;A;-1,00\n"
+	if m := e.impSave(bank.ID, csv); !slices.Equal(m.HeaderCells, []string{"Data", "Descritivo", "Valor"}) {
+		t.Fatalf("header cells = %q", m.HeaderCells)
+	}
+	impWantStatuses(t, e.impPreview(bank.ID, csv), "imported")
 }
