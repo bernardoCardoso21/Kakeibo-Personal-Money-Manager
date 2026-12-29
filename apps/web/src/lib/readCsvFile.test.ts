@@ -19,9 +19,8 @@ describe('readCsvFile', () => {
   });
 
   it('falls back to Windows-1252', async () => {
-    await expect(readCsvFile(file(latin('Descrição')))).resolves.toBe(
-      'Descrição',
-    );
+    const bytes = [...latin('Descrição '), 0x80];
+    await expect(readCsvFile(file(bytes))).resolves.toBe('Descrição €');
   });
 
   it.each([
