@@ -543,6 +543,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/summary/income-trend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Income per category and month, with its average and change */
+        get: operations["getIncomeTrend"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/dashboard": {
         parameters: {
             query?: never;
@@ -1378,6 +1395,30 @@ export interface components {
             status: components["schemas"]["BudgetStatus"];
             byCategory: components["schemas"]["CategoryAmount"][];
             byDay: components["schemas"]["DayPoint"][];
+        };
+        IncomeTrend: {
+            /** @example 2026-01 */
+            start: string;
+            /** @example 2026-12 */
+            end: string;
+            /** @description Every month of the window, oldest first. */
+            months: string[];
+            /** @description Income categories with income in the window, archived ones included, in the order of the category list. */
+            streams: components["schemas"]["IncomeStream"][];
+        };
+        IncomeStream: {
+            /** Format: uuid */
+            categoryId: string;
+            name: string;
+            color: string;
+            icon: string;
+            total: components["schemas"]["Money"];
+            /** @description One amount per entry of `months`; 0 for a month without income. */
+            byMonth: components["schemas"]["Money"][];
+            /** @description Monthly average over the window's complete months. Absent when there are none. */
+            average?: components["schemas"]["Money"];
+            /** @description Last 3 complete months against the 3 before them. Absent with fewer than 6 complete months or no earlier income. */
+            changePercent?: number;
         };
         IncomeBar: {
             /** @example 2026-12 */
@@ -2694,6 +2735,33 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PeriodSummary"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getIncomeTrend: {
+        parameters: {
+            query?: {
+                /** @description Last month of the window, `YYYY-MM`. Defaults to the current month. */
+                end?: string;
+                /** @description Length of the window in months. */
+                months?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Income trend. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IncomeTrend"];
                 };
             };
             400: components["responses"]["BadRequest"];

@@ -871,6 +871,29 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
 
+  /summary/income-trend:
+    get:
+      tags: [Summaries]
+      operationId: getIncomeTrend
+      summary: Income per category and month, with its average and change
+      parameters:
+        - name: end
+          in: query
+          description: Last month of the window, `YYYY-MM`. Defaults to the current month.
+          schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$', example: 2026-12 }
+        - name: months
+          in: query
+          description: Length of the window in months.
+          schema: { type: integer, minimum: 3, maximum: 24, default: 12 }
+      responses:
+        '200':
+          description: Income trend.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IncomeTrend' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
   /dashboard:
     get:
       tags: [Dashboard]
@@ -2001,6 +2024,41 @@ components:
         byDay:
           type: array
           items: { $ref: '#/components/schemas/DayPoint' }
+
+    IncomeTrend:
+      type: object
+      required: [start, end, months, streams]
+      properties:
+        start: { type: string, example: 2026-01 }
+        end: { type: string, example: 2026-12 }
+        months:
+          type: array
+          description: Every month of the window, oldest first.
+          items: { type: string, example: 2026-12 }
+        streams:
+          type: array
+          description: Income categories with income in the window, archived ones included, in the order of the category list.
+          items: { $ref: '#/components/schemas/IncomeStream' }
+
+    IncomeStream:
+      type: object
+      required: [categoryId, name, color, icon, total, byMonth]
+      properties:
+        categoryId: { type: string, format: uuid }
+        name: { type: string }
+        color: { type: string }
+        icon: { type: string }
+        total: { $ref: '#/components/schemas/Money' }
+        byMonth:
+          type: array
+          description: One amount per entry of `months`; 0 for a month without income.
+          items: { $ref: '#/components/schemas/Money' }
+        average:
+          $ref: '#/components/schemas/Money'
+          description: Monthly average over the window's complete months. Absent when there are none.
+        changePercent:
+          type: number
+          description: Last 3 complete months against the 3 before them. Absent with fewer than 6 complete months or no earlier income.
 
     IncomeBar:
       type: object

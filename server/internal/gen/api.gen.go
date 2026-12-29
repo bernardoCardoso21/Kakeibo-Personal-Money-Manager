@@ -829,6 +829,42 @@ type IncomeBar struct {
 // IncomeKind defines model for IncomeKind.
 type IncomeKind string
 
+// IncomeStream defines model for IncomeStream.
+type IncomeStream struct {
+	// Average Monthly average over the window's complete months. Absent when there are none.
+	//
+	// Example: {"amountCents":1234,"currency":"EUR"}
+	Average *Money `json:"average,omitempty"`
+
+	// ByMonth One amount per entry of `months`; 0 for a month without income.
+	ByMonth    []Money            `json:"byMonth"`
+	CategoryId openapi_types.UUID `json:"categoryId"`
+
+	// ChangePercent Last 3 complete months against the 3 before them. Absent with fewer than 6 complete months or no earlier income.
+	ChangePercent *float32 `json:"changePercent,omitempty"`
+	Color         string   `json:"color"`
+	Icon          string   `json:"icon"`
+	Name          string   `json:"name"`
+
+	// Total Example: {"amountCents":1234,"currency":"EUR"}
+	Total Money `json:"total"`
+}
+
+// IncomeTrend defines model for IncomeTrend.
+type IncomeTrend struct {
+	// End Example: 2026-12
+	End string `json:"end"`
+
+	// Months Every month of the window, oldest first.
+	Months []string `json:"months"`
+
+	// Start Example: 2026-01
+	Start string `json:"start"`
+
+	// Streams Income categories with income in the window, archived ones included, in the order of the category list.
+	Streams []IncomeStream `json:"streams"`
+}
+
 // JobRunResult defines model for JobRunResult.
 type JobRunResult struct {
 	RulesProcessed     int `json:"rulesProcessed"`
@@ -1372,6 +1408,15 @@ type ListSourcesParams struct {
 	IncludeArchived *bool `form:"includeArchived,omitempty" json:"includeArchived,omitempty"`
 }
 
+// GetIncomeTrendParams defines parameters for GetIncomeTrend.
+type GetIncomeTrendParams struct {
+	// End Last month of the window, `YYYY-MM`. Defaults to the current month.
+	End *string `form:"end,omitempty" json:"end,omitempty"`
+
+	// Months Length of the window in months.
+	Months *int `form:"months,omitempty" json:"months,omitempty"`
+}
+
 // ListTransactionsParams defines parameters for ListTransactions.
 type ListTransactionsParams struct {
 	// From Inclusive start date.
@@ -1620,6 +1665,9 @@ type ServerInterface interface {
 	// GetDaySummary Totals and budget status for one day
 	// (GET /summary/day/{date})
 	GetDaySummary(w http.ResponseWriter, r *http.Request, date openapi_types.Date)
+	// GetIncomeTrend Income per category and month, with its average and change
+	// (GET /summary/income-trend)
+	GetIncomeTrend(w http.ResponseWriter, r *http.Request, params GetIncomeTrendParams)
 	// GetMonthSummary Totals, category breakdown, daily series and budget status for a month
 	// (GET /summary/month/{month})
 	GetMonthSummary(w http.ResponseWriter, r *http.Request, month Month)
@@ -1925,6 +1973,12 @@ func (_ Unimplemented) UnarchiveSource(w http.ResponseWriter, r *http.Request, i
 // GetDaySummary Totals and budget status for one day
 // (GET /summary/day/{date})
 func (_ Unimplemented) GetDaySummary(w http.ResponseWriter, r *http.Request, date openapi_types.Date) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetIncomeTrend Income per category and month, with its average and change
+// (GET /summary/income-trend)
+func (_ Unimplemented) GetIncomeTrend(w http.ResponseWriter, r *http.Request, params GetIncomeTrendParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -3123,6 +3177,52 @@ func (siw *ServerInterfaceWrapper) GetDaySummary(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// GetIncomeTrend operation middleware
+func (siw *ServerInterfaceWrapper) GetIncomeTrend(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetIncomeTrendParams
+
+	// ------------- Optional query parameter "end" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "end", r.URL.Query(), &params.End, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "end"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "end", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "months" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "months", r.URL.Query(), &params.Months, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "months"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "months", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetIncomeTrend(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetMonthSummary operation middleware
 func (siw *ServerInterfaceWrapper) GetMonthSummary(w http.ResponseWriter, r *http.Request) {
 
@@ -3782,6 +3882,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/summary/month/{month}", wrapper.GetMonthSummary)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/summary/income-trend", wrapper.GetIncomeTrend)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/dashboard", wrapper.GetDashboard)
@@ -6624,6 +6727,60 @@ func (response GetDaySummary401ApplicationProblemPlusJSONResponse) VisitGetDaySu
 	return err
 }
 
+type GetIncomeTrendRequestObject struct {
+	Params GetIncomeTrendParams
+}
+
+type GetIncomeTrendResponseObject interface {
+	VisitGetIncomeTrendResponse(w http.ResponseWriter) error
+}
+
+type GetIncomeTrend200JSONResponse IncomeTrend
+
+func (response GetIncomeTrend200JSONResponse) VisitGetIncomeTrendResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetIncomeTrend400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response GetIncomeTrend400ApplicationProblemPlusJSONResponse) VisitGetIncomeTrendResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetIncomeTrend401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetIncomeTrend401ApplicationProblemPlusJSONResponse) VisitGetIncomeTrendResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetMonthSummaryRequestObject struct {
 	Month Month `json:"month"`
 }
@@ -7375,6 +7532,9 @@ type StrictServerInterface interface {
 	// GetDaySummary Totals and budget status for one day
 	// (GET /summary/day/{date})
 	GetDaySummary(ctx context.Context, request GetDaySummaryRequestObject) (GetDaySummaryResponseObject, error)
+	// GetIncomeTrend Income per category and month, with its average and change
+	// (GET /summary/income-trend)
+	GetIncomeTrend(ctx context.Context, request GetIncomeTrendRequestObject) (GetIncomeTrendResponseObject, error)
 	// GetMonthSummary Totals, category breakdown, daily series and budget status for a month
 	// (GET /summary/month/{month})
 	GetMonthSummary(ctx context.Context, request GetMonthSummaryRequestObject) (GetMonthSummaryResponseObject, error)
@@ -8751,6 +8911,32 @@ func (sh *strictHandler) GetDaySummary(w http.ResponseWriter, r *http.Request, d
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetDaySummaryResponseObject); ok {
 		if err := validResponse.VisitGetDaySummaryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetIncomeTrend operation middleware
+func (sh *strictHandler) GetIncomeTrend(w http.ResponseWriter, r *http.Request, params GetIncomeTrendParams) {
+	var request GetIncomeTrendRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetIncomeTrend(ctx, request.(GetIncomeTrendRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetIncomeTrend")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetIncomeTrendResponseObject); ok {
+		if err := validResponse.VisitGetIncomeTrendResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

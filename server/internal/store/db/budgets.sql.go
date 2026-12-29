@@ -115,6 +115,61 @@ func (q *Queries) ExpenseByCategory(ctx context.Context, arg ExpenseByCategoryPa
 	return items, nil
 }
 
+const incomeByCategoryMonth = `-- name: IncomeByCategoryMonth :many
+SELECT c.id, c.name, c.color, c.icon,
+       date_trunc('month', t.date)::date AS month,
+       SUM(t.amount_cents)::BIGINT AS amount_cents
+FROM transactions t
+JOIN categories c ON c.user_id = t.user_id AND c.id = t.category_id
+WHERE t.user_id = $1
+  AND t.type = 'income'
+  AND t.date BETWEEN $2::date AND $3::date
+GROUP BY c.id, date_trunc('month', t.date)::date
+ORDER BY c.sort_order, c.name, c.id, month
+`
+
+type IncomeByCategoryMonthParams struct {
+	UserID   uuid.UUID
+	FromDate pgtype.Date
+	ToDate   pgtype.Date
+}
+
+type IncomeByCategoryMonthRow struct {
+	ID          uuid.UUID
+	Name        string
+	Color       string
+	Icon        string
+	Month       pgtype.Date
+	AmountCents int64
+}
+
+func (q *Queries) IncomeByCategoryMonth(ctx context.Context, arg IncomeByCategoryMonthParams) ([]IncomeByCategoryMonthRow, error) {
+	rows, err := q.db.Query(ctx, incomeByCategoryMonth, arg.UserID, arg.FromDate, arg.ToDate)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []IncomeByCategoryMonthRow{}
+	for rows.Next() {
+		var i IncomeByCategoryMonthRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Color,
+			&i.Icon,
+			&i.Month,
+			&i.AmountCents,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listMonthlyBudgetsThrough = `-- name: ListMonthlyBudgetsThrough :many
 SELECT month, amount_cents
 FROM monthly_budgets

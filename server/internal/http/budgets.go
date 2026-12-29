@@ -2,6 +2,7 @@ package http
 
 import (
 	"context"
+	"errors"
 
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
@@ -66,6 +67,10 @@ func (a *API) GetMonthSummary(ctx context.Context, req gen.GetMonthSummaryReques
 		return nil, err
 	}
 	return gen.GetMonthSummary200JSONResponse(toPeriodSummary(s)), nil
+}
+
+func (a *API) GetIncomeTrend(_ context.Context, _ gen.GetIncomeTrendRequestObject) (gen.GetIncomeTrendResponseObject, error) {
+	return nil, errors.New("income trend: not implemented")
 }
 
 func (a *API) GetDashboard(ctx context.Context, _ gen.GetDashboardRequestObject) (gen.GetDashboardResponseObject, error) {
