@@ -208,6 +208,13 @@ func insertDemoData(ctx context.Context, tx pgx.Tx, userID uuid.UUID, data demo.
 	for _, b := range data.Budgets {
 		batch.Queue("INSERT INTO monthly_budgets (user_id, month, amount_cents) VALUES ($1, $2, $3)", userID, b.Month, b.AmountCents)
 	}
+	for _, r := range data.TaxRates {
+		cat, err := category("income", r.Category)
+		if err != nil {
+			return err
+		}
+		batch.Queue("UPDATE categories SET tax_rate_bps = $3, tax_from = $4 WHERE user_id = $1 AND id = $2", userID, cat, r.RateBps, r.From)
+	}
 	for _, b := range data.NamedBudgets {
 		var startWeek *time.Time
 		if !b.StartWeek.IsZero() {

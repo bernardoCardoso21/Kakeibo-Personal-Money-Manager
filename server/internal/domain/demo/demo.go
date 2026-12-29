@@ -147,6 +147,10 @@ func Generate(seed int64, today time.Time) Dataset {
 			{Name: "Groceries", AmountCents: 15000, Period: "weeks", IntervalWeeks: 2, StartWeek: budget.WeekOf(firstMonth).Start(), Categories: []string{"Food"}},
 			{Name: "Hobbies", AmountCents: 150000, Period: "year", Categories: []string{"TCGs", "Trips"}},
 		},
+		TaxRates: []TaxRate{
+			{Category: "Cardmarket sales", RateBps: 2000, From: firstMonth},
+			{Category: "Metafy", RateBps: 2500, From: firstMonth},
+		},
 	}
 	balance := map[string]int64{}
 	for _, s := range d.Sources {
