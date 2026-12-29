@@ -10,7 +10,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { shortDate } from '@/lib/amounts';
+import { compactEuros, shortDate } from '@/lib/amounts';
 
 interface Point {
   date: string;
@@ -18,13 +18,6 @@ interface Point {
   spent: number;
   budget: number;
 }
-
-const euros = new Intl.NumberFormat('pt-PT', {
-  style: 'currency',
-  currency: 'EUR',
-  notation: 'compact',
-  maximumFractionDigits: 0,
-});
 
 function ChartTooltip({
   active,
@@ -91,7 +84,7 @@ export default function DailyChart({ days }: { days: Schemas['DayPoint'][] }) {
               tickLine={false}
               axisLine={false}
               tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }}
-              tickFormatter={(v: number) => euros.format(v)}
+              tickFormatter={(v: number) => compactEuros(v)}
             />
             <Tooltip
               cursor={{ fill: 'var(--muted)' }}

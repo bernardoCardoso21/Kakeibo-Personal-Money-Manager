@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { changeLabel, chartSeries } from './incomeTrend';
+import { changeLabel, chartSeries } from './trendSeries';
 import { stream } from './trendFixtures';
 
 describe('changeLabel', () => {
