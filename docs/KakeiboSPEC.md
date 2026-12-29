@@ -136,7 +136,7 @@ Status legend: `⬜ Not started` · `🟡 In progress` · `✅ Done` · `⛔ Blo
 | 17 | CSV import & export | ✅ Done | 2026-12-29 | ADR-0017 |
 | 18 | Income stream trends | ✅ Done | 2026-12-29 | ADR-0018 |
 | 19 | Forecast | ✅ Done | 2026-12-29 | ADR-0019 |
-| 20 | Tax set-aside | ⬜ Not started | — | |
+| 20 | Tax set-aside | 🟡 In progress | 2026-12-29 | |
 | B1+ | Backlog phases (optional, §7) | ⏸ Deferred | — | |
 
 ---
@@ -1437,7 +1437,7 @@ Until Phase 13 the local `kakeibo` database is the only copy of the owner's real
 ---
 
 ### Phase 20 — Tax set-aside
-**Status:** ⬜ Not started
+**Status:** 🟡 In progress
 
 **Goal:** know how much income to keep for tax, and have free money reflect it.
 
