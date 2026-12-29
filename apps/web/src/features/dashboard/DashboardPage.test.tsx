@@ -278,6 +278,19 @@ describe('DashboardPage tax reserve', () => {
     expect(calls).toBe(1);
   });
 
+  it('shows no minus sign when no tax was paid yet', async () => {
+    serve(dashboard({ taxReserve: eur(51250) }));
+    server.use(
+      http.get(`${API}/tax-reserve`, () =>
+        HttpResponse.json(reserve({ reserve: eur(51250), payments: eur(0) })),
+      ),
+    );
+    renderWithRouter(<DashboardPage />);
+    await userEvent.click(await screen.findByText(summary));
+    const payments = (await screen.findByText('Tax payments')).closest('li');
+    expect(payments).toHaveTextContent(`Tax payments${money(0)}`);
+  });
+
   it('says so when more tax was paid than set aside', async () => {
     serve(dashboard({ taxReserve: eur(0) }));
     server.use(
