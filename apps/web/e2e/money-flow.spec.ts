@@ -29,6 +29,11 @@ interface Dashboard {
   };
 }
 
+interface Forecast {
+  openingBalance: Money;
+  months: { committedExpense: Money; committedBalance: Money }[];
+}
+
 function lisbonToday() {
   const [y, m, d] = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Europe/Lisbon',
@@ -247,4 +252,51 @@ test('log in, add a source and an expense, set a budget, and read the same numbe
   await page.getByRole('link', { name: 'Transactions' }).click();
   await expect(page.getByText('Groceries')).toBeVisible();
   await expect(page.getByText('Supermercado São João')).toHaveCount(0);
+
+  await page.getByRole('link', { name: 'Recurring' }).click();
+  await page.getByRole('button', { name: 'New recurring' }).click();
+  const ruleDialog = page.getByRole('dialog');
+  await ruleDialog.getByLabel('Amount').fill('300');
+  await ruleDialog.getByLabel('Source').selectOption({ label: 'E2E Bank' });
+  await ruleDialog.getByLabel('Category').selectOption({ label: 'Utilities' });
+  await ruleDialog.getByLabel('Repeats').selectOption({ label: 'Monthly' });
+  await ruleDialog.getByLabel('Day of month').fill('1');
+  await ruleDialog.getByLabel('Start date').fill(isoToday());
+  await ruleDialog.getByLabel('Note').fill('Rent');
+  await ruleDialog.getByRole('button', { name: 'Save' }).click();
+  await expect(ruleDialog).toBeHidden();
+
+  const forecasting = page.waitForResponse(
+    (r) => new URL(r.url()).pathname === '/forecast' && r.ok(),
+  );
+  await page.getByRole('link', { name: 'Forecast' }).click();
+  const forecast = (await (await forecasting).json()) as Forecast;
+  const next = forecast.months[1]!;
+  expect(next.committedExpense.amountCents).toBe(30000);
+  expect(next.committedBalance.amountCents).toBe(
+    forecast.openingBalance.amountCents - 30000,
+  );
+  await expect(page.getByTestId('balance-today')).toHaveText(
+    fmt(forecast.openingBalance.amountCents),
+  );
+  await expect(page.getByTestId('balance-committed')).toHaveText(
+    fmt(forecast.months.at(-1)!.committedBalance.amountCents),
+  );
+  await expect(page.getByTestId('projection-note')).toContainText(
+    'No projection yet',
+  );
+  const upcoming = page.getByRole('table', { name: 'Forecast by month' });
+  await expect(upcoming.getByRole('row')).toHaveCount(2 + 7);
+  await expect(upcoming.getByRole('row').nth(3)).toContainText(fmt(30000));
+  await page
+    .getByText(/\(1\)$/)
+    .first()
+    .click();
+  await expect(page.getByText('Rent').first()).toBeVisible();
+
+  await page.getByRole('radio', { name: '3 months' }).click();
+  await expect(upcoming.getByRole('row')).toHaveCount(2 + 4);
+  await expect(page).toHaveURL(/\/forecast\?months=3$/);
+  await page.reload();
+  await expect(upcoming.getByRole('row')).toHaveCount(2 + 4);
 });
