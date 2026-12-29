@@ -135,7 +135,7 @@ Status legend: `⬜ Not started` · `🟡 In progress` · `✅ Done` · `⛔ Blo
 | 16 | Named budgets | ✅ Done | 2026-12-28 | ADR-0016 |
 | 17 | CSV import & export | ✅ Done | 2026-12-29 | ADR-0017 |
 | 18 | Income stream trends | ✅ Done | 2026-12-29 | ADR-0018 |
-| 19 | Forecast | 🟡 In progress | 2026-12-29 | |
+| 19 | Forecast | ✅ Done | 2026-12-29 | ADR-0019 |
 | 20 | Tax set-aside | ⬜ Not started | — | |
 | B1+ | Backlog phases (optional, §7) | ⏸ Deferred | — | |
 
@@ -1405,19 +1405,19 @@ Until Phase 13 the local `kakeibo` database is the only copy of the owner's real
 ---
 
 ### Phase 19 — Forecast
-**Status:** 🟡 In progress
+**Status:** ✅ Done
 
 **Goal:** see committed and projected money for the coming months, always shown apart.
 
 **Design:** `docs/superpowers/specs/2026-12-29-import-trends-forecast-tax-design.md` (section "Phase 19") · **Plan:** `docs/superpowers/plans/2026-12-29-forecast.md`
 
 **Tasks**
-- [ ] Forecast maths in `domain/forecast`.
-- [ ] `GET /forecast`.
-- [ ] Shared hook.
-- [ ] Forecast page with chart, table and committed items.
-- [ ] E2E and a browser review.
-- [ ] ADR-0019.
+- [x] Forecast maths in `domain/forecast`.
+- [x] `GET /forecast`.
+- [x] Shared hook.
+- [x] Forecast page with chart, table and committed items.
+- [x] E2E and a browser review.
+- [x] ADR-0019.
 
 **Acceptance criteria**
 - The page shows the rest of this month and the next 3, 6 or 12 months, with committed and projected figures in separate, labelled columns and lines.
@@ -1425,6 +1425,14 @@ Until Phase 13 the local `kakeibo` database is the only copy of the owner's real
 - Paused and held rules, transfers, adjustments and other users' data never count.
 - Without a complete month there is no projection, and the page says why.
 - Every figure in the chart can also be read as text.
+
+**Session log**
+- 2026-12-29. Built `GET /forecast` and the Forecast page: end balances, a chart with a solid committed line and a dashed projected one, a table per month, and the committed items of each month on demand. Web only, no migration.
+- Decision (owner): the month of the first entry counts in the average only when that entry is dated the 1st (§8, ADR-0019).
+- The page offers 3, 6 or 12 months; the API takes 1 to 12.
+- The browser review led to centred group headers and a month column that stays visible while the table scrolls. The final review found two missing tests, now added.
+- Checked in Chromium with demo data, light and dark, at 1280 and 390 px, plus made-up negative balances and a forecast without projection. `GET /forecast?months=12` has a p95 of about 12 ms with 10k transactions.
+- Follow-ups are in §9.
 
 ---
 
