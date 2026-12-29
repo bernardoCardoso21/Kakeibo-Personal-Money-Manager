@@ -1327,14 +1327,14 @@ Until Phase 13 the local `kakeibo` database is the only copy of the owner's real
 **Design:** `docs/superpowers/specs/2026-12-29-import-trends-forecast-tax-design.md` · **Plan:** `docs/superpowers/plans/2026-12-29-csv-import-export.md`
 
 **Tasks**
-- [ ] CSV parsing and column detection in `domain/csvimport`.
-- [ ] Import keys and duplicate matching.
-- [ ] Tables, service and `/imports` endpoints.
-- [ ] `GET /transactions/export`.
-- [ ] Shared hooks and file reading.
-- [ ] Import page and export button.
-- [ ] E2E and a browser review.
-- [ ] ADR-0017.
+- [x] CSV parsing and column detection in `domain/csvimport`.
+- [x] Import keys and duplicate matching.
+- [x] Tables, service and `/imports` endpoints.
+- [x] `GET /transactions/export`.
+- [x] Shared hooks and file reading.
+- [x] Import page and export button.
+- [x] E2E and a browser review.
+- [x] ADR-0017.
 
 **Acceptance criteria**
 - Importing the same file twice adds nothing the second time.
@@ -1448,6 +1448,7 @@ Each one is a single-session phase. Add it to the tracker when you pick it up.
 | 2026-12-28 | New Phase 15 "Showcase & easy install", done ahead of the deferred Phases 13 and 14: the demo for friends is a recorded tour (nothing hosted), and forks install with Docker and a start script that builds locally | Owner's choice: no hosting to pay for or maintain, and one tool to install for non-developers | ADR-0015 |
 | 2026-12-28 | New Phase 16 "Named budgets", ahead of the deferred phases: they sit next to the monthly budget instead of replacing it, count by category, and repeat every N weeks, month or year. Web only | Owner's choice: several budgets with their own periods, without changing safe-to-spend, dashboard or reports | ADR-0016 |
 | 2026-12-29 | New Phases 17 to 20 (CSV import and export, income trends, forecast, tax set-aside), ahead of the deferred phases | Owner's choice after comparing with MyCFO: the gaps worth closing in a self-hosted app | — |
+| 2026-12-29 | CSV imports use a column mapping remembered per source, flag possible duplicates instead of skipping them, never add income to the budget unasked, and can be undone as a whole | Owner approved the design; works for any bank and keeps the budget and history predictable | ADR-0017 |
 
 ---
 
@@ -1520,3 +1521,10 @@ Each one is a single-session phase. Add it to the tracker when you pick it up.
 - [ ] Phase 16: named budgets on mobile.
 - [ ] Phase 16: a named budget deleted in another tab disappears about 1.4 s after paging it, and keyboard focus is lost.
 - [ ] `localToday` is repeated in five services; share it when one of them next changes.
+- [ ] Phase 17: import and export on mobile.
+- [ ] Phase 17: error rows in the import review show only the line and reason; show the row's text (API contract change).
+- [ ] Phase 17: at 1024 px long bank descriptions wrap over many lines in the import review, and focus behind its sticky bar has no automated test.
+- [ ] Phase 17: two stray quotes on different CSV rows can pair up and merge the rows between them without an error.
+- [ ] Phase 17: "Past imports" has no retry when its list fails to load.
+- [ ] Web, dark mode: native checkboxes and date icons keep their light style; try `color-scheme: dark`.
+- [ ] Deleting a source while one of its transactions is being edited, deleted or undone may deadlock (one request gets a 500, no data lost). Reasoned from the lock order, not reproduced.

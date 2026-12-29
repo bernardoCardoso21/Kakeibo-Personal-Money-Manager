@@ -14,6 +14,7 @@ _All the data in these images is fake._
 - **Named budgets.** Keep several budgets, each with its own categories and a period of weeks, a month or a year.
 - **All your money together.** Bank accounts, savings, cash and online platforms, with transfers between them and your net worth.
 - **Quick to use.** Press `N` on any page to add an expense.
+- **Import and export.** Read your bank's CSV file, check the rows before saving, and undo an import. Export any list of transactions for Excel.
 - **Bills and salary post themselves.** Set up a recurring payment once and see what is coming next.
 - **Reports by day, week and month.** Where your money went, by category and against your budget.
 - **Savings goals.** Set money aside and see how much you need each month to get there in time.
