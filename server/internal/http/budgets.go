@@ -68,13 +68,33 @@ func (a *API) GetMonthSummary(ctx context.Context, req gen.GetMonthSummaryReques
 	return gen.GetMonthSummary200JSONResponse(toPeriodSummary(s)), nil
 }
 
+func (a *API) GetIncomeTrend(ctx context.Context, req gen.GetIncomeTrendRequestObject) (gen.GetIncomeTrendResponseObject, error) {
+	var end *budget.Month
+	if req.Params.End != nil {
+		m, err := budget.ParseMonth(*req.Params.End)
+		if err != nil {
+			return nil, &service.ValidationError{Field: "end", Message: "must be YYYY-MM"}
+		}
+		end = &m
+	}
+	months := 12
+	if req.Params.Months != nil {
+		months = *req.Params.Months
+	}
+	t, err := a.Summaries.IncomeTrend(ctx, userID(ctx), end, months)
+	if err != nil {
+		return nil, err
+	}
+	return gen.GetIncomeTrend200JSONResponse(toIncomeTrend(t)), nil
+}
+
 func (a *API) GetDashboard(ctx context.Context, _ gen.GetDashboardRequestObject) (gen.GetDashboardResponseObject, error) {
 	d, err := a.Summaries.Dashboard(ctx, userID(ctx))
 	if err != nil {
 		return nil, err
 	}
 	bar := d.IncomeBar
-	return gen.GetDashboard200JSONResponse{
+	out := gen.GetDashboard200JSONResponse{
 		Today: openapi_types.Date{Time: d.Today},
 		IncomeBar: gen.IncomeBar{
 			Month:     bar.Month.String(),
@@ -98,7 +118,12 @@ func (a *API) GetDashboard(ctx context.Context, _ gen.GetDashboardRequestObject)
 			Status:    gen.BudgetStatus(d.MonthBudget.Status),
 		},
 		UpcomingRecurring: toUpcoming(d.Upcoming),
-	}, nil
+	}
+	if d.TaxReserveCents != nil {
+		reserve := eurMoney(*d.TaxReserveCents)
+		out.TaxReserve = &reserve
+	}
+	return out, nil
 }
 
 func parseMonth(s string) (budget.Month, error) {
@@ -154,6 +179,37 @@ func toPeriodSummary(s service.PeriodSummary) gen.PeriodSummary {
 			Date: openapi_types.Date{Time: d.Date}, Income: eurMoney(d.IncomeCents),
 			Expense: eurMoney(d.ExpenseCents), Budget: eurMoney(d.BudgetCents),
 		}
+	}
+	return out
+}
+
+func toIncomeTrend(t service.IncomeTrend) gen.IncomeTrend {
+	out := gen.IncomeTrend{
+		Start:   t.Months[0].String(),
+		End:     t.Months[len(t.Months)-1].String(),
+		Months:  make([]string, len(t.Months)),
+		Streams: make([]gen.IncomeStream, len(t.Streams)),
+	}
+	for i, m := range t.Months {
+		out.Months[i] = m.String()
+	}
+	for i, s := range t.Streams {
+		st := gen.IncomeStream{
+			CategoryId: s.ID, Name: s.Name, Color: s.Color, Icon: s.Icon,
+			Total: eurMoney(s.TotalCents), ByMonth: make([]gen.Money, len(s.ByMonth)),
+		}
+		for j, c := range s.ByMonth {
+			st.ByMonth[j] = eurMoney(c)
+		}
+		if s.Stats.AverageCents != nil {
+			avg := eurMoney(*s.Stats.AverageCents)
+			st.Average = &avg
+		}
+		if s.Stats.ChangePercent != nil {
+			change := float32(*s.Stats.ChangePercent)
+			st.ChangePercent = &change
+		}
+		out.Streams[i] = st
 	}
 	return out
 }

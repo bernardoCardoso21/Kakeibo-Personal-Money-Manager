@@ -4,6 +4,8 @@ import (
 	"math/rand/v2"
 	"sort"
 	"time"
+
+	"github.com/BernardoCardoso/kakeibo/server/internal/domain/budget"
 )
 
 type Source struct {
@@ -63,12 +65,29 @@ type Budget struct {
 	AmountCents int64
 }
 
+type NamedBudget struct {
+	Name          string
+	AmountCents   int64
+	Period        string
+	IntervalWeeks int
+	StartWeek     time.Time
+	Categories    []string
+}
+
+type TaxRate struct {
+	Category string
+	RateBps  int
+	From     time.Time
+}
+
 type Dataset struct {
 	Sources      []Source
 	Transactions []Transaction
 	Rules        []Rule
 	Goals        []Goal
 	Budgets      []Budget
+	NamedBudgets []NamedBudget
+	TaxRates     []TaxRate
 }
 
 const (
@@ -124,6 +143,14 @@ func Generate(seed int64, today time.Time) Dataset {
 			{coaching, "Coaching Platform", "platform", 6000, "#0d9488", "graduation-cap"},
 		},
 		Budgets: []Budget{{firstMonth, 175000}, {thisMonth, 180000}},
+		NamedBudgets: []NamedBudget{
+			{Name: "Groceries", AmountCents: 15000, Period: "weeks", IntervalWeeks: 2, StartWeek: budget.WeekOf(firstMonth).Start(), Categories: []string{"Food"}},
+			{Name: "Hobbies", AmountCents: 150000, Period: "year", Categories: []string{"TCGs", "Trips"}},
+		},
+		TaxRates: []TaxRate{
+			{Category: "Cardmarket sales", RateBps: 2000, From: firstMonth},
+			{Category: "Metafy", RateBps: 2500, From: firstMonth},
+		},
 	}
 	balance := map[string]int64{}
 	for _, s := range d.Sources {

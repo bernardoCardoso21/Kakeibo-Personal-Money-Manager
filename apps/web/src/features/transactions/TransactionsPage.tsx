@@ -8,11 +8,13 @@ import {
   useCreateTransaction,
   useCreateTransfer,
   useDeleteTransaction,
+  useExportTransactions,
   useSources,
   useTransactions,
   type TransactionFilters,
 } from '@kakeibo/shared';
-import { ArrowRight, Plus, Trash2 } from 'lucide-react';
+import { Link } from '@tanstack/react-router';
+import { ArrowRight, Download, Plus, Trash2, Upload } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { errorMessage, FormError } from '@/components/form';
@@ -20,6 +22,7 @@ import { EmptyState, PageHeader } from '@/components/page';
 import { Button } from '@/components/ui/button';
 import { Input, NativeSelect } from '@/components/ui/input';
 import { signedAmount } from '@/lib/amounts';
+import { downloadBlob } from '@/lib/download';
 import { TransactionDrawer } from './TransactionDrawer';
 
 type Transaction = Schemas['Transaction'];
@@ -43,6 +46,7 @@ export function TransactionsPage() {
   const del = useDeleteTransaction();
   const createTransaction = useCreateTransaction();
   const createTransfer = useCreateTransfer();
+  const exportCsv = useExportTransactions();
   const [editing, setEditing] = useState<Transaction | 'new' | null>(null);
 
   const sourceName = useMemo(
@@ -126,6 +130,18 @@ export function TransactionsPage() {
     }
   }
 
+  async function exportFiltered() {
+    try {
+      const csv = await exportCsv.mutateAsync({
+        ...filters,
+        q: search.trim() || undefined,
+      });
+      downloadBlob(csv, 'kakeibo-transactions.csv');
+    } catch (error) {
+      toast.error(errorMessage(error));
+    }
+  }
+
   const hasFilters =
     !!q || Object.values(filters).some((v) => v !== undefined && v !== '');
 
@@ -134,9 +150,23 @@ export function TransactionsPage() {
       <PageHeader
         title="Transactions"
         actions={
-          <Button onClick={() => setEditing('new')} aria-keyshortcuts="N">
-            <Plus /> Add transaction
-          </Button>
+          <>
+            <Button asChild variant="outline">
+              <Link to="/import">
+                <Upload /> Import
+              </Link>
+            </Button>
+            <Button
+              variant="outline"
+              disabled={exportCsv.isPending}
+              onClick={() => void exportFiltered()}
+            >
+              <Download /> Export CSV
+            </Button>
+            <Button onClick={() => setEditing('new')} aria-keyshortcuts="N">
+              <Plus /> Add transaction
+            </Button>
+          </>
         }
       />
       <form
@@ -240,7 +270,7 @@ export function TransactionsPage() {
         </EmptyState>
       ) : null}
 
-      <div className="grid gap-6">
+      <div className="grid grid-cols-1 gap-6">
         {groups.map(([date, txs], index) => (
           <section key={date} aria-label={dayHeading(date, today)}>
             <div className="mb-2 flex items-baseline justify-between gap-2 px-1 text-sm text-muted-foreground">

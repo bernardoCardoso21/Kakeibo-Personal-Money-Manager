@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { isValidLocalDate } from './dates';
 import { parseAmountToCents, parseSignedAmountToCents } from './money';
+import { mondayOf } from './periods';
 
 const AMOUNT_MESSAGE = 'Enter a valid amount, like 12,50';
 const HEX = /^#[0-9a-fA-F]{6}$/;
@@ -132,12 +133,45 @@ export const transferFormSchema = z
 export type TransferFormInput = z.input<typeof transferFormSchema>;
 export type TransferFormValues = z.output<typeof transferFormSchema>;
 
-export const categoryFormSchema = z.object({
-  name: required().max(40, 'At most 40 characters'),
-  kind: z.enum(['expense', 'income']),
-  color,
-  icon: optionalText,
-});
+// Two decimals of a percent are basis points, just as two decimals of a euro are cents.
+const parseRateToBps = (v = '') => parseAmountToCents(v.replace('%', ''));
+
+export const categoryFormSchema = z
+  .object({
+    name: required().max(40, 'At most 40 characters'),
+    kind: z.enum(['expense', 'income']),
+    color,
+    icon: optionalText,
+    taxed: z.boolean().optional(),
+    taxRate: z.string().optional(),
+    taxFrom: z.string().optional(),
+  })
+  .superRefine((v, ctx) => {
+    if (!v.taxed) return;
+    const bps = parseRateToBps(v.taxRate);
+    if (v.kind === 'income' && (bps === null || bps < 1 || bps > 10_000)) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'Enter a rate from 0,01 to 100, like 25 or 11,5',
+        path: ['taxRate'],
+      });
+    }
+    if (!isValidLocalDate(v.taxFrom ?? '')) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'Enter a valid date',
+        path: ['taxFrom'],
+      });
+    }
+  })
+  .transform(({ taxed, taxRate, taxFrom = '', ...rest }) => ({
+    ...rest,
+    tax: !taxed
+      ? undefined
+      : rest.kind === 'income'
+        ? { rateBps: parseRateToBps(taxRate) ?? 0, from: taxFrom }
+        : { from: taxFrom },
+  }));
 export type CategoryFormInput = z.input<typeof categoryFormSchema>;
 export type CategoryFormValues = z.output<typeof categoryFormSchema>;
 
@@ -257,3 +291,43 @@ export const contributionFormSchema = z
   });
 export type ContributionFormInput = z.input<typeof contributionFormSchema>;
 export type ContributionFormValues = z.output<typeof contributionFormSchema>;
+
+export const namedBudgetFormSchema = z
+  .object({
+    name: required().max(100, 'At most 100 characters'),
+    amount: positiveAmount,
+    categoryIds: z.array(z.string()).min(1, 'Choose at least one category'),
+    period: z.enum(['weeks', 'month', 'year']),
+    intervalWeeks: z.string(),
+    startDate: z.string(),
+  })
+  .superRefine((v, ctx) => {
+    if (v.period !== 'weeks') return;
+    const interval = v.intervalWeeks.trim();
+    if (!/^\d+$/.test(interval) || +interval < 1 || +interval > 52) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'Enter a whole number from 1 to 52',
+        path: ['intervalWeeks'],
+      });
+    }
+    if (!isValidLocalDate(v.startDate)) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'Enter a valid date',
+        path: ['startDate'],
+      });
+    }
+  })
+  .transform(({ amount, intervalWeeks, startDate, ...rest }) => ({
+    ...rest,
+    amountCents: parseAmountToCents(amount) ?? 0,
+    ...(rest.period === 'weeks'
+      ? {
+          intervalWeeks: Number(intervalWeeks),
+          startWeek: mondayOf(startDate),
+        }
+      : {}),
+  }));
+export type NamedBudgetFormInput = z.input<typeof namedBudgetFormSchema>;
+export type NamedBudgetFormValues = z.output<typeof namedBudgetFormSchema>;

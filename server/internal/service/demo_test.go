@@ -214,3 +214,63 @@ func TestCheckDemoIsolationBeforeMigrations(t *testing.T) {
 		t.Fatalf("normal mode before migrations: %v", err)
 	}
 }
+
+func TestDemoResetReplacesNamedBudgets(t *testing.T) {
+	pool, _, d := newDemo(t)
+	ctx := context.Background()
+	if err := d.Reset(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `
+		WITH b AS (
+			INSERT INTO named_budgets (user_id, name, amount_cents, period)
+			SELECT id, 'Visitor budget', 1000, 'month' FROM users WHERE email = $1
+			RETURNING id, user_id
+		)
+		INSERT INTO named_budget_categories (user_id, budget_id, category_id)
+		SELECT b.user_id, b.id, c.id FROM b JOIN categories c ON c.user_id = b.user_id AND c.kind = 'expense' AND c.name = 'Food'`,
+		service.DemoEmail); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.Reset(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	var got string
+	if err := pool.QueryRow(ctx, `
+		SELECT string_agg(concat_ws(' ', b.name, b.amount_cents, b.period, b.interval_weeks, b.start_week, c.name), ', ' ORDER BY b.name, c.name)
+		FROM named_budgets b
+		JOIN named_budget_categories bc ON bc.budget_id = b.id
+		JOIN categories c ON c.id = bc.category_id`).Scan(&got); err != nil {
+		t.Fatal(err)
+	}
+	want := "Groceries 15000 weeks 2 2026-06-01 Food, Hobbies 150000 year TCGs, Hobbies 150000 year Trips"
+	if got != want {
+		t.Errorf("named budgets = %q, want %q", got, want)
+	}
+	if n := count(t, pool, "SELECT count(*) FROM named_budgets"); n != 2 {
+		t.Errorf("named budgets = %d, want 2", n)
+	}
+}
+
+func TestDemoResetRestoresTaxRates(t *testing.T) {
+	pool, _, d := newDemo(t)
+	ctx := context.Background()
+	for range 2 {
+		if err := d.Reset(ctx); err != nil {
+			t.Fatal(err)
+		}
+		var got string
+		if err := pool.QueryRow(ctx, `
+			SELECT string_agg(concat_ws(' ', name, tax_rate_bps, tax_from), ', ' ORDER BY name)
+			FROM categories WHERE tax_from IS NOT NULL`).Scan(&got); err != nil {
+			t.Fatal(err)
+		}
+		if want := "Cardmarket sales 2000 2026-06-01, Metafy 2500 2026-06-01"; got != want {
+			t.Errorf("tax rates = %q, want %q", got, want)
+		}
+		if _, err := pool.Exec(ctx, "UPDATE categories SET tax_rate_bps = NULL, tax_from = NULL"); err != nil {
+			t.Fatal(err)
+		}
+	}
+}

@@ -1,9 +1,10 @@
 import { addMonths, currentMonth, todayLocal } from '@kakeibo/shared';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { PageHeader } from '@/components/page';
 import { Button } from '@/components/ui/button';
 import { BudgetPanel } from './BudgetPanel';
+import { NamedBudgets } from './NamedBudgets';
 
 function monthLabel(month: string): string {
   const [y = 0, m = 1] = month.split('-').map(Number);
@@ -17,13 +18,24 @@ function monthLabel(month: string): string {
 export function BudgetsPage() {
   const today = todayLocal();
   const [month, setMonth] = useState(currentMonth());
+  const [creating, setCreating] = useState(false);
 
   return (
     <>
       <PageHeader
         title="Budgets"
-        description="Set a monthly budget. Weekly and daily amounts are derived from it."
+        description="Set an overall amount for each month, and named budgets for what you want to track."
         actions={
+          <Button onClick={() => setCreating(true)}>
+            <Plus /> New budget
+          </Button>
+        }
+      />
+      <section aria-labelledby="overall-heading" className="mb-8">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <h2 id="overall-heading" className="text-lg font-semibold">
+            Overall
+          </h2>
           <div className="flex items-center gap-1">
             <Button
               variant="outline"
@@ -48,9 +60,10 @@ export function BudgetsPage() {
               <ChevronRight />
             </Button>
           </div>
-        }
-      />
-      <BudgetPanel month={month} today={today} />
+        </div>
+        <BudgetPanel month={month} today={today} />
+      </section>
+      <NamedBudgets creating={creating} onCreatingChange={setCreating} />
     </>
   );
 }

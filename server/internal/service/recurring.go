@@ -527,6 +527,19 @@ func inTx(ctx context.Context, pool *pgxpool.Pool, fn func(*db.Queries) error) e
 	return tx.Commit(ctx)
 }
 
+// inSnapshot runs fn in one read-only snapshot so every figure in a response agrees.
+func inSnapshot(ctx context.Context, pool *pgxpool.Pool, fn func(*db.Queries) error) error {
+	tx, err := pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if err := fn(db.New(tx)); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
 func deref(p *int) int {
 	if p == nil {
 		return 0

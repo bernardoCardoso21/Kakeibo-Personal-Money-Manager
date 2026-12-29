@@ -9,6 +9,10 @@ export const keys = {
   dashboard: ['dashboard'] as const,
   recurring: ['recurring'] as const,
   goals: ['goals'] as const,
+  namedBudgets: ['namedBudgets'] as const,
+  imports: ['imports'] as const,
+  forecast: ['forecast'] as const,
+  taxReserve: ['taxReserve'] as const,
 };
 
 export function invalidateMoney(qc: QueryClient) {
@@ -19,6 +23,10 @@ export function invalidateMoney(qc: QueryClient) {
       keys.budgets,
       keys.summary,
       keys.dashboard,
+      keys.namedBudgets,
+      keys.imports,
+      keys.forecast,
+      keys.taxReserve,
     ].map((queryKey) => qc.invalidateQueries({ queryKey })),
   );
 }

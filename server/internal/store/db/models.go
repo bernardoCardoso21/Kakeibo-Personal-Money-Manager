@@ -10,17 +10,20 @@ import (
 )
 
 type Category struct {
-	ID         uuid.UUID
-	UserID     uuid.UUID
-	Name       string
-	Kind       string
-	Color      string
-	Icon       string
-	IsSystem   bool
-	ArchivedAt pgtype.Timestamptz
-	SortOrder  int32
-	CreatedAt  pgtype.Timestamptz
-	UpdatedAt  pgtype.Timestamptz
+	ID          uuid.UUID
+	UserID      uuid.UUID
+	Name        string
+	Kind        string
+	Color       string
+	Icon        string
+	IsSystem    bool
+	ArchivedAt  pgtype.Timestamptz
+	SortOrder   int32
+	CreatedAt   pgtype.Timestamptz
+	UpdatedAt   pgtype.Timestamptz
+	TaxRateBps  pgtype.Int4
+	TaxPayments bool
+	TaxFrom     pgtype.Date
 }
 
 type DemoMarker struct {
@@ -37,6 +40,21 @@ type GoalContribution struct {
 	CreatedAt   pgtype.Timestamptz
 }
 
+type Import struct {
+	ID        uuid.UUID
+	UserID    uuid.UUID
+	SourceID  uuid.UUID
+	FileName  string
+	CreatedAt pgtype.Timestamptz
+}
+
+type ImportMapping struct {
+	UserID    uuid.UUID
+	SourceID  uuid.UUID
+	Mapping   []byte
+	UpdatedAt pgtype.Timestamptz
+}
+
 type MonthlyBudget struct {
 	ID          uuid.UUID
 	UserID      uuid.UUID
@@ -44,6 +62,25 @@ type MonthlyBudget struct {
 	AmountCents int64
 	CreatedAt   pgtype.Timestamptz
 	UpdatedAt   pgtype.Timestamptz
+}
+
+type NamedBudget struct {
+	ID            uuid.UUID
+	UserID        uuid.UUID
+	Name          string
+	AmountCents   int64
+	Period        string
+	IntervalWeeks pgtype.Int2
+	StartWeek     pgtype.Date
+	ArchivedAt    pgtype.Timestamptz
+	CreatedAt     pgtype.Timestamptz
+	UpdatedAt     pgtype.Timestamptz
+}
+
+type NamedBudgetCategory struct {
+	UserID     uuid.UUID
+	BudgetID   uuid.UUID
+	CategoryID uuid.UUID
 }
 
 type RecurringRule struct {
@@ -135,6 +172,8 @@ type Transaction struct {
 	OccurrenceDate  pgtype.Date
 	CreatedAt       pgtype.Timestamptz
 	UpdatedAt       pgtype.Timestamptz
+	ImportID        uuid.NullUUID
+	ImportKey       pgtype.Text
 }
 
 type User struct {

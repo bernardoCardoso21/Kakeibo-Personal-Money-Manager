@@ -111,6 +111,7 @@ func clearDemoData(ctx context.Context, tx pgx.Tx, userID uuid.UUID) error {
 		"DELETE FROM transactions WHERE user_id = $1",
 		"DELETE FROM recurring_rules WHERE user_id = $1",
 		"DELETE FROM monthly_budgets WHERE user_id = $1",
+		"DELETE FROM named_budgets WHERE user_id = $1",
 		"DELETE FROM sources WHERE user_id = $1",
 		"DELETE FROM categories WHERE user_id = $1",
 		"DELETE FROM refresh_tokens WHERE user_id = $1",
@@ -206,6 +207,33 @@ func insertDemoData(ctx context.Context, tx pgx.Tx, userID uuid.UUID, data demo.
 	}
 	for _, b := range data.Budgets {
 		batch.Queue("INSERT INTO monthly_budgets (user_id, month, amount_cents) VALUES ($1, $2, $3)", userID, b.Month, b.AmountCents)
+	}
+	for _, r := range data.TaxRates {
+		cat, err := category("income", r.Category)
+		if err != nil {
+			return err
+		}
+		batch.Queue("UPDATE categories SET tax_rate_bps = $3, tax_from = $4 WHERE user_id = $1 AND id = $2", userID, cat, r.RateBps, r.From)
+	}
+	for _, b := range data.NamedBudgets {
+		var startWeek *time.Time
+		if !b.StartWeek.IsZero() {
+			startWeek = &b.StartWeek
+		}
+		var id uuid.UUID
+		if err := tx.QueryRow(ctx,
+			`INSERT INTO named_budgets (user_id, name, amount_cents, period, interval_weeks, start_week)
+			 VALUES ($1, $2, $3, $4, NULLIF($5, 0), $6) RETURNING id`,
+			userID, b.Name, b.AmountCents, b.Period, b.IntervalWeeks, startWeek).Scan(&id); err != nil {
+			return err
+		}
+		for _, name := range b.Categories {
+			cat, err := category("expense", name)
+			if err != nil {
+				return err
+			}
+			batch.Queue("INSERT INTO named_budget_categories (user_id, budget_id, category_id) VALUES ($1, $2, $3)", userID, id, cat)
+		}
 	}
 	for _, g := range data.Goals {
 		var id uuid.UUID

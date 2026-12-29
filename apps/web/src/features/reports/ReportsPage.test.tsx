@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { API, server } from '@/test/server';
 import { eur, food, renderWithRouter } from '@/test/utils';
 import { ReportsPage } from './ReportsPage';
+import { stream, trend } from './trendFixtures';
 
 const money = (cents: number) => formatMoney(cents).replace(/\s/g, ' ');
 
@@ -79,6 +80,13 @@ function serve() {
       const key = String(params.key);
       seen.push(`day ${key}`);
       return HttpResponse.json(summary('day', key, key, 1));
+    }),
+    http.get(`${API}/summary/income-trend`, ({ request }) => {
+      const end = new URL(request.url).searchParams.get('end') ?? '';
+      seen.push(`trend ${end}`);
+      return HttpResponse.json(
+        trend(end, [stream(1, 'Salary', Array<number>(12).fill(185000))]),
+      );
     }),
   );
   return seen;
@@ -177,7 +185,51 @@ describe('ReportsPage', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('shows the income trend up to the month shown', async () => {
+    const seen = serve();
+    renderWithRouter(<ReportsPage />, '/reports?period=month&key=2026-12');
+    expect(
+      await screen.findByRole('table', { name: 'Income by stream' }),
+    ).toBeInTheDocument();
+    expect(seen).toContain('trend 2026-12');
+    await userEvent.click(
+      screen.getByRole('button', { name: /previous month/i }),
+    );
+    await waitFor(() => expect(seen).toContain('trend 2026-11'));
+  });
+
+  it.each(['week&key=2026-W49', 'day&key=2026-12-15'])(
+    'has no income trend for %s',
+    async (period) => {
+      const seen = serve();
+      renderWithRouter(<ReportsPage />, `/reports?period=${period}`);
+      await screen.findByTestId('total-income');
+      expect(screen.queryByText('Income by stream')).not.toBeInTheDocument();
+      expect(seen.filter((s) => s.startsWith('trend'))).toEqual([]);
+    },
+  );
+
+  it('keeps the rest of the report when the income trend fails', async () => {
+    serve();
+    server.use(
+      http.get(`${API}/summary/income-trend`, () =>
+        HttpResponse.json(
+          { type: 'about:blank', title: 'Error', status: 500 },
+          { status: 500 },
+        ),
+      ),
+    );
+    renderWithRouter(<ReportsPage />, '/reports?period=month&key=2026-12');
+    expect(
+      await screen.findByRole('button', { name: 'Try again' }),
+    ).toBeInTheDocument();
+    expect(await screen.findByTestId('total-income')).toHaveTextContent(
+      money(200000),
+    );
+  });
+
   it('says when there is no budget and no spending by category', async () => {
+    serve();
     server.use(
       http.get(`${API}/summary/month/:key`, () =>
         HttpResponse.json(

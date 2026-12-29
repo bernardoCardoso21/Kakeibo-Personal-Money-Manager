@@ -24,7 +24,7 @@ const car: Schemas['Goal'] = {
   archivedAt: '2026-12-10T00:00:00Z',
 };
 
-function serve() {
+function serve(over: Partial<Schemas['Dashboard']> = {}) {
   const calls: string[] = [];
   let goals = [japan, car];
   server.use(
@@ -60,6 +60,7 @@ function serve() {
           status: 'ok',
         },
         upcomingRecurring: [],
+        ...over,
       }),
     ),
     http.patch(`${API}/goals/:id`, async ({ params, request }) => {
@@ -185,4 +186,19 @@ describe('GoalsPage', () => {
     renderPage();
     expect(await screen.findByText(/no goals yet/i)).toBeInTheDocument();
   });
+});
+
+it('shows the tax reserve next to free money only when there is one', async () => {
+  serve({ taxReserve: eur(41250), freeMoney: eur(823750) });
+  const { unmount } = renderPage();
+  expect(await screen.findByTestId('goals-tax-reserve')).toHaveTextContent(
+    money(41250),
+  );
+  expect(screen.getByTestId('goals-free')).toHaveTextContent(money(823750));
+  unmount();
+
+  serve();
+  renderPage();
+  await screen.findByTestId('goals-free');
+  expect(screen.queryByTestId('goals-tax-reserve')).not.toBeInTheDocument();
 });

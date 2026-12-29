@@ -18,6 +18,7 @@ import { shortDate, signedAmount } from '@/lib/amounts';
 import { useLookups } from '@/lib/lookups';
 import { cn } from '@/lib/utils';
 import { IncomeBar, StatusLabel } from './IncomeBar';
+import { TaxBreakdown } from './TaxBreakdown';
 
 function Tile({
   label,
@@ -240,7 +241,7 @@ export function DashboardPage() {
       ) : !d ? (
         <p className="text-sm text-muted-foreground">Loading…</p>
       ) : (
-        <div className="grid gap-4">
+        <div className="grid grid-cols-1 gap-4">
           <Card>
             <CardHeader>
               <CardTitle>Income this month</CardTitle>
@@ -280,13 +281,29 @@ export function DashboardPage() {
                     {formatMoney(d.allocatedToGoals)}
                   </span>{' '}
                   allocated to goals
-                  {d.freeMoney.amountCents < 0 ? ' · over-allocated' : ''}
+                  {d.freeMoney.amountCents < 0 && !d.taxReserve
+                    ? ' · over-allocated'
+                    : ''}
                 </p>
+                {d.taxReserve ? (
+                  <>
+                    <p className="text-xs text-muted-foreground">
+                      <span data-testid="tax-reserve">
+                        {formatMoney(d.taxReserve)}
+                      </span>{' '}
+                      reserved for tax
+                      {d.freeMoney.amountCents < 0
+                        ? ' · more than you have'
+                        : ''}
+                    </p>
+                    <TaxBreakdown />
+                  </>
+                ) : null}
               </CardContent>
             </Card>
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
             <MonthBudget budget={d.monthBudget} />
             <Upcoming items={d.upcomingRecurring} />
             <Recent />

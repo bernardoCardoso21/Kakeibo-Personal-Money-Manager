@@ -11,10 +11,15 @@ _All the data in these images is fake._
 ## What it does
 
 - **Safe to spend today.** Set one budget a month. Kakeibo works out what is left for each day and updates it as you spend.
+- **Named budgets.** Keep several budgets, each with its own categories and a period of weeks, a month or a year.
 - **All your money together.** Bank accounts, savings, cash and online platforms, with transfers between them and your net worth.
 - **Quick to use.** Press `N` on any page to add an expense.
+- **Import and export.** Read your bank's CSV file, check the rows before saving, and undo an import. Export any list of transactions for Excel.
 - **Bills and salary post themselves.** Set up a recurring payment once and see what is coming next.
 - **Reports by day, week and month.** Where your money went, by category and against your budget.
+- **Income by stream.** See each source of income month by month, and whether it is growing.
+- **Forecast.** See where your balance is heading in the coming months, with what is already committed kept apart from estimates.
+- **Tax set-aside.** Give an income category a tax rate, and the money you owe stops counting as free.
 - **Savings goals.** Set money aside and see how much you need each month to get there in time.
 
 | Reports                                                                                                | Transactions                                                                            |
@@ -23,7 +28,7 @@ _All the data in these images is fake._
 | **Recurring payments**                                                                                 | **Savings goals**                                                                       |
 | ![Recurring bills and salary, with the next 30 days](docs/screenshots/recurring.png)                   | ![Two savings goals with their progress](docs/screenshots/goals.png)                    |
 | **Budgets**                                                                                            | **Light theme**                                                                         |
-| ![Monthly budget with the daily and weekly amounts](docs/screenshots/budgets.png)                      | ![Dashboard in the light theme](docs/screenshots/dashboard-light.png)                   |
+| ![Monthly budget with the daily and weekly amounts, and named budgets](docs/screenshots/budgets.png)   | ![Dashboard in the light theme](docs/screenshots/dashboard-light.png)                   |
 
 It also fits a phone-sized screen:
 

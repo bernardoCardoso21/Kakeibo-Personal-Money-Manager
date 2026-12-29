@@ -28,12 +28,16 @@ tags:
     description: Expense and income categories.
   - name: Transactions
     description: Expenses, incomes, transfers and adjustments.
+  - name: Imports
+    description: CSV bank statements turned into transactions.
   - name: Budgets
     description: Monthly budgets; week and day budgets are derived.
   - name: Summaries
     description: Day, ISO-week and month totals.
   - name: Dashboard
     description: The daily overview.
+  - name: Forecast
+    description: Committed and projected money for the coming months.
   - name: Recurring
     description: Recurring expenses and incomes, posted automatically.
   - name: Goals
@@ -360,7 +364,7 @@ paths:
     patch:
       tags: [Categories]
       operationId: updateCategory
-      summary: Rename, recolour or reorder a category
+      summary: Rename, recolour or reorder a category, or change its tax settings
       requestBody:
         required: true
         content:
@@ -483,6 +487,57 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '409': { $ref: '#/components/responses/Conflict' }
 
+  /transactions/export:
+    get:
+      tags: [Transactions]
+      operationId: exportTransactions
+      summary: Download the matching transactions as CSV
+      description: >-
+        Every row the filters match, ordered by `date` desc, then `id` desc. UTF-8 with a BOM, separated by
+        semicolons, with decimal commas. Notes and names a spreadsheet would read as a formula start with `'`.
+        Transfers are negative, except the ones into `sourceId` when it is given.
+      parameters:
+        - name: from
+          in: query
+          description: Inclusive start date.
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          description: Inclusive end date.
+          schema: { type: string, format: date }
+        - name: type
+          in: query
+          schema: { $ref: '#/components/schemas/TransactionType' }
+        - name: sourceId
+          in: query
+          description: Matches either side of a transfer.
+          schema: { type: string, format: uuid }
+        - name: categoryId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: q
+          in: query
+          description: Text search on the note and the category name.
+          schema: { type: string, maxLength: 200 }
+        - name: minCents
+          in: query
+          schema: { type: integer, format: int64, minimum: 0 }
+        - name: maxCents
+          in: query
+          schema: { type: integer, format: int64, minimum: 0 }
+      responses:
+        '200':
+          description: The CSV file.
+          headers:
+            Content-Disposition:
+              required: true
+              schema: { type: string, example: attachment; filename="kakeibo-transactions.csv" }
+          content:
+            text/csv; charset=utf-8:
+              schema: { type: string }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
   /transactions/{id}:
     parameters:
       - $ref: '#/components/parameters/Id'
@@ -553,6 +608,93 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '409': { $ref: '#/components/responses/Conflict' }
 
+  /imports/preview:
+    post:
+      tags: [Imports]
+      operationId: previewImport
+      summary: Read a CSV file and classify its rows
+      description: |
+        Writes nothing. Without a `mapping`, the one last used for the source applies when it still
+        fits the file; otherwise it is detected. The body may be up to 4 MiB.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ImportPreviewRequest' }
+      responses:
+        '200':
+          description: The columns, the mapping used and every row.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportPreview' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+
+  /imports:
+    get:
+      tags: [Imports]
+      operationId: listImports
+      summary: List the latest 20 imports
+      responses:
+        '200':
+          description: Imports, newest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Import' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [Imports]
+      operationId: createImport
+      summary: Store the chosen rows of a CSV file
+      description: |
+        All or nothing. Rows whose key was already imported are skipped. The mapping is remembered
+        for the source. The body may be up to 4 MiB.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ImportCreate' }
+      responses:
+        '200':
+          description: Every row was already imported; nothing was stored.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportResult' }
+        '201':
+          description: Imported.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+
+  /imports/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    delete:
+      tags: [Imports]
+      operationId: undoImport
+      summary: Undo an import
+      description: |
+        Deletes every transaction the import created, including ones edited since. Conflicts when one
+        of them involves an archived source.
+      responses:
+        '204':
+          description: Undone.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
   /budgets/{month}:
     parameters:
       - $ref: '#/components/parameters/Month'
@@ -585,6 +727,96 @@ paths:
               schema: { $ref: '#/components/schemas/MonthBudget' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /named-budgets:
+    get:
+      tags: [Budgets]
+      operationId: listNamedBudgets
+      summary: List named budgets with progress for one period each
+      parameters:
+        - $ref: '#/components/parameters/PeriodDate'
+        - name: includeArchived
+          in: query
+          schema: { type: boolean, default: false }
+      responses:
+        '200':
+          description: Named budgets.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/NamedBudget' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [Budgets]
+      operationId: createNamedBudget
+      summary: Create a named budget
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NamedBudgetCreate' }
+      responses:
+        '201':
+          description: Created, with progress for the current period.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NamedBudget' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /named-budgets/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [Budgets]
+      operationId: getNamedBudget
+      summary: Get a named budget with progress for one period
+      parameters:
+        - $ref: '#/components/parameters/PeriodDate'
+      responses:
+        '200':
+          description: The named budget.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NamedBudget' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Budgets]
+      operationId: updateNamedBudget
+      summary: Update, archive or restore a named budget
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NamedBudgetUpdate' }
+      responses:
+        '200':
+          description: Updated, with progress for the current period.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NamedBudget' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    delete:
+      tags: [Budgets]
+      operationId: deleteNamedBudget
+      summary: Delete a named budget, keeping its transactions
+      responses:
+        '204':
+          description: Deleted.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   /summary/day/{date}:
     parameters:
@@ -639,6 +871,61 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/PeriodSummary' }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /summary/income-trend:
+    get:
+      tags: [Summaries]
+      operationId: getIncomeTrend
+      summary: Income per category and month, with its average and change
+      parameters:
+        - name: end
+          in: query
+          description: Last month of the window, `YYYY-MM`. Defaults to the current month.
+          schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$', example: 2026-12 }
+        - name: months
+          in: query
+          description: Length of the window in months.
+          schema: { type: integer, minimum: 3, maximum: 24, default: 12 }
+      responses:
+        '200':
+          description: Income trend.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IncomeTrend' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /forecast:
+    get:
+      tags: [Forecast]
+      operationId: getForecast
+      summary: Committed and projected balances for the coming months
+      parameters:
+        - name: months
+          in: query
+          description: Full months after the current one.
+          schema: { type: integer, minimum: 1, maximum: 12, default: 6 }
+      responses:
+        '200':
+          description: The rest of the current month, then the requested months.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Forecast' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /tax-reserve:
+    get:
+      tags: [Dashboard]
+      operationId: getTaxReserve
+      summary: Income kept for tax, and how it is worked out
+      responses:
+        '200':
+          description: An estimate from the rates set on income categories.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TaxReserve' }
         '401': { $ref: '#/components/responses/Unauthorized' }
 
   /dashboard:
@@ -1034,6 +1321,11 @@ components:
       required: true
       description: Calendar month, `YYYY-MM`.
       schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$', example: 2026-12 }
+    PeriodDate:
+      name: date
+      in: query
+      description: Selects the period containing this date. Defaults to today.
+      schema: { type: string, format: date }
 
   responses:
     BadRequest:
@@ -1069,6 +1361,11 @@ components:
             title: Source has transactions
             status: 409
             detail: This source has transactions and cannot be deleted. Archive it instead.
+    TooLarge:
+      description: The request body is too large.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
     TooManyRequests:
       description: Rate limit exceeded.
       headers:
@@ -1253,6 +1550,25 @@ components:
         isSystem: { type: boolean }
         sortOrder: { type: integer }
         archivedAt: { type: string, format: date-time }
+        tax: { $ref: '#/components/schemas/CategoryTax' }
+
+    CategoryTax:
+      type: object
+      description: >-
+        On an income category, the share of its income to keep for tax. On an expense category, marks its expenses as
+        tax payments. Absent when the category has nothing to do with tax.
+      required: [from]
+      properties:
+        rateBps:
+          type: integer
+          minimum: 1
+          maximum: 10000
+          description: Hundredths of a percent, so 2500 is 25%. Required on income categories, not allowed on expense ones.
+          example: 2500
+        from:
+          type: string
+          format: date
+          description: Transactions dated from this day on count.
 
     CategoryCreate:
       type: object
@@ -1263,6 +1579,7 @@ components:
         color: { type: string, maxLength: 32 }
         icon: { type: string, maxLength: 64 }
         sortOrder: { type: integer }
+        tax: { $ref: '#/components/schemas/CategoryTax' }
 
     CategoryUpdate:
       type: object
@@ -1272,6 +1589,13 @@ components:
         color: { type: string, maxLength: 32 }
         icon: { type: string, maxLength: 64 }
         sortOrder: { type: integer }
+        tax:
+          type: [object, 'null']
+          description: Replaces the tax settings as a whole. Send null to clear them.
+          required: [from]
+          properties:
+            rateBps: { type: integer, minimum: 1, maximum: 10000 }
+            from: { type: string, format: date }
 
     TransactionType:
       type: string
@@ -1384,6 +1708,187 @@ components:
         spent: { $ref: '#/components/schemas/Money' }
         received: { $ref: '#/components/schemas/Money' }
 
+    CsvMapping:
+      type: object
+      description: |
+        Where a file keeps its data. Columns are counted from 0. Send either `amountColumn`, or both
+        `debitColumn` and `creditColumn`.
+      required: [delimiter, headerLine, dateColumn, dateFormat, descriptionColumn, decimalSeparator]
+      properties:
+        delimiter:
+          type: string
+          pattern: '^[,;\t]$'
+          description: A comma, a semicolon or a tab.
+        headerLine:
+          type: integer
+          minimum: 0
+          description: Line of the header, counted from 1; 0 when the file has none.
+        headerCells:
+          type: array
+          maxItems: 100
+          items: { type: string }
+          description: |
+            The cells of the header line, filled by the preview and left out without a header. Send them back
+            unchanged with the import: the saved mapping is only reused for files with the same header. The
+            preview ignores the ones it is sent.
+        dateColumn: { type: integer, minimum: 0 }
+        dateFormat:
+          type: string
+          enum: [dmy, mdy, ymd]
+        descriptionColumn: { type: integer, minimum: 0 }
+        decimalSeparator:
+          type: string
+          enum: [',', '.']
+          x-enum-varnames: [CsvDecimalComma, CsvDecimalPoint]
+        amountColumn:
+          type: integer
+          minimum: 0
+          description: Signed amounts; negative is money out.
+        debitColumn: { type: integer, minimum: 0 }
+        creditColumn: { type: integer, minimum: 0 }
+
+    ImportPreviewRequest:
+      type: object
+      required: [sourceId, content]
+      properties:
+        sourceId: { type: string, format: uuid }
+        content:
+          type: string
+          description: The file as text, at most 2 MiB and 5000 rows.
+        mapping: { $ref: '#/components/schemas/CsvMapping' }
+
+    ImportPreview:
+      type: object
+      required: [columns, sample, mapping, rows]
+      properties:
+        columns:
+          type: array
+          description: Header names, or `Column 1`, `Column 2` and so on without a header.
+          items: { type: string }
+        sample:
+          type: array
+          description: The first 5 data rows as they are in the file.
+          items:
+            type: array
+            items: { type: string }
+        mapping:
+          $ref: '#/components/schemas/CsvMapping'
+          description: The mapping the rows were read with.
+        rows:
+          type: array
+          items: { $ref: '#/components/schemas/ImportPreviewRow' }
+
+    ImportRowStatus:
+      type: string
+      enum: [new, imported, possibleDuplicate, error]
+
+    ImportPreviewRow:
+      type: object
+      description: Rows with status `error` have only `line`, `status` and `error`.
+      required: [line, status]
+      properties:
+        line:
+          type: integer
+          description: Line in the file, counted from 1.
+        status: { $ref: '#/components/schemas/ImportRowStatus' }
+        error: { type: string }
+        key:
+          type: string
+          description: Identifies the row; send it back to import the row.
+        date: { type: string, format: date }
+        amount:
+          $ref: '#/components/schemas/Money'
+          description: Negative is an expense, positive an income.
+        description: { type: string }
+        categoryId:
+          type: string
+          format: uuid
+          description: Suggested category.
+        incomeKind:
+          $ref: '#/components/schemas/IncomeKind'
+          description: Incomes only.
+        addsToBudget:
+          type: boolean
+          description: Incomes only. Always false; an import raises the budget only when asked to.
+        duplicateOf:
+          $ref: '#/components/schemas/ImportDuplicate'
+          description: Only with status `possibleDuplicate`.
+
+    ImportDuplicate:
+      type: object
+      description: An existing transaction the row may repeat.
+      required: [id, date]
+      properties:
+        id: { type: string, format: uuid }
+        date: { type: string, format: date }
+        note: { type: string }
+
+    ImportCreate:
+      type: object
+      required: [sourceId, fileName, mapping, rows]
+      properties:
+        sourceId: { type: string, format: uuid }
+        fileName: { type: string, minLength: 1, maxLength: 255 }
+        mapping: { $ref: '#/components/schemas/CsvMapping' }
+        rows:
+          type: array
+          minItems: 1
+          maxItems: 5000
+          items: { $ref: '#/components/schemas/ImportRow' }
+
+    ImportRow:
+      type: object
+      required: [key, type, date, amount]
+      properties:
+        key: { type: string, pattern: '^[0-9a-f]{64}$' }
+        type:
+          type: string
+          enum: [expense, income, transfer]
+        date: { type: string, format: date }
+        amount:
+          $ref: '#/components/schemas/Money'
+          description: Negative for an expense, positive for an income. A transfer may be either; negative leaves the source.
+        note: { type: string, maxLength: 500 }
+        categoryId:
+          type: string
+          format: uuid
+          description: Required for expenses and incomes.
+        incomeKind:
+          $ref: '#/components/schemas/IncomeKind'
+          description: Incomes only; defaults to `regular`.
+        addsToBudget:
+          type: boolean
+          description: Extra incomes only; defaults to false.
+        otherSourceId:
+          type: string
+          format: uuid
+          description: Required for transfers.
+
+    ImportResult:
+      type: object
+      required: [imported, skipped]
+      properties:
+        importId:
+          type: string
+          format: uuid
+          description: Absent when nothing was stored.
+        imported: { type: integer }
+        skipped:
+          type: integer
+          description: Rows that were already imported.
+
+    Import:
+      type: object
+      required: [id, sourceId, fileName, transactionCount, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        sourceId: { type: string, format: uuid }
+        fileName: { type: string }
+        transactionCount:
+          type: integer
+          description: Transactions of this import that still exist.
+        createdAt: { type: string, format: date-time }
+
     BudgetSource:
       type: string
       enum: [set, inherited, none]
@@ -1417,6 +1922,99 @@ components:
       type: string
       enum: [ok, warning, over]
       description: ok < 80%, warning 80% to < 100%, over >= 100%.
+
+    NamedBudgetPeriod:
+      type: string
+      enum: [weeks, month, year]
+      description: Repeats every `intervalWeeks` weeks, every calendar month or every calendar year.
+
+    NamedBudget:
+      type: object
+      required:
+        [id, name, amount, categoryIds, period, from, to, spent, remaining, percent, status, createdAt, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string, example: Groceries }
+        amount: { $ref: '#/components/schemas/Money' }
+        categoryIds:
+          type: array
+          items: { type: string, format: uuid }
+        period: { $ref: '#/components/schemas/NamedBudgetPeriod' }
+        intervalWeeks:
+          type: integer
+          description: Present only for `weeks`.
+        startWeek:
+          type: string
+          format: date
+          description: A Monday. Present only for `weeks`.
+        from:
+          type: string
+          format: date
+          description: First day of the selected period.
+        to:
+          type: string
+          format: date
+          description: Last day of the selected period, inclusive.
+        spent: { $ref: '#/components/schemas/Money' }
+        remaining:
+          $ref: '#/components/schemas/Money'
+          description: amount - spent; negative when over.
+        percent: { type: number }
+        status: { $ref: '#/components/schemas/BudgetStatus' }
+        archivedAt: { type: string, format: date-time }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    NamedBudgetCreate:
+      type: object
+      required: [name, amount, categoryIds, period]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        amount:
+          $ref: '#/components/schemas/Money'
+          description: Greater than zero.
+        categoryIds:
+          type: array
+          minItems: 1
+          description: Expense categories; duplicates are ignored.
+          items: { type: string, format: uuid }
+        period: { $ref: '#/components/schemas/NamedBudgetPeriod' }
+        intervalWeeks:
+          type: integer
+          minimum: 1
+          maximum: 52
+          description: Required for `weeks`, not allowed otherwise.
+        startWeek:
+          type: string
+          format: date
+          description: A Monday. Required for `weeks`, not allowed otherwise.
+
+    NamedBudgetUpdate:
+      type: object
+      minProperties: 1
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        amount:
+          $ref: '#/components/schemas/Money'
+          description: Greater than zero.
+        categoryIds:
+          type: array
+          minItems: 1
+          description: Replaces every category.
+          items: { type: string, format: uuid }
+        period:
+          $ref: '#/components/schemas/NamedBudgetPeriod'
+          description: Send with `intervalWeeks` and `startWeek` for `weeks`.
+        intervalWeeks:
+          type: integer
+          minimum: 1
+          maximum: 52
+          description: Required for `weeks`, not allowed otherwise.
+        startWeek:
+          type: string
+          format: date
+          description: A Monday. Required for `weeks`, not allowed otherwise.
+        archived: { type: boolean }
 
     PeriodKind:
       type: string
@@ -1488,6 +2086,104 @@ components:
           type: array
           items: { $ref: '#/components/schemas/DayPoint' }
 
+    IncomeTrend:
+      type: object
+      required: [start, end, months, streams]
+      properties:
+        start: { type: string, example: 2026-01 }
+        end: { type: string, example: 2026-12 }
+        months:
+          type: array
+          description: Every month of the window, oldest first.
+          items: { type: string, example: 2026-12 }
+        streams:
+          type: array
+          description: Income categories with income in the window, archived ones included, in the order of the category list.
+          items: { $ref: '#/components/schemas/IncomeStream' }
+
+    IncomeStream:
+      type: object
+      required: [categoryId, name, color, icon, total, byMonth]
+      properties:
+        categoryId: { type: string, format: uuid }
+        name: { type: string }
+        color: { type: string }
+        icon: { type: string }
+        total: { $ref: '#/components/schemas/Money' }
+        byMonth:
+          type: array
+          description: One amount per entry of `months`; 0 for a month without income.
+          items: { $ref: '#/components/schemas/Money' }
+        average:
+          $ref: '#/components/schemas/Money'
+          description: Monthly average over the window's complete months. Absent when there are none.
+        changePercent:
+          type: number
+          description: Last 3 complete months against the 3 before them. Absent with fewer than 6 complete months or no earlier income.
+
+    Forecast:
+      type: object
+      required: [today, openingBalance, averagedMonths, months]
+      properties:
+        today: { type: string, format: date }
+        openingBalance:
+          $ref: '#/components/schemas/Money'
+          description: Net worth today, without entries dated in the future.
+        averagedMonths:
+          type: integer
+          minimum: 0
+          maximum: 3
+          description: Complete months behind the averages. 0 means there is no projection yet.
+        averageIncome:
+          $ref: '#/components/schemas/Money'
+          description: Average monthly income entered outside recurring rules. Absent without a projection.
+        averageExpense:
+          $ref: '#/components/schemas/Money'
+          description: Average monthly expense entered outside recurring rules. Absent without a projection.
+        months:
+          type: array
+          description: The current month first.
+          items: { $ref: '#/components/schemas/ForecastMonth' }
+
+    ForecastMonth:
+      type: object
+      required: [month, committedIncome, committedExpense, projectedIncome, projectedExpense, balance, committedBalance, items]
+      properties:
+        month: { type: string, example: 2026-12 }
+        committedIncome: { $ref: '#/components/schemas/Money' }
+        committedExpense: { $ref: '#/components/schemas/Money' }
+        projectedIncome:
+          $ref: '#/components/schemas/Money'
+          description: An estimate, the average less what is already entered for the month.
+        projectedExpense:
+          $ref: '#/components/schemas/Money'
+          description: An estimate, the average less what is already entered for the month.
+        balance:
+          $ref: '#/components/schemas/Money'
+          description: Closing balance with committed and projected amounts.
+        committedBalance:
+          $ref: '#/components/schemas/Money'
+          description: Closing balance with committed amounts only.
+        items:
+          type: array
+          description: The committed amounts, by date.
+          items: { $ref: '#/components/schemas/ForecastItem' }
+
+    ForecastItem:
+      type: object
+      required: [date, type, amount, sourceId, categoryId]
+      properties:
+        date: { type: string, format: date }
+        type: { $ref: '#/components/schemas/RecurringType' }
+        amount: { $ref: '#/components/schemas/Money' }
+        sourceId: { type: string, format: uuid }
+        categoryId: { type: string, format: uuid }
+        note: { type: string }
+        ruleId:
+          type: string
+          format: uuid
+          description: Present on an occurrence of a recurring rule that isn't posted yet.
+
     IncomeBar:
       type: object
       required: [month, received, expected, capacity, spent, remaining, percent, status]
@@ -1517,6 +2213,38 @@ components:
         percent: { type: number }
         status: { $ref: '#/components/schemas/BudgetStatus' }
 
+    TaxReserve:
+      type: object
+      required: [reserve, setAside, payments, categories]
+      properties:
+        reserve:
+          $ref: '#/components/schemas/Money'
+          description: setAside − payments, never below 0.
+        setAside: { $ref: '#/components/schemas/Money' }
+        payments:
+          $ref: '#/components/schemas/Money'
+          description: Expenses in tax payment categories since their dates.
+        categories:
+          type: array
+          description: Income categories with a tax rate, archived ones included.
+          items: { $ref: '#/components/schemas/TaxedCategory' }
+
+    TaxedCategory:
+      type: object
+      required: [categoryId, name, color, rateBps, from, income, setAside]
+      properties:
+        categoryId: { type: string, format: uuid }
+        name: { type: string }
+        color: { type: string }
+        rateBps: { type: integer, minimum: 1, maximum: 10000 }
+        from: { type: string, format: date }
+        income:
+          $ref: '#/components/schemas/Money'
+          description: Income in the category since `from`.
+        setAside:
+          $ref: '#/components/schemas/Money'
+          description: The rate applied to the income, rounded up to the cent.
+
     Dashboard:
       type: object
       required: [today, incomeBar, safeToSpendToday, netWorth, allocatedToGoals, freeMoney, monthBudget, upcomingRecurring]
@@ -1528,9 +2256,12 @@ components:
           $ref: '#/components/schemas/Money'
           description: Sum of balances of unarchived sources.
         allocatedToGoals: { $ref: '#/components/schemas/Money' }
+        taxReserve:
+          $ref: '#/components/schemas/Money'
+          description: The reserve of `/tax-reserve`. Absent when no category has a tax rate.
         freeMoney:
           $ref: '#/components/schemas/Money'
-          description: netWorth − allocatedToGoals; negative means over-allocated.
+          description: netWorth − allocatedToGoals − taxReserve; negative means over-allocated.
         monthBudget: { $ref: '#/components/schemas/MonthBudgetStatus' }
         upcomingRecurring:
           type: array

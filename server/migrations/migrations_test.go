@@ -255,6 +255,35 @@ func TestSchema(t *testing.T) {
 		mustFail(t, db, "negative budget", `INSERT INTO monthly_budgets (user_id, month, amount_cents) VALUES ($1, '2027-02-01', -1)`, f.user)
 	})
 
+	t.Run("named budget constraints", func(t *testing.T) {
+		const ins = `INSERT INTO named_budgets (user_id, name, amount_cents, period, interval_weeks, start_week) VALUES ($1, $2, $3, $4, $5, $6)`
+		mustFail(t, db, "zero amount", ins, f.user, "zero amount", 0, "month", nil, nil)
+		mustFail(t, db, "unknown period", ins, f.user, "unknown period", 1, "day", nil, nil)
+		mustFail(t, db, "interval 0", ins, f.user, "interval 0", 1, "weeks", 0, "2026-12-07")
+		mustFail(t, db, "interval 53", ins, f.user, "interval 53", 1, "weeks", 53, "2026-12-07")
+		mustFail(t, db, "Tuesday start week", ins, f.user, "Tuesday start week", 1, "weeks", 2, "2026-12-08")
+		mustFail(t, db, "weeks without interval", ins, f.user, "weeks without interval", 1, "weeks", nil, "2026-12-07")
+		mustFail(t, db, "weeks without start week", ins, f.user, "weeks without start week", 1, "weeks", 2, nil)
+		mustFail(t, db, "weeks without either field", ins, f.user, "weeks without either field", 1, "weeks", nil, nil)
+		mustFail(t, db, "month with interval", ins, f.user, "month with interval", 1, "month", 2, nil)
+		mustFail(t, db, "year with start week", ins, f.user, "year with start week", 1, "year", nil, "2026-12-07")
+		mustExec(t, db, ins, f.user, "weeks", 1, "weeks", 52, "2026-12-07")
+		mustExec(t, db, ins, f.user, "month", 1, "month", nil, nil)
+	})
+
+	t.Run("category tax constraints", func(t *testing.T) {
+		const upd = `UPDATE categories SET tax_rate_bps = $2, tax_payments = $3, tax_from = $4 WHERE id = $1`
+		mustFail(t, db, "zero rate", upd, f.salary, 0, false, "2026-01-01")
+		mustFail(t, db, "rate over 100%", upd, f.salary, 10001, false, "2026-01-01")
+		mustFail(t, db, "rate without date", upd, f.salary, 2500, false, nil)
+		mustFail(t, db, "date without rate", upd, f.salary, nil, false, "2026-01-01")
+		mustFail(t, db, "payments on income", upd, f.salary, nil, true, "2026-01-01")
+		mustFail(t, db, "rate on expense", upd, f.food, 2500, false, "2026-01-01")
+		mustFail(t, db, "payments without date", upd, f.food, nil, true, nil)
+		mustExec(t, db, upd, f.salary, 10000, false, "2026-01-01")
+		mustExec(t, db, upd, f.food, nil, true, "2026-01-01")
+	})
+
 	t.Run("goals and contributions", func(t *testing.T) {
 		goal := scalar(t, db, `INSERT INTO savings_goals (user_id, name, target_cents, deadline) VALUES ($1, 'Japan move', 500000, '2027-04-01') RETURNING id`, f.user)
 		mustExec(t, db, `INSERT INTO goal_contributions (goal_id, amount_cents, date) VALUES ($1, 100000, '2026-12-10')`, goal)

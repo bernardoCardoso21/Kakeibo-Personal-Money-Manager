@@ -33,11 +33,31 @@ const MONTH = [
   'Dec',
 ];
 
+const euros = new Intl.NumberFormat('pt-PT', {
+  style: 'currency',
+  currency: 'EUR',
+  notation: 'compact',
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 1,
+});
+
+export function compactEuros(value: number): string {
+  return euros.format(value);
+}
+
+export function monthYear(month: string): string {
+  return `${MONTH[Number(month.slice(5)) - 1]} ${month.slice(0, 4)}`;
+}
+
 // Built by hand: ICU versions disagree on the comma after the weekday.
 export function shortDate(date: string): string {
   const [y = 0, m = 1, d = 1] = date.split('-').map(Number);
   const weekday = WEEKDAY[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
   return `${weekday}, ${d} ${MONTH[m - 1]}`;
+}
+
+export function dayMonthYear(date: string): string {
+  return longDate(date).split(', ')[1] ?? date;
 }
 
 export function longDate(date: string): string {

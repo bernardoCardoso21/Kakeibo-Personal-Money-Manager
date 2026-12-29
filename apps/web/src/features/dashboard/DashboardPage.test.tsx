@@ -203,3 +203,140 @@ describe('DashboardPage quick add', () => {
     ).toBeInTheDocument();
   });
 });
+
+describe('DashboardPage tax reserve', () => {
+  const summary = 'How the reserve is worked out';
+  const reserve = (
+    over: Partial<Schemas['TaxReserve']> = {},
+  ): Schemas['TaxReserve'] => ({
+    reserve: eur(41250),
+    setAside: eur(51250),
+    payments: eur(10000),
+    categories: [
+      {
+        categoryId: 'metafy',
+        name: 'Metafy',
+        color: '#0d9488',
+        rateBps: 2500,
+        from: '2026-01-01',
+        income: eur(120000),
+        setAside: eur(30000),
+      },
+      {
+        categoryId: 'cards',
+        name: 'Cardmarket sales',
+        color: '#9333ea',
+        rateBps: 1150,
+        from: '2026-06-15',
+        income: eur(184783),
+        setAside: eur(21250),
+      },
+    ],
+    ...over,
+  });
+
+  it('shows nothing about tax without a rate', async () => {
+    serve();
+    renderWithRouter(<DashboardPage />);
+    await screen.findByTestId('free-money');
+    expect(screen.queryByTestId('tax-reserve')).not.toBeInTheDocument();
+    expect(screen.queryByText(summary)).not.toBeInTheDocument();
+  });
+
+  it('shows the reserve, and how it is worked out only on demand', async () => {
+    serve(dashboard({ taxReserve: eur(41250), freeMoney: eur(893317) }));
+    let calls = 0;
+    server.use(
+      http.get(`${API}/tax-reserve`, () => {
+        calls++;
+        return HttpResponse.json(reserve());
+      }),
+    );
+    renderWithRouter(<DashboardPage />);
+    expect(await screen.findByTestId('tax-reserve')).toHaveTextContent(
+      money(41250),
+    );
+    expect(screen.getByTestId('free-money')).toHaveTextContent(money(893317));
+    expect(calls).toBe(0);
+
+    await userEvent.click(screen.getByText(summary));
+    const list = await screen.findByRole('list', { name: 'Tax reserve' });
+    const [metafy, cards, payments, total] =
+      within(list).getAllByRole('listitem');
+    expect(metafy).toHaveTextContent('Metafy');
+    expect(metafy).toHaveTextContent(`${money(120000)} × 25% since 1 Jan 2026`);
+    expect(metafy).toHaveTextContent(money(30000));
+    expect(cards).toHaveTextContent(
+      `${money(184783)} × 11,5% since 15 Jun 2026`,
+    );
+    expect(cards).toHaveTextContent(money(21250));
+    expect(payments).toHaveTextContent(`Tax payments${money(-10000)}`);
+    expect(total).toHaveTextContent(`Reserved${money(41250)}`);
+    expect(
+      screen.getByText(/estimate from the rates you set, not tax advice/i),
+    ).toBeInTheDocument();
+    expect(calls).toBe(1);
+  });
+
+  it('does not blame goals when the reserve makes free money negative', async () => {
+    serve(
+      dashboard({
+        allocatedToGoals: eur(0),
+        taxReserve: eur(41250),
+        freeMoney: eur(-1250),
+      }),
+    );
+    renderWithRouter(<DashboardPage />);
+    expect(
+      await screen.findByText(/reserved for tax · more than you have/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/over-allocated/)).not.toBeInTheDocument();
+  });
+
+  it('shows no minus sign when no tax was paid yet', async () => {
+    serve(dashboard({ taxReserve: eur(51250) }));
+    server.use(
+      http.get(`${API}/tax-reserve`, () =>
+        HttpResponse.json(reserve({ reserve: eur(51250), payments: eur(0) })),
+      ),
+    );
+    renderWithRouter(<DashboardPage />);
+    await userEvent.click(await screen.findByText(summary));
+    const payments = (await screen.findByText('Tax payments')).closest('li');
+    expect(payments).toHaveTextContent(`Tax payments${money(0)}`);
+  });
+
+  it('says so when more tax was paid than set aside', async () => {
+    serve(dashboard({ taxReserve: eur(0) }));
+    server.use(
+      http.get(`${API}/tax-reserve`, () =>
+        HttpResponse.json(reserve({ reserve: eur(0), payments: eur(60000) })),
+      ),
+    );
+    renderWithRouter(<DashboardPage />);
+    await userEvent.click(await screen.findByText(summary));
+    expect(
+      await screen.findByText(/paid more tax than you set aside/i),
+    ).toBeInTheDocument();
+  });
+
+  it('offers a retry when the breakdown fails to load', async () => {
+    serve(dashboard({ taxReserve: eur(41250) }));
+    let fail = true;
+    server.use(
+      http.get(`${API}/tax-reserve`, () =>
+        fail
+          ? new HttpResponse(null, { status: 500 })
+          : HttpResponse.json(reserve()),
+      ),
+    );
+    renderWithRouter(<DashboardPage />);
+    await userEvent.click(await screen.findByText(summary));
+    const retry = await screen.findByRole('button', { name: /try again/i });
+    fail = false;
+    await userEvent.click(retry);
+    expect(
+      await screen.findByRole('list', { name: 'Tax reserve' }),
+    ).toBeInTheDocument();
+  });
+});

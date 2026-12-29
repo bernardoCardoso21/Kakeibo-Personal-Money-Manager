@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -87,6 +86,7 @@ type Dashboard struct {
 	SafeToSpendCents int64
 	NetWorthCents    int64
 	AllocatedCents   int64
+	TaxReserveCents  *int64 // nil when no category has a tax rate
 	FreeCents        int64
 	MonthBudget      MonthBudgetStatus
 	Upcoming         []Upcoming // today through today+6
@@ -124,7 +124,7 @@ func (s *Summaries) PutBudget(ctx context.Context, userID uuid.UUID, m budget.Mo
 
 func (s *Summaries) GetBudget(ctx context.Context, userID uuid.UUID, m budget.Month) (MonthBudget, error) {
 	var out MonthBudget
-	err := s.read(ctx, func(q *db.Queries) error {
+	err := inSnapshot(ctx, s.pool, func(q *db.Queries) error {
 		l, err := loadLedger(ctx, q, userID, m.First(), m.Last())
 		if err != nil {
 			return err
@@ -152,7 +152,7 @@ func (s *Summaries) Month(ctx context.Context, userID uuid.UUID, m budget.Month)
 
 func (s *Summaries) period(ctx context.Context, userID uuid.UUID, kind PeriodKind, key string, from, to time.Time) (PeriodSummary, error) {
 	out := PeriodSummary{Kind: kind, Key: key, Start: from, End: to}
-	err := s.read(ctx, func(q *db.Queries) error {
+	err := inSnapshot(ctx, s.pool, func(q *db.Queries) error {
 		l, err := loadLedger(ctx, q, userID, from, to)
 		if err != nil {
 			return err
@@ -197,7 +197,7 @@ func (s *Summaries) Dashboard(ctx context.Context, userID uuid.UUID) (Dashboard,
 	today := s.today()
 	m := budget.MonthOf(today)
 	out := Dashboard{Today: today}
-	err := s.read(ctx, func(q *db.Queries) error {
+	err := inSnapshot(ctx, s.pool, func(q *db.Queries) error {
 		l, err := loadLedger(ctx, q, userID, m.First(), m.Last())
 		if err != nil {
 			return err
@@ -208,6 +208,14 @@ func (s *Summaries) Dashboard(ctx context.Context, userID uuid.UUID) (Dashboard,
 		if out.AllocatedCents, err = q.AllocatedToGoals(ctx, userID); err != nil {
 			return err
 		}
+		reserve, err := loadTaxReserve(ctx, q, userID)
+		if err != nil {
+			return err
+		}
+		if len(reserve.Categories) > 0 {
+			out.TaxReserveCents = &reserve.ReserveCents
+		}
+		out.FreeCents = out.NetWorthCents - out.AllocatedCents - reserve.ReserveCents
 		expected, err := s.expected.ExpectedIncome(ctx, q, userID, m, today)
 		if err != nil {
 			return err
@@ -229,21 +237,7 @@ func (s *Summaries) Dashboard(ctx context.Context, userID uuid.UUID) (Dashboard,
 		}
 		return nil
 	})
-	out.FreeCents = out.NetWorthCents - out.AllocatedCents
 	return out, err
-}
-
-// read runs fn in one read-only snapshot so every figure in a response agrees.
-func (s *Summaries) read(ctx context.Context, fn func(*db.Queries) error) error {
-	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
-	if err != nil {
-		return err
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
-	if err := fn(db.New(tx)); err != nil {
-		return err
-	}
-	return tx.Commit(ctx)
 }
 
 // errTotalsTooLarge stops a month whose totals pass 10^18 cents. Single amounts are capped at 10^15,

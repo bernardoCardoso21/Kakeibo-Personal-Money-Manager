@@ -80,6 +80,8 @@ func New(pool *pgxpool.Pool, opts Options) (http.Handler, error) {
 			Summaries:    service.NewSummaries(pool, opts.Now, opts.Location, opts.ExpectedIncome),
 			Recurring:    service.NewRecurring(pool, opts.Now, opts.Location),
 			Goals:        service.NewGoals(pool, opts.Now, opts.Location),
+			NamedBudgets: service.NewNamedBudgets(pool, opts.Now, opts.Location),
+			Imports:      service.NewImports(pool),
 			CookieSecure: opts.CookieSecure,
 			DemoMode:     opts.DemoMode,
 		},

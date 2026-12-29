@@ -241,7 +241,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Rename, recolour or reorder a category */
+        /** Rename, recolour or reorder a category, or change its tax settings */
         patch: operations["updateCategory"];
         trace?: never;
     };
@@ -285,6 +285,26 @@ export interface paths {
          * @description Transfers use `POST /transfers`; adjustments use `POST /sources/{id}/adjust`.
          */
         post: operations["createTransaction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/transactions/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download the matching transactions as CSV
+         * @description Every row the filters match, ordered by `date` desc, then `id` desc. UTF-8 with a BOM, separated by semicolons, with decimal commas. Notes and names a spreadsheet would read as a formula start with `'`. Transfers are negative, except the ones into `sourceId` when it is given.
+         */
+        get: operations["exportTransactions"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -338,6 +358,72 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/imports/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read a CSV file and classify its rows
+         * @description Writes nothing. Without a `mapping`, the one last used for the source applies when it still
+         *     fits the file; otherwise it is detected. The body may be up to 4 MiB.
+         */
+        post: operations["previewImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the latest 20 imports */
+        get: operations["listImports"];
+        put?: never;
+        /**
+         * Store the chosen rows of a CSV file
+         * @description All or nothing. Rows whose key was already imported are skipped. The mapping is remembered
+         *     for the source. The body may be up to 4 MiB.
+         */
+        post: operations["createImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/imports/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Undo an import
+         * @description Deletes every transaction the import created, including ones edited since. Conflicts when one
+         *     of them involves an archived source.
+         */
+        delete: operations["undoImport"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/budgets/{month}": {
         parameters: {
             query?: never;
@@ -357,6 +443,45 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/named-budgets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List named budgets with progress for one period each */
+        get: operations["listNamedBudgets"];
+        put?: never;
+        /** Create a named budget */
+        post: operations["createNamedBudget"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/named-budgets/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** Get a named budget with progress for one period */
+        get: operations["getNamedBudget"];
+        put?: never;
+        post?: never;
+        /** Delete a named budget, keeping its transactions */
+        delete: operations["deleteNamedBudget"];
+        options?: never;
+        head?: never;
+        /** Update, archive or restore a named budget */
+        patch: operations["updateNamedBudget"];
         trace?: never;
     };
     "/summary/day/{date}": {
@@ -410,6 +535,57 @@ export interface paths {
         };
         /** Totals, category breakdown, daily series and budget status for a month */
         get: operations["getMonthSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/summary/income-trend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Income per category and month, with its average and change */
+        get: operations["getIncomeTrend"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/forecast": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Committed and projected balances for the coming months */
+        get: operations["getForecast"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tax-reserve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Income kept for tax, and how it is worked out */
+        get: operations["getTaxReserve"];
         put?: never;
         post?: never;
         delete?: never;
@@ -865,6 +1041,20 @@ export interface components {
             sortOrder: number;
             /** Format: date-time */
             archivedAt?: string;
+            tax?: components["schemas"]["CategoryTax"];
+        };
+        /** @description On an income category, the share of its income to keep for tax. On an expense category, marks its expenses as tax payments. Absent when the category has nothing to do with tax. */
+        CategoryTax: {
+            /**
+             * @description Hundredths of a percent, so 2500 is 25%. Required on income categories, not allowed on expense ones.
+             * @example 2500
+             */
+            rateBps?: number;
+            /**
+             * Format: date
+             * @description Transactions dated from this day on count.
+             */
+            from: string;
         };
         CategoryCreate: {
             name: string;
@@ -872,12 +1062,19 @@ export interface components {
             color?: string;
             icon?: string;
             sortOrder?: number;
+            tax?: components["schemas"]["CategoryTax"];
         };
         CategoryUpdate: {
             name?: string;
             color?: string;
             icon?: string;
             sortOrder?: number;
+            /** @description Replaces the tax settings as a whole. Send null to clear them. */
+            tax?: {
+                rateBps?: number;
+                /** Format: date */
+                from: string;
+            } | null;
         };
         /** @enum {string} */
         TransactionType: "expense" | "income" | "transfer" | "adjustment";
@@ -975,6 +1172,135 @@ export interface components {
             received: components["schemas"]["Money"];
         };
         /**
+         * @description Where a file keeps its data. Columns are counted from 0. Send either `amountColumn`, or both
+         *     `debitColumn` and `creditColumn`.
+         */
+        CsvMapping: {
+            /** @description A comma, a semicolon or a tab. */
+            delimiter: string;
+            /** @description Line of the header, counted from 1; 0 when the file has none. */
+            headerLine: number;
+            /**
+             * @description The cells of the header line, filled by the preview and left out without a header. Send them back
+             *     unchanged with the import: the saved mapping is only reused for files with the same header. The
+             *     preview ignores the ones it is sent.
+             */
+            headerCells?: string[];
+            dateColumn: number;
+            /** @enum {string} */
+            dateFormat: "dmy" | "mdy" | "ymd";
+            descriptionColumn: number;
+            /** @enum {string} */
+            decimalSeparator: "," | ".";
+            /** @description Signed amounts; negative is money out. */
+            amountColumn?: number;
+            debitColumn?: number;
+            creditColumn?: number;
+        };
+        ImportPreviewRequest: {
+            /** Format: uuid */
+            sourceId: string;
+            /** @description The file as text, at most 2 MiB and 5000 rows. */
+            content: string;
+            mapping?: components["schemas"]["CsvMapping"];
+        };
+        ImportPreview: {
+            /** @description Header names, or `Column 1`, `Column 2` and so on without a header. */
+            columns: string[];
+            /** @description The first 5 data rows as they are in the file. */
+            sample: string[][];
+            /** @description The mapping the rows were read with. */
+            mapping: components["schemas"]["CsvMapping"];
+            rows: components["schemas"]["ImportPreviewRow"][];
+        };
+        /** @enum {string} */
+        ImportRowStatus: "new" | "imported" | "possibleDuplicate" | "error";
+        /** @description Rows with status `error` have only `line`, `status` and `error`. */
+        ImportPreviewRow: {
+            /** @description Line in the file, counted from 1. */
+            line: number;
+            status: components["schemas"]["ImportRowStatus"];
+            error?: string;
+            /** @description Identifies the row; send it back to import the row. */
+            key?: string;
+            /** Format: date */
+            date?: string;
+            /** @description Negative is an expense, positive an income. */
+            amount?: components["schemas"]["Money"];
+            description?: string;
+            /**
+             * Format: uuid
+             * @description Suggested category.
+             */
+            categoryId?: string;
+            /** @description Incomes only. */
+            incomeKind?: components["schemas"]["IncomeKind"];
+            /** @description Incomes only. Always false; an import raises the budget only when asked to. */
+            addsToBudget?: boolean;
+            /** @description Only with status `possibleDuplicate`. */
+            duplicateOf?: components["schemas"]["ImportDuplicate"];
+        };
+        /** @description An existing transaction the row may repeat. */
+        ImportDuplicate: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date */
+            date: string;
+            note?: string;
+        };
+        ImportCreate: {
+            /** Format: uuid */
+            sourceId: string;
+            fileName: string;
+            mapping: components["schemas"]["CsvMapping"];
+            rows: components["schemas"]["ImportRow"][];
+        };
+        ImportRow: {
+            key: string;
+            /** @enum {string} */
+            type: "expense" | "income" | "transfer";
+            /** Format: date */
+            date: string;
+            /** @description Negative for an expense, positive for an income. A transfer may be either; negative leaves the source. */
+            amount: components["schemas"]["Money"];
+            note?: string;
+            /**
+             * Format: uuid
+             * @description Required for expenses and incomes.
+             */
+            categoryId?: string;
+            /** @description Incomes only; defaults to `regular`. */
+            incomeKind?: components["schemas"]["IncomeKind"];
+            /** @description Extra incomes only; defaults to false. */
+            addsToBudget?: boolean;
+            /**
+             * Format: uuid
+             * @description Required for transfers.
+             */
+            otherSourceId?: string;
+        };
+        ImportResult: {
+            /**
+             * Format: uuid
+             * @description Absent when nothing was stored.
+             */
+            importId?: string;
+            imported: number;
+            /** @description Rows that were already imported. */
+            skipped: number;
+        };
+        Import: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            sourceId: string;
+            fileName: string;
+            /** @description Transactions of this import that still exist. */
+            transactionCount: number;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        /**
          * @description Whether the base budget was set for this month, inherited from an earlier month, or not set (0).
          * @enum {string}
          */
@@ -1002,6 +1328,80 @@ export interface components {
          * @enum {string}
          */
         BudgetStatus: "ok" | "warning" | "over";
+        /**
+         * @description Repeats every `intervalWeeks` weeks, every calendar month or every calendar year.
+         * @enum {string}
+         */
+        NamedBudgetPeriod: "weeks" | "month" | "year";
+        NamedBudget: {
+            /** Format: uuid */
+            id: string;
+            /** @example Groceries */
+            name: string;
+            amount: components["schemas"]["Money"];
+            categoryIds: string[];
+            period: components["schemas"]["NamedBudgetPeriod"];
+            /** @description Present only for `weeks`. */
+            intervalWeeks?: number;
+            /**
+             * Format: date
+             * @description A Monday. Present only for `weeks`.
+             */
+            startWeek?: string;
+            /**
+             * Format: date
+             * @description First day of the selected period.
+             */
+            from: string;
+            /**
+             * Format: date
+             * @description Last day of the selected period, inclusive.
+             */
+            to: string;
+            spent: components["schemas"]["Money"];
+            /** @description amount - spent; negative when over. */
+            remaining: components["schemas"]["Money"];
+            percent: number;
+            status: components["schemas"]["BudgetStatus"];
+            /** Format: date-time */
+            archivedAt?: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        NamedBudgetCreate: {
+            name: string;
+            /** @description Greater than zero. */
+            amount: components["schemas"]["Money"];
+            /** @description Expense categories; duplicates are ignored. */
+            categoryIds: string[];
+            period: components["schemas"]["NamedBudgetPeriod"];
+            /** @description Required for `weeks`, not allowed otherwise. */
+            intervalWeeks?: number;
+            /**
+             * Format: date
+             * @description A Monday. Required for `weeks`, not allowed otherwise.
+             */
+            startWeek?: string;
+        };
+        NamedBudgetUpdate: {
+            name?: string;
+            /** @description Greater than zero. */
+            amount?: components["schemas"]["Money"];
+            /** @description Replaces every category. */
+            categoryIds?: string[];
+            /** @description Send with `intervalWeeks` and `startWeek` for `weeks`. */
+            period?: components["schemas"]["NamedBudgetPeriod"];
+            /** @description Required for `weeks`, not allowed otherwise. */
+            intervalWeeks?: number;
+            /**
+             * Format: date
+             * @description A Monday. Required for `weeks`, not allowed otherwise.
+             */
+            startWeek?: string;
+            archived?: boolean;
+        };
         /** @enum {string} */
         PeriodKind: "day" | "week" | "month";
         Period: {
@@ -1051,6 +1451,76 @@ export interface components {
             byCategory: components["schemas"]["CategoryAmount"][];
             byDay: components["schemas"]["DayPoint"][];
         };
+        IncomeTrend: {
+            /** @example 2026-01 */
+            start: string;
+            /** @example 2026-12 */
+            end: string;
+            /** @description Every month of the window, oldest first. */
+            months: string[];
+            /** @description Income categories with income in the window, archived ones included, in the order of the category list. */
+            streams: components["schemas"]["IncomeStream"][];
+        };
+        IncomeStream: {
+            /** Format: uuid */
+            categoryId: string;
+            name: string;
+            color: string;
+            icon: string;
+            total: components["schemas"]["Money"];
+            /** @description One amount per entry of `months`; 0 for a month without income. */
+            byMonth: components["schemas"]["Money"][];
+            /** @description Monthly average over the window's complete months. Absent when there are none. */
+            average?: components["schemas"]["Money"];
+            /** @description Last 3 complete months against the 3 before them. Absent with fewer than 6 complete months or no earlier income. */
+            changePercent?: number;
+        };
+        Forecast: {
+            /** Format: date */
+            today: string;
+            /** @description Net worth today, without entries dated in the future. */
+            openingBalance: components["schemas"]["Money"];
+            /** @description Complete months behind the averages. 0 means there is no projection yet. */
+            averagedMonths: number;
+            /** @description Average monthly income entered outside recurring rules. Absent without a projection. */
+            averageIncome?: components["schemas"]["Money"];
+            /** @description Average monthly expense entered outside recurring rules. Absent without a projection. */
+            averageExpense?: components["schemas"]["Money"];
+            /** @description The current month first. */
+            months: components["schemas"]["ForecastMonth"][];
+        };
+        ForecastMonth: {
+            /** @example 2026-12 */
+            month: string;
+            committedIncome: components["schemas"]["Money"];
+            committedExpense: components["schemas"]["Money"];
+            /** @description An estimate, the average less what is already entered for the month. */
+            projectedIncome: components["schemas"]["Money"];
+            /** @description An estimate, the average less what is already entered for the month. */
+            projectedExpense: components["schemas"]["Money"];
+            /** @description Closing balance with committed and projected amounts. */
+            balance: components["schemas"]["Money"];
+            /** @description Closing balance with committed amounts only. */
+            committedBalance: components["schemas"]["Money"];
+            /** @description The committed amounts, by date. */
+            items: components["schemas"]["ForecastItem"][];
+        };
+        ForecastItem: {
+            /** Format: date */
+            date: string;
+            type: components["schemas"]["RecurringType"];
+            amount: components["schemas"]["Money"];
+            /** Format: uuid */
+            sourceId: string;
+            /** Format: uuid */
+            categoryId: string;
+            note?: string;
+            /**
+             * Format: uuid
+             * @description Present on an occurrence of a recurring rule that isn't posted yet.
+             */
+            ruleId?: string;
+        };
         IncomeBar: {
             /** @example 2026-12 */
             month: string;
@@ -1072,6 +1542,28 @@ export interface components {
             percent: number;
             status: components["schemas"]["BudgetStatus"];
         };
+        TaxReserve: {
+            /** @description setAside − payments, never below 0. */
+            reserve: components["schemas"]["Money"];
+            setAside: components["schemas"]["Money"];
+            /** @description Expenses in tax payment categories since their dates. */
+            payments: components["schemas"]["Money"];
+            /** @description Income categories with a tax rate, archived ones included. */
+            categories: components["schemas"]["TaxedCategory"][];
+        };
+        TaxedCategory: {
+            /** Format: uuid */
+            categoryId: string;
+            name: string;
+            color: string;
+            rateBps: number;
+            /** Format: date */
+            from: string;
+            /** @description Income in the category since `from`. */
+            income: components["schemas"]["Money"];
+            /** @description The rate applied to the income, rounded up to the cent. */
+            setAside: components["schemas"]["Money"];
+        };
         Dashboard: {
             /** Format: date */
             today: string;
@@ -1080,7 +1572,9 @@ export interface components {
             /** @description Sum of balances of unarchived sources. */
             netWorth: components["schemas"]["Money"];
             allocatedToGoals: components["schemas"]["Money"];
-            /** @description netWorth − allocatedToGoals; negative means over-allocated. */
+            /** @description The reserve of `/tax-reserve`. Absent when no category has a tax rate. */
+            taxReserve?: components["schemas"]["Money"];
+            /** @description netWorth − allocatedToGoals − taxReserve; negative means over-allocated. */
             freeMoney: components["schemas"]["Money"];
             monthBudget: components["schemas"]["MonthBudgetStatus"];
             /** @description The next 7 days. */
@@ -1302,6 +1796,15 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description The request body is too large. */
+        TooLarge: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
         /** @description Rate limit exceeded. */
         TooManyRequests: {
             headers: {
@@ -1327,6 +1830,8 @@ export interface components {
         Id: string;
         /** @description Calendar month, `YYYY-MM`. */
         Month: string;
+        /** @description Selects the period containing this date. Defaults to today. */
+        PeriodDate: string;
     };
     requestBodies: never;
     headers: never;
@@ -1845,6 +2350,42 @@ export interface operations {
             409: components["responses"]["Conflict"];
         };
     };
+    exportTransactions: {
+        parameters: {
+            query?: {
+                /** @description Inclusive start date. */
+                from?: string;
+                /** @description Inclusive end date. */
+                to?: string;
+                type?: components["schemas"]["TransactionType"];
+                /** @description Matches either side of a transfer. */
+                sourceId?: string;
+                categoryId?: string;
+                /** @description Text search on the note and the category name. */
+                q?: string;
+                minCents?: number;
+                maxCents?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The CSV file. */
+            200: {
+                headers: {
+                    "Content-Disposition": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv; charset=utf-8": string;
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+        };
+    };
     getTransaction: {
         parameters: {
             query?: never;
@@ -1951,6 +2492,117 @@ export interface operations {
             409: components["responses"]["Conflict"];
         };
     };
+    previewImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportPreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description The columns, the mapping used and every row. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportPreview"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["TooLarge"];
+        };
+    };
+    listImports: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Imports, newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["Import"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    createImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportCreate"];
+            };
+        };
+        responses: {
+            /** @description Every row was already imported; nothing was stored. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportResult"];
+                };
+            };
+            /** @description Imported. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["TooLarge"];
+        };
+    };
+    undoImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Undone. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
     getBudget: {
         parameters: {
             query?: never;
@@ -2003,6 +2655,141 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
+        };
+    };
+    listNamedBudgets: {
+        parameters: {
+            query?: {
+                /** @description Selects the period containing this date. Defaults to today. */
+                date?: components["parameters"]["PeriodDate"];
+                includeArchived?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Named budgets. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["NamedBudget"][];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    createNamedBudget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NamedBudgetCreate"];
+            };
+        };
+        responses: {
+            /** @description Created, with progress for the current period. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NamedBudget"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getNamedBudget: {
+        parameters: {
+            query?: {
+                /** @description Selects the period containing this date. Defaults to today. */
+                date?: components["parameters"]["PeriodDate"];
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The named budget. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NamedBudget"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteNamedBudget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateNamedBudget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NamedBudgetUpdate"];
+            };
+        };
+        responses: {
+            /** @description Updated, with progress for the current period. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NamedBudget"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     getDaySummary: {
@@ -2076,6 +2863,79 @@ export interface operations {
                 };
             };
             400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getIncomeTrend: {
+        parameters: {
+            query?: {
+                /** @description Last month of the window, `YYYY-MM`. Defaults to the current month. */
+                end?: string;
+                /** @description Length of the window in months. */
+                months?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Income trend. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IncomeTrend"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getForecast: {
+        parameters: {
+            query?: {
+                /** @description Full months after the current one. */
+                months?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rest of the current month, then the requested months. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Forecast"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getTaxReserve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description An estimate from the rates set on income categories. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxReserve"];
+                };
+            };
             401: components["responses"]["Unauthorized"];
         };
     };

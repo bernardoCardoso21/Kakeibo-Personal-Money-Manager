@@ -17,7 +17,7 @@ UPDATE categories
 SET archived_at = COALESCE(archived_at, now()),
     updated_at  = now()
 WHERE user_id = $1 AND id = $2 AND NOT is_system
-RETURNING id, user_id, name, kind, color, icon, is_system, archived_at, sort_order, created_at, updated_at
+RETURNING id, user_id, name, kind, color, icon, is_system, archived_at, sort_order, created_at, updated_at, tax_rate_bps, tax_payments, tax_from
 `
 
 type ArchiveCategoryParams struct {
@@ -40,27 +40,34 @@ func (q *Queries) ArchiveCategory(ctx context.Context, arg ArchiveCategoryParams
 		&i.SortOrder,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.TaxRateBps,
+		&i.TaxPayments,
+		&i.TaxFrom,
 	)
 	return i, err
 }
 
 const createCategory = `-- name: CreateCategory :one
-INSERT INTO categories (user_id, name, kind, color, icon, sort_order)
+INSERT INTO categories (user_id, name, kind, color, icon, sort_order, tax_rate_bps, tax_payments, tax_from)
 VALUES ($1, $2, $3,
         COALESCE($4::text, '#64748b'), COALESCE($5::text, 'tag'),
         COALESCE($6::integer,
                  (SELECT COALESCE(MAX(sort_order) FILTER (WHERE sort_order < 999), 0) + 10 FROM categories
-                  WHERE user_id = $1 AND kind = $3)))
-RETURNING id, user_id, name, kind, color, icon, is_system, archived_at, sort_order, created_at, updated_at
+                  WHERE user_id = $1 AND kind = $3)),
+        $7, $8, $9)
+RETURNING id, user_id, name, kind, color, icon, is_system, archived_at, sort_order, created_at, updated_at, tax_rate_bps, tax_payments, tax_from
 `
 
 type CreateCategoryParams struct {
-	UserID    uuid.UUID
-	Name      string
-	Kind      string
-	Color     pgtype.Text
-	Icon      pgtype.Text
-	SortOrder pgtype.Int4
+	UserID      uuid.UUID
+	Name        string
+	Kind        string
+	Color       pgtype.Text
+	Icon        pgtype.Text
+	SortOrder   pgtype.Int4
+	TaxRateBps  pgtype.Int4
+	TaxPayments bool
+	TaxFrom     pgtype.Date
 }
 
 func (q *Queries) CreateCategory(ctx context.Context, arg CreateCategoryParams) (Category, error) {
@@ -71,6 +78,9 @@ func (q *Queries) CreateCategory(ctx context.Context, arg CreateCategoryParams) 
 		arg.Color,
 		arg.Icon,
 		arg.SortOrder,
+		arg.TaxRateBps,
+		arg.TaxPayments,
+		arg.TaxFrom,
 	)
 	var i Category
 	err := row.Scan(
@@ -85,12 +95,15 @@ func (q *Queries) CreateCategory(ctx context.Context, arg CreateCategoryParams) 
 		&i.SortOrder,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.TaxRateBps,
+		&i.TaxPayments,
+		&i.TaxFrom,
 	)
 	return i, err
 }
 
 const getCategory = `-- name: GetCategory :one
-SELECT id, user_id, name, kind, color, icon, is_system, archived_at, sort_order, created_at, updated_at FROM categories
+SELECT id, user_id, name, kind, color, icon, is_system, archived_at, sort_order, created_at, updated_at, tax_rate_bps, tax_payments, tax_from FROM categories
 WHERE user_id = $1 AND id = $2
 `
 
@@ -114,12 +127,15 @@ func (q *Queries) GetCategory(ctx context.Context, arg GetCategoryParams) (Categ
 		&i.SortOrder,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.TaxRateBps,
+		&i.TaxPayments,
+		&i.TaxFrom,
 	)
 	return i, err
 }
 
 const listCategories = `-- name: ListCategories :many
-SELECT id, user_id, name, kind, color, icon, is_system, archived_at, sort_order, created_at, updated_at FROM categories
+SELECT id, user_id, name, kind, color, icon, is_system, archived_at, sort_order, created_at, updated_at, tax_rate_bps, tax_payments, tax_from FROM categories
 WHERE user_id = $1
   AND ($2::text IS NULL OR kind = $2)
   AND ($3::boolean OR archived_at IS NULL)
@@ -153,6 +169,9 @@ func (q *Queries) ListCategories(ctx context.Context, arg ListCategoriesParams) 
 			&i.SortOrder,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.TaxRateBps,
+			&i.TaxPayments,
+			&i.TaxFrom,
 		); err != nil {
 			return nil, err
 		}
@@ -165,7 +184,7 @@ func (q *Queries) ListCategories(ctx context.Context, arg ListCategoriesParams) 
 }
 
 const lockCategoryShare = `-- name: LockCategoryShare :one
-SELECT id, user_id, name, kind, color, icon, is_system, archived_at, sort_order, created_at, updated_at FROM categories
+SELECT id, user_id, name, kind, color, icon, is_system, archived_at, sort_order, created_at, updated_at, tax_rate_bps, tax_payments, tax_from FROM categories
 WHERE user_id = $1 AND id = $2
 FOR SHARE
 `
@@ -190,28 +209,38 @@ func (q *Queries) LockCategoryShare(ctx context.Context, arg LockCategorySharePa
 		&i.SortOrder,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.TaxRateBps,
+		&i.TaxPayments,
+		&i.TaxFrom,
 	)
 	return i, err
 }
 
 const updateCategory = `-- name: UpdateCategory :one
 UPDATE categories
-SET name       = COALESCE($1::text, name),
-    color      = COALESCE($2::text, color),
-    icon       = COALESCE($3::text, icon),
-    sort_order = COALESCE($4::integer, sort_order),
-    updated_at = now()
-WHERE user_id = $5 AND id = $6
-RETURNING id, user_id, name, kind, color, icon, is_system, archived_at, sort_order, created_at, updated_at
+SET name         = COALESCE($1::text, name),
+    color        = COALESCE($2::text, color),
+    icon         = COALESCE($3::text, icon),
+    sort_order   = COALESCE($4::integer, sort_order),
+    tax_rate_bps = CASE WHEN $5::boolean THEN $6::integer ELSE tax_rate_bps END,
+    tax_payments = CASE WHEN $5::boolean THEN $7::boolean ELSE tax_payments END,
+    tax_from     = CASE WHEN $5::boolean THEN $8::date ELSE tax_from END,
+    updated_at   = now()
+WHERE user_id = $9 AND id = $10
+RETURNING id, user_id, name, kind, color, icon, is_system, archived_at, sort_order, created_at, updated_at, tax_rate_bps, tax_payments, tax_from
 `
 
 type UpdateCategoryParams struct {
-	Name      pgtype.Text
-	Color     pgtype.Text
-	Icon      pgtype.Text
-	SortOrder pgtype.Int4
-	UserID    uuid.UUID
-	ID        uuid.UUID
+	Name        pgtype.Text
+	Color       pgtype.Text
+	Icon        pgtype.Text
+	SortOrder   pgtype.Int4
+	SetTax      bool
+	TaxRateBps  pgtype.Int4
+	TaxPayments bool
+	TaxFrom     pgtype.Date
+	UserID      uuid.UUID
+	ID          uuid.UUID
 }
 
 func (q *Queries) UpdateCategory(ctx context.Context, arg UpdateCategoryParams) (Category, error) {
@@ -220,6 +249,10 @@ func (q *Queries) UpdateCategory(ctx context.Context, arg UpdateCategoryParams) 
 		arg.Color,
 		arg.Icon,
 		arg.SortOrder,
+		arg.SetTax,
+		arg.TaxRateBps,
+		arg.TaxPayments,
+		arg.TaxFrom,
 		arg.UserID,
 		arg.ID,
 	)
@@ -236,6 +269,9 @@ func (q *Queries) UpdateCategory(ctx context.Context, arg UpdateCategoryParams) 
 		&i.SortOrder,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.TaxRateBps,
+		&i.TaxPayments,
+		&i.TaxFrom,
 	)
 	return i, err
 }

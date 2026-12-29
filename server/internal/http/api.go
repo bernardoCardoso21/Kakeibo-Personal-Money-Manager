@@ -22,6 +22,8 @@ type API struct {
 	Summaries    *service.Summaries
 	Recurring    *service.Recurring
 	Goals        *service.Goals
+	NamedBudgets *service.NamedBudgets
+	Imports      *service.Imports
 	CookieSecure bool
 	DemoMode     bool
 }

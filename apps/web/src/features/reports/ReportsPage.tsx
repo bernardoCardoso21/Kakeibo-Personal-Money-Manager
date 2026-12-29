@@ -19,6 +19,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { StatusLabel } from '@/features/dashboard/IncomeBar';
 import { shortDate } from '@/lib/amounts';
 import { cn } from '@/lib/utils';
+import { IncomeTrend } from './IncomeTrend';
 import {
   normalizeReportSearch,
   switchPeriodKind,
@@ -319,6 +320,11 @@ export function ReportsPage() {
           {current.period !== 'day' ? <DailySeries days={s.byDay} /> : null}
         </div>
       )}
+      {current.period === 'month' ? (
+        <div className="mt-4">
+          <IncomeTrend end={current.key} />
+        </div>
+      ) : null}
     </div>
   );
 }

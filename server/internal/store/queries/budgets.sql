@@ -35,6 +35,18 @@ WHERE t.user_id = sqlc.arg(user_id)
 GROUP BY c.id
 ORDER BY amount_cents DESC, c.name, c.id;
 
+-- name: IncomeByCategoryMonth :many
+SELECT c.id, c.name, c.color, c.icon,
+       date_trunc('month', t.date)::date AS month,
+       SUM(t.amount_cents)::BIGINT AS amount_cents
+FROM transactions t
+JOIN categories c ON c.user_id = t.user_id AND c.id = t.category_id
+WHERE t.user_id = sqlc.arg(user_id)
+  AND t.type = 'income'
+  AND t.date BETWEEN sqlc.arg(from_date)::date AND sqlc.arg(to_date)::date
+GROUP BY c.id, date_trunc('month', t.date)::date
+ORDER BY c.sort_order, c.name, c.id, month;
+
 -- name: NetWorth :one
 SELECT COALESCE(SUM(b.balance_cents), 0)::BIGINT
 FROM source_balances b

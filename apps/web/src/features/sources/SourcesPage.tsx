@@ -90,11 +90,11 @@ export function SourcesPage() {
           Add your first bank account, wallet or marketplace.
         </EmptyState>
       ) : null}
-      <ul className="grid gap-4 sm:grid-cols-2">
+      <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {items.map((source) => (
           <li key={source.id}>
             <Card className={source.archivedAt ? 'opacity-70' : undefined}>
-              <CardContent className="grid gap-4">
+              <CardContent className="grid grid-cols-1 gap-4">
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex min-w-0 items-center gap-3">
                     <span

@@ -9,6 +9,7 @@ import {
   PiggyBank,
   Repeat,
   Tags,
+  TrendingUp,
   Wallet,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -29,6 +30,7 @@ const NAV = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/transactions', label: 'Transactions', icon: ArrowLeftRight },
   { to: '/reports', label: 'Reports', icon: ChartColumn },
+  { to: '/forecast', label: 'Forecast', icon: TrendingUp },
   { to: '/sources', label: 'Sources', icon: Wallet },
   { to: '/budgets', label: 'Budgets', icon: Banknote },
   { to: '/recurring', label: 'Recurring', icon: Repeat },
