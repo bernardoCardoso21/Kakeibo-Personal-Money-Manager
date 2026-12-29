@@ -217,6 +217,24 @@ func TestForecastProjection(t *testing.T) {
 	)
 }
 
+func TestForecastProjectionIgnoresTransfersAndAdjustments(t *testing.T) {
+	t.Parallel()
+	e := newBudEnvDefault(t)
+	bank, cash := e.create("Bank", "bank", cents(10000)), e.create("Cash", "cash", nil)
+	e.exec(`INSERT INTO transactions (user_id, type, amount_cents, date, source_id, to_source_id)
+	        VALUES ($1, 'transfer', 400, '2026-09-01', $2, $3)`, e.userA, bank.ID, cash.ID)
+	e.exec(`INSERT INTO transactions (user_id, type, amount_cents, direction, date, source_id)
+	        VALUES ($1, 'adjustment', 77, 'decrease', '2026-09-01', $2)`, e.userA, bank.ID)
+	if f := e.forecast(""); f.AveragedMonths != 0 || f.OpeningBalance.AmountCents != 9923 {
+		t.Errorf("only transfers and adjustments: %+v", f)
+	}
+	e.budExpense(bank.ID, e.txCat("expense"), "2026-11-01", 500)
+	f := e.forecast("")
+	if f.AveragedMonths != 1 || f.AverageIncome.AmountCents != 0 || f.AverageExpense.AmountCents != 500 {
+		t.Errorf("with one expense: %+v", f)
+	}
+}
+
 func TestForecastSkipsAPartialFirstMonth(t *testing.T) {
 	t.Parallel()
 	e := newBudEnvDefault(t)

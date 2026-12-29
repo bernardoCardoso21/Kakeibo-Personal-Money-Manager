@@ -3,7 +3,7 @@ import { formatMoney } from '@kakeibo/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { API, server } from '@/test/server';
 import { bank1, food, renderWithRouter, salary } from '@/test/utils';
 import { forecast, withoutProjection } from './forecastFixtures';
@@ -28,6 +28,9 @@ function serve(body: Schemas['Forecast']) {
 
 const table = () => screen.findByRole('table', { name: 'Forecast by month' });
 
+// The page loads the chart lazily, and its first import can outlast the default wait.
+beforeAll(() => import('./ForecastChart').then(() => undefined));
+
 describe('ForecastPage', () => {
   it('keeps committed and projected figures in separate, labelled columns', async () => {
     serve(forecast);
@@ -45,6 +48,17 @@ describe('ForecastPage', () => {
         .getAllByRole('cell')
         .map((c) => c.textContent?.replace(/\s/g, ' ')),
     ).toEqual([0, 4500, 11100, 22200, 495500, 484400].map(money));
+  });
+
+  it('names both lines in the chart, the projected one as an estimate', async () => {
+    serve(forecast);
+    renderWithRouter(<ForecastPage />, '/forecast');
+    const legend = await screen.findByRole('list', { name: 'Chart legend' });
+    expect(
+      within(legend)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent?.trim()),
+    ).toEqual(['Committed only', 'With projection (estimate)']);
   });
 
   it('shows where both balances end and what the estimate is based on', async () => {
@@ -93,7 +107,9 @@ describe('ForecastPage', () => {
     const t = await table();
     expect(within(t).queryByText(/Projected/)).not.toBeInTheDocument();
     expect(screen.queryByTestId('balance-projected')).not.toBeInTheDocument();
-    expect(screen.queryByText('With projection')).not.toBeInTheDocument();
+    const legend = await screen.findByRole('list', { name: 'Chart legend' });
+    expect(within(legend).getAllByRole('listitem')).toHaveLength(1);
+    expect(screen.queryByText(/With projection/)).not.toBeInTheDocument();
     expect(screen.getByTestId('projection-note')).toHaveTextContent(
       'No projection yet',
     );
