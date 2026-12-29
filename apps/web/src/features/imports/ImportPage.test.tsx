@@ -704,9 +704,7 @@ describe('ImportPage: done', () => {
           { status: 201 },
         ),
     });
-    renderPage();
-    await chooseFile();
-    await screen.findByRole('heading', { name: '3. Review' });
+    await openReview();
     await userEvent.click(importButton());
     expect(
       await screen.findByText(/2 transactions imported/),
@@ -810,5 +808,233 @@ describe('ImportPage: past imports', () => {
       await screen.findByText('The source is archived.'),
     ).toBeInTheDocument();
     expect(screen.getByText('november.csv')).toBeInTheDocument();
+  });
+
+  it('ignores a second click while an import is being undone', async () => {
+    let answer = () => {};
+    const wait = new Promise<void>((resolve) => (answer = resolve));
+    serve({ imports: [past] });
+    let calls = 0;
+    server.use(
+      http.delete(`${API}/imports/:id`, async () => {
+        calls++;
+        await wait;
+        return problem(409, 'The source is archived.');
+      }),
+    );
+    renderPage();
+    const open = await screen.findByRole('button', { name: /^Undo import of/ });
+    await userEvent.click(open);
+    const dialog = await screen.findByRole('dialog');
+    const confirm = within(dialog).getByRole('button', { name: 'Undo import' });
+    await userEvent.dblClick(confirm);
+    expect(confirm).toBeDisabled();
+    await userEvent.keyboard('{Escape}');
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    answer();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(calls).toBe(1);
+    await waitFor(() => expect(open).toHaveFocus());
+  });
+});
+
+describe('ImportPage: lists that are missing or out of date', () => {
+  const categoryList = (items: Schemas['Category'][]) =>
+    http.get(`${API}/categories`, () => HttpResponse.json({ items }));
+
+  async function reviewOnly() {
+    renderPage();
+    await chooseFile();
+    await screen.findByRole('heading', { name: '3. Review' });
+  }
+
+  it('waits for the categories', async () => {
+    let answer = () => {};
+    const wait = new Promise<void>((resolve) => (answer = resolve));
+    serve();
+    server.use(
+      http.get(`${API}/categories`, async () => {
+        await wait;
+        return HttpResponse.json({ items: [food, salary] });
+      }),
+    );
+    await reviewOnly();
+    expect(screen.getByText('Loading categories…')).toBeInTheDocument();
+    expect(importButton()).toBeDisabled();
+    answer();
+    await waitFor(() => expect(importButton()).toBeEnabled());
+    expect(screen.queryByText('Loading categories…')).toBeNull();
+  });
+
+  it('retries the categories after a failure', async () => {
+    serve();
+    server.use(
+      http.get(`${API}/categories`, () => problem(500, 'No categories today.')),
+    );
+    await reviewOnly();
+    expect(await screen.findByText('No categories today.')).toBeInTheDocument();
+    expect(importButton()).toBeDisabled();
+    server.use(categoryList([food, salary]));
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(importButton()).toBeEnabled());
+    expect(screen.queryByText('No categories today.')).toBeNull();
+  });
+
+  it('retries the sources after a failure', async () => {
+    serve();
+    server.use(
+      http.get(`${API}/sources`, () => problem(500, 'No sources today.')),
+    );
+    renderPage();
+    expect(await screen.findByText('No sources today.')).toBeInTheDocument();
+    server.use(
+      http.get(`${API}/sources`, () => HttpResponse.json({ items: [bank1] })),
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(
+      await screen.findByRole('option', { name: 'Bank 1' }),
+    ).toBeInTheDocument();
+  });
+
+  it('blocks ticked rows whose suggested category is not offered', async () => {
+    const { commits } = serve({
+      rows: [
+        groceriesRow,
+        row(3, 'CINEMA', -900, { categoryId: oldCategory.id }),
+        row(4, 'WRONG TYPE', -800, { categoryId: salary.id }),
+      ],
+    });
+    await openReview();
+    expect(
+      screen.getByText('Choose a category for the rows on lines 3, 4.'),
+    ).toBeInTheDocument();
+    expect(importButton()).toBeDisabled();
+    await userEvent.click(tick('WRONG TYPE, line 4'));
+    await userEvent.selectOptions(
+      screen.getByLabelText('Category for CINEMA, line 3'),
+      'Transport',
+    );
+    await userEvent.click(importButton());
+    await waitFor(() => expect(commits).toHaveLength(1));
+    expect(commits[0]?.rows.map((r) => r.categoryId)).toEqual([
+      food.id,
+      transport.id,
+    ]);
+  });
+
+  it('refreshes the lists after a conflict, keeps the edits and names the rows', async () => {
+    const { commits } = serve({
+      commit: () => problem(409, 'The source is archived.'),
+    });
+    await openReview();
+    await userEvent.selectOptions(
+      screen.getByLabelText('Category for CONTINENTE LISBOA, line 2'),
+      'Transport',
+    );
+    await userEvent.selectOptions(
+      screen.getByLabelText('Type of TRF P/ POUPANCA, line 4'),
+      'Transfer',
+    );
+    await userEvent.selectOptions(
+      screen.getByLabelText('Other source for TRF P/ POUPANCA, line 4'),
+      'Bank 2',
+    );
+    await userEvent.click(tick('COMPRA CARDMARKET, line 3'));
+    server.use(
+      http.get(`${API}/sources`, () => HttpResponse.json({ items: [bank1] })),
+      categoryList([transport, salary]),
+    );
+    await userEvent.click(importButton());
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The source is archived.',
+    );
+    expect(
+      await screen.findByText(
+        /Choose the other source of the transfer on line 4\./,
+      ),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByText(/Choose a category for the row on line 3\./),
+    ).toBeInTheDocument();
+    expect(importButton()).toHaveTextContent('Import 4 transactions');
+    expect(importButton()).toBeDisabled();
+    expect(
+      screen.getByLabelText('Category for CONTINENTE LISBOA, line 2'),
+    ).toHaveDisplayValue('Transport');
+    expect(commits).toHaveLength(1);
+  });
+
+  it.each([
+    ['another one is left', [bank2]],
+    ['none is left', []],
+  ])(
+    'shows that the chosen source is gone when %s, and blocks Import',
+    async (_, left) => {
+      serve({ commit: () => problem(409, 'The source is archived.') });
+      await openReview();
+      server.use(
+        http.get(`${API}/sources`, () => HttpResponse.json({ items: left })),
+      );
+      await userEvent.click(importButton());
+      await waitFor(() =>
+        expect(screen.getByLabelText('Source')).toHaveDisplayValue(
+          'Source no longer available',
+        ),
+      );
+      expect(importButton()).toBeDisabled();
+      expect(screen.getByLabelText('Choose CSV file')).toBeDisabled();
+      expect(
+        screen.getByText('Choose another source to import into.'),
+      ).toBeInTheDocument();
+    },
+  );
+
+  it('imports into the source picked instead of the one that is gone', async () => {
+    let refuse = true;
+    const { commits } = serve({
+      commit: () =>
+        refuse
+          ? problem(409, 'The source is archived.')
+          : HttpResponse.json(
+              { importId: 'new-1', imported: 3, skipped: 0 },
+              { status: 201 },
+            ),
+    });
+    await openReview();
+    server.use(
+      http.get(`${API}/sources`, () => HttpResponse.json({ items: [bank2] })),
+    );
+    await userEvent.click(importButton());
+    await screen.findByText('Choose another source to import into.');
+    refuse = false;
+    await userEvent.selectOptions(screen.getByLabelText('Source'), 'Bank 2');
+    await screen.findByRole('heading', { name: '3. Review' });
+    await userEvent.click(importButton());
+    await screen.findByRole('heading', { name: '4. Done' });
+    expect(commits[1]?.sourceId).toBe(bank2.id);
+  });
+});
+
+describe('ImportPage: focus', () => {
+  it('stays on Source when the source changes', async () => {
+    serve();
+    await openReview();
+    const source = screen.getByLabelText('Source');
+    await userEvent.selectOptions(source, 'Bank 2');
+    await screen.findByRole('heading', { name: '3. Review' });
+    expect(source).toHaveFocus();
+    await userEvent.click(screen.getByRole('button', { name: 'Edit columns' }));
+    expect(screen.getByRole('heading', { name: '2. Columns' })).toHaveFocus();
+  });
+
+  it('moves to the message of a refused import', async () => {
+    serve({ commit: () => problem(500, 'Try later.') });
+    await openReview();
+    importButton().focus();
+    await userEvent.keyboard('{Enter}');
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Try later.');
+    await waitFor(() => expect(document.activeElement).toContainElement(alert));
+    expect(document.body).not.toHaveFocus();
   });
 });
