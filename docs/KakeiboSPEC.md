@@ -1441,7 +1441,25 @@ Until Phase 13 the local `kakeibo` database is the only copy of the owner's real
 
 **Goal:** know how much income to keep for tax, and have free money reflect it.
 
-**Design:** `docs/superpowers/specs/2026-12-29-import-trends-forecast-tax-design.md` (section "Phase 20"). The plan, tasks and acceptance criteria are written when the phase starts.
+**Design:** `docs/superpowers/specs/2026-12-29-import-trends-forecast-tax-design.md` (section "Phase 20") · **Plan:** `docs/superpowers/plans/2026-12-29-tax-set-aside.md`
+
+**Tasks**
+- [ ] Reserve maths in `domain/tax`.
+- [ ] Migration 00008 and the tax fields on categories.
+- [ ] `GET /tax-reserve`, and the reserve in `GET /dashboard`.
+- [ ] Demo data.
+- [ ] Shared hook and form fields.
+- [ ] Category dialog, dashboard and Goals page.
+- [ ] E2E and a browser review.
+- [ ] ADR-0020.
+
+**Acceptance criteria**
+- Setting a rate on an income category lowers free money by the reserve, and the dashboard shows how it was worked out.
+- Paying tax from a marked category doesn't change free money, up to the amount reserved.
+- Safe-to-spend, budgets, named budgets and the forecast are the same with and without rates.
+- Without a rate, the dashboard and its API response look as before.
+- Another user's data never counts, and every rate and date rule is enforced by the API and the database.
+- The page says the reserve is an estimate, not tax advice.
 
 ---
 
