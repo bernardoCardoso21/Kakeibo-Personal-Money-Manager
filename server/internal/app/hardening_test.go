@@ -2,7 +2,9 @@ package app_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -100,4 +102,38 @@ func TestRouterErrorsAreProblemDetails(t *testing.T) {
 	e := newSrcEnvDefault(t)
 	wantProblem(t, e.a("GET", "/nope", nil), 404)
 	wantProblem(t, e.a("DELETE", "/me", nil), 405)
+}
+
+func TestImportBodyLimit(t *testing.T) {
+	t.Parallel()
+	e := newSrcEnvDefault(t)
+	bank := e.create("Bank", "bank", nil)
+	food := e.categoryNamed("Food").ID
+
+	line := "10-12-2026;" + strings.Repeat("x", 500) + ";-1,00"
+	csv := impCSV(slices.Repeat([]string{line}, 2200)...)
+	rows := make([]impRow, 5000)
+	for i := range rows {
+		rows[i] = impRow{
+			Key: fmt.Sprintf("%064x", i), Type: "expense", Date: "2026-12-10", Amount: eur(-1),
+			Note: ptr(strings.Repeat("x", 100)), CategoryID: &food,
+		}
+	}
+	for path, body := range map[string]map[string]any{
+		"/imports/preview": impPreviewBody(bank.ID, csv),
+		"/imports":         impCreateBody(bank.ID, rows),
+	} {
+		if n := len(mustJSON(t, body)); n < 1<<20 {
+			t.Fatalf("%s: the body is only %d bytes", path, n)
+		}
+		if r := e.a("POST", path, body); r.StatusCode >= 300 {
+			t.Errorf("%s: status %d for 1 MiB: %s", path, r.StatusCode, r.body)
+		}
+		wantProblem(t, e.a("POST", path, `{"sourceId":"`+strings.Repeat("a", 4<<20)+`"}`), http.StatusRequestEntityTooLarge)
+	}
+	e.txWantBalances(bank.ID, int64(-5000))
+
+	body := txExpenseBody(bank.ID, food, 100)
+	body["note"] = strings.Repeat("x", 64<<10)
+	wantProblem(t, e.a("POST", "/transactions", body), http.StatusRequestEntityTooLarge)
 }

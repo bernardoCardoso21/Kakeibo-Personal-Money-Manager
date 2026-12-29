@@ -28,6 +28,8 @@ tags:
     description: Expense and income categories.
   - name: Transactions
     description: Expenses, incomes, transfers and adjustments.
+  - name: Imports
+    description: CSV bank statements turned into transactions.
   - name: Budgets
     description: Monthly budgets; week and day budgets are derived.
   - name: Summaries
@@ -551,6 +553,93 @@ paths:
               schema: { $ref: '#/components/schemas/Transaction' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /imports/preview:
+    post:
+      tags: [Imports]
+      operationId: previewImport
+      summary: Read a CSV file and classify its rows
+      description: |
+        Writes nothing. Without a `mapping`, the one last used for the source applies when it still
+        fits the file; otherwise it is detected. The body may be up to 4 MiB.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ImportPreviewRequest' }
+      responses:
+        '200':
+          description: The columns, the mapping used and every row.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportPreview' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+
+  /imports:
+    get:
+      tags: [Imports]
+      operationId: listImports
+      summary: List the latest 20 imports
+      responses:
+        '200':
+          description: Imports, newest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Import' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [Imports]
+      operationId: createImport
+      summary: Store the chosen rows of a CSV file
+      description: |
+        All or nothing. Rows whose key was already imported are skipped. The mapping is remembered
+        for the source. The body may be up to 4 MiB.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ImportCreate' }
+      responses:
+        '200':
+          description: Every row was already imported; nothing was stored.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportResult' }
+        '201':
+          description: Imported.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+
+  /imports/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    delete:
+      tags: [Imports]
+      operationId: undoImport
+      summary: Undo an import
+      description: |
+        Deletes every transaction the import created, including ones edited since. Conflicts when one
+        of them involves an archived source.
+      responses:
+        '204':
+          description: Undone.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
 
   /budgets/{month}:
@@ -1164,6 +1253,11 @@ components:
             title: Source has transactions
             status: 409
             detail: This source has transactions and cannot be deleted. Archive it instead.
+    TooLarge:
+      description: The request body is too large.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
     TooManyRequests:
       description: Rate limit exceeded.
       headers:
@@ -1478,6 +1572,179 @@ components:
       properties:
         spent: { $ref: '#/components/schemas/Money' }
         received: { $ref: '#/components/schemas/Money' }
+
+    CsvMapping:
+      type: object
+      description: |
+        Where a file keeps its data. Columns are counted from 0. Send either `amountColumn`, or both
+        `debitColumn` and `creditColumn`.
+      required: [delimiter, headerLine, dateColumn, dateFormat, descriptionColumn, decimalSeparator]
+      properties:
+        delimiter:
+          type: string
+          pattern: '^[,;\t]$'
+          description: A comma, a semicolon or a tab.
+        headerLine:
+          type: integer
+          minimum: 0
+          description: Line of the header, counted from 1; 0 when the file has none.
+        dateColumn: { type: integer, minimum: 0 }
+        dateFormat:
+          type: string
+          enum: [dmy, mdy, ymd]
+        descriptionColumn: { type: integer, minimum: 0 }
+        decimalSeparator:
+          type: string
+          enum: [',', '.']
+          x-enum-varnames: [CsvDecimalComma, CsvDecimalPoint]
+        amountColumn:
+          type: integer
+          minimum: 0
+          description: Signed amounts; negative is money out.
+        debitColumn: { type: integer, minimum: 0 }
+        creditColumn: { type: integer, minimum: 0 }
+
+    ImportPreviewRequest:
+      type: object
+      required: [sourceId, content]
+      properties:
+        sourceId: { type: string, format: uuid }
+        content:
+          type: string
+          description: The file as text, at most 2 MiB and 5000 rows.
+        mapping: { $ref: '#/components/schemas/CsvMapping' }
+
+    ImportPreview:
+      type: object
+      required: [columns, sample, mapping, rows]
+      properties:
+        columns:
+          type: array
+          description: Header names, or `Column 1`, `Column 2` and so on without a header.
+          items: { type: string }
+        sample:
+          type: array
+          description: The first 5 data rows as they are in the file.
+          items:
+            type: array
+            items: { type: string }
+        mapping:
+          $ref: '#/components/schemas/CsvMapping'
+          description: The mapping the rows were read with.
+        rows:
+          type: array
+          items: { $ref: '#/components/schemas/ImportPreviewRow' }
+
+    ImportRowStatus:
+      type: string
+      enum: [new, imported, possibleDuplicate, error]
+
+    ImportPreviewRow:
+      type: object
+      description: Rows with status `error` have only `line`, `status` and `error`.
+      required: [line, status]
+      properties:
+        line:
+          type: integer
+          description: Line in the file, counted from 1.
+        status: { $ref: '#/components/schemas/ImportRowStatus' }
+        error: { type: string }
+        key:
+          type: string
+          description: Identifies the row; send it back to import the row.
+        date: { type: string, format: date }
+        amount:
+          $ref: '#/components/schemas/Money'
+          description: Negative is an expense, positive an income.
+        description: { type: string }
+        categoryId:
+          type: string
+          format: uuid
+          description: Suggested category.
+        incomeKind:
+          $ref: '#/components/schemas/IncomeKind'
+          description: Incomes only.
+        addsToBudget:
+          type: boolean
+          description: Incomes only.
+        duplicateOf:
+          $ref: '#/components/schemas/ImportDuplicate'
+          description: Only with status `possibleDuplicate`.
+
+    ImportDuplicate:
+      type: object
+      description: An existing transaction the row may repeat.
+      required: [id, date]
+      properties:
+        id: { type: string, format: uuid }
+        date: { type: string, format: date }
+        note: { type: string }
+
+    ImportCreate:
+      type: object
+      required: [sourceId, fileName, mapping, rows]
+      properties:
+        sourceId: { type: string, format: uuid }
+        fileName: { type: string, minLength: 1, maxLength: 255 }
+        mapping: { $ref: '#/components/schemas/CsvMapping' }
+        rows:
+          type: array
+          minItems: 1
+          maxItems: 5000
+          items: { $ref: '#/components/schemas/ImportRow' }
+
+    ImportRow:
+      type: object
+      required: [key, type, date, amount]
+      properties:
+        key: { type: string, pattern: '^[0-9a-f]{64}$' }
+        type:
+          type: string
+          enum: [expense, income, transfer]
+        date: { type: string, format: date }
+        amount:
+          $ref: '#/components/schemas/Money'
+          description: Negative for an expense, positive for an income. A transfer may be either; negative leaves the source.
+        note: { type: string, maxLength: 500 }
+        categoryId:
+          type: string
+          format: uuid
+          description: Required for expenses and incomes.
+        incomeKind:
+          $ref: '#/components/schemas/IncomeKind'
+          description: Incomes only; defaults to `regular`.
+        addsToBudget:
+          type: boolean
+          description: Extra incomes only; defaults to false.
+        otherSourceId:
+          type: string
+          format: uuid
+          description: Required for transfers.
+
+    ImportResult:
+      type: object
+      required: [imported, skipped]
+      properties:
+        importId:
+          type: string
+          format: uuid
+          description: Absent when nothing was stored.
+        imported: { type: integer }
+        skipped:
+          type: integer
+          description: Rows that were already imported.
+
+    Import:
+      type: object
+      required: [id, sourceId, fileName, transactionCount, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        sourceId: { type: string, format: uuid }
+        fileName: { type: string }
+        transactionCount:
+          type: integer
+          description: Transactions of this import that still exist.
+        createdAt: { type: string, format: date-time }
 
     BudgetSource:
       type: string

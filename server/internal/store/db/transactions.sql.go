@@ -16,7 +16,7 @@ const createAdjustment = `-- name: CreateAdjustment :one
 INSERT INTO transactions (user_id, type, amount_cents, direction, date, source_id, note)
 VALUES ($1, 'adjustment', $2, $3,
         $4, $5, $6::text)
-RETURNING id, user_id, type, amount_cents, direction, date, source_id, to_source_id, category_id, income_kind, adds_to_budget, note, recurring_rule_id, occurrence_date, created_at, updated_at
+RETURNING id, user_id, type, amount_cents, direction, date, source_id, to_source_id, category_id, income_kind, adds_to_budget, note, recurring_rule_id, occurrence_date, created_at, updated_at, import_id, import_key
 `
 
 type CreateAdjustmentParams struct {
@@ -55,6 +55,8 @@ func (q *Queries) CreateAdjustment(ctx context.Context, arg CreateAdjustmentPara
 		&i.OccurrenceDate,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ImportID,
+		&i.ImportKey,
 	)
 	return i, err
 }
@@ -65,7 +67,7 @@ INSERT INTO transactions (user_id, type, amount_cents, date, source_id, to_sourc
 VALUES ($1, $2, $3, $4, $5,
         $6, $7, $8, $9,
         $10)
-RETURNING id, user_id, type, amount_cents, direction, date, source_id, to_source_id, category_id, income_kind, adds_to_budget, note, recurring_rule_id, occurrence_date, created_at, updated_at
+RETURNING id, user_id, type, amount_cents, direction, date, source_id, to_source_id, category_id, income_kind, adds_to_budget, note, recurring_rule_id, occurrence_date, created_at, updated_at, import_id, import_key
 `
 
 type CreateTransactionParams struct {
@@ -112,6 +114,8 @@ func (q *Queries) CreateTransaction(ctx context.Context, arg CreateTransactionPa
 		&i.OccurrenceDate,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ImportID,
+		&i.ImportKey,
 	)
 	return i, err
 }
@@ -132,7 +136,7 @@ func (q *Queries) DeleteTransaction(ctx context.Context, arg DeleteTransactionPa
 }
 
 const getTransaction = `-- name: GetTransaction :one
-SELECT id, user_id, type, amount_cents, direction, date, source_id, to_source_id, category_id, income_kind, adds_to_budget, note, recurring_rule_id, occurrence_date, created_at, updated_at FROM transactions
+SELECT id, user_id, type, amount_cents, direction, date, source_id, to_source_id, category_id, income_kind, adds_to_budget, note, recurring_rule_id, occurrence_date, created_at, updated_at, import_id, import_key FROM transactions
 WHERE user_id = $1 AND id = $2
 `
 
@@ -161,12 +165,14 @@ func (q *Queries) GetTransaction(ctx context.Context, arg GetTransactionParams) 
 		&i.OccurrenceDate,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ImportID,
+		&i.ImportKey,
 	)
 	return i, err
 }
 
 const listTransactions = `-- name: ListTransactions :many
-SELECT t.id, t.user_id, t.type, t.amount_cents, t.direction, t.date, t.source_id, t.to_source_id, t.category_id, t.income_kind, t.adds_to_budget, t.note, t.recurring_rule_id, t.occurrence_date, t.created_at, t.updated_at
+SELECT t.id, t.user_id, t.type, t.amount_cents, t.direction, t.date, t.source_id, t.to_source_id, t.category_id, t.income_kind, t.adds_to_budget, t.note, t.recurring_rule_id, t.occurrence_date, t.created_at, t.updated_at, t.import_id, t.import_key
 FROM transactions t
 LEFT JOIN categories c ON c.user_id = t.user_id AND c.id = t.category_id
 WHERE t.user_id = $1
@@ -244,6 +250,8 @@ func (q *Queries) ListTransactions(ctx context.Context, arg ListTransactionsPara
 			&i.Transaction.OccurrenceDate,
 			&i.Transaction.CreatedAt,
 			&i.Transaction.UpdatedAt,
+			&i.Transaction.ImportID,
+			&i.Transaction.ImportKey,
 		); err != nil {
 			return nil, err
 		}
@@ -256,7 +264,7 @@ func (q *Queries) ListTransactions(ctx context.Context, arg ListTransactionsPara
 }
 
 const lockTransaction = `-- name: LockTransaction :one
-SELECT id, user_id, type, amount_cents, direction, date, source_id, to_source_id, category_id, income_kind, adds_to_budget, note, recurring_rule_id, occurrence_date, created_at, updated_at FROM transactions
+SELECT id, user_id, type, amount_cents, direction, date, source_id, to_source_id, category_id, income_kind, adds_to_budget, note, recurring_rule_id, occurrence_date, created_at, updated_at, import_id, import_key FROM transactions
 WHERE user_id = $1 AND id = $2
 FOR UPDATE
 `
@@ -286,6 +294,8 @@ func (q *Queries) LockTransaction(ctx context.Context, arg LockTransactionParams
 		&i.OccurrenceDate,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ImportID,
+		&i.ImportKey,
 	)
 	return i, err
 }
@@ -355,7 +365,7 @@ SET amount_cents   = $1,
     note           = $8,
     updated_at     = now()
 WHERE user_id = $9 AND id = $10
-RETURNING id, user_id, type, amount_cents, direction, date, source_id, to_source_id, category_id, income_kind, adds_to_budget, note, recurring_rule_id, occurrence_date, created_at, updated_at
+RETURNING id, user_id, type, amount_cents, direction, date, source_id, to_source_id, category_id, income_kind, adds_to_budget, note, recurring_rule_id, occurrence_date, created_at, updated_at, import_id, import_key
 `
 
 type UpdateTransactionParams struct {
@@ -402,6 +412,8 @@ func (q *Queries) UpdateTransaction(ctx context.Context, arg UpdateTransactionPa
 		&i.OccurrenceDate,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ImportID,
+		&i.ImportKey,
 	)
 	return i, err
 }

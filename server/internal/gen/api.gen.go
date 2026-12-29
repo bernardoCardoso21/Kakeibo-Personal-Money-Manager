@@ -114,6 +114,45 @@ func (e ClientKind) Valid() bool {
 	}
 }
 
+// Defines values for CsvMappingDateFormat.
+const (
+	Dmy CsvMappingDateFormat = "dmy"
+	Mdy CsvMappingDateFormat = "mdy"
+	Ymd CsvMappingDateFormat = "ymd"
+)
+
+// Valid indicates whether the value is a known member of the CsvMappingDateFormat enum.
+func (e CsvMappingDateFormat) Valid() bool {
+	switch e {
+	case Dmy:
+		return true
+	case Mdy:
+		return true
+	case Ymd:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CsvMappingDecimalSeparator.
+const (
+	CsvDecimalComma CsvMappingDecimalSeparator = ","
+	CsvDecimalPoint CsvMappingDecimalSeparator = "."
+)
+
+// Valid indicates whether the value is a known member of the CsvMappingDecimalSeparator enum.
+func (e CsvMappingDecimalSeparator) Valid() bool {
+	switch e {
+	case CsvDecimalComma:
+		return true
+	case CsvDecimalPoint:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for Currency.
 const (
 	EUR Currency = "EUR"
@@ -147,6 +186,51 @@ func (e Frequency) Valid() bool {
 	case Weekly:
 		return true
 	case Yearly:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ImportRowType.
+const (
+	ImportRowTypeExpense  ImportRowType = "expense"
+	ImportRowTypeIncome   ImportRowType = "income"
+	ImportRowTypeTransfer ImportRowType = "transfer"
+)
+
+// Valid indicates whether the value is a known member of the ImportRowType enum.
+func (e ImportRowType) Valid() bool {
+	switch e {
+	case ImportRowTypeExpense:
+		return true
+	case ImportRowTypeIncome:
+		return true
+	case ImportRowTypeTransfer:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ImportRowStatus.
+const (
+	Error             ImportRowStatus = "error"
+	Imported          ImportRowStatus = "imported"
+	New               ImportRowStatus = "new"
+	PossibleDuplicate ImportRowStatus = "possibleDuplicate"
+)
+
+// Valid indicates whether the value is a known member of the ImportRowStatus enum.
+func (e ImportRowStatus) Valid() bool {
+	switch e {
+	case Error:
+		return true
+	case Imported:
+		return true
+	case New:
+		return true
+	case PossibleDuplicate:
 		return true
 	default:
 		return false
@@ -423,6 +507,31 @@ type ContributionCreate struct {
 	Note *string             `json:"note,omitempty"`
 }
 
+// CsvMapping Where a file keeps its data. Columns are counted from 0. Send either `amountColumn`, or both
+// `debitColumn` and `creditColumn`.
+type CsvMapping struct {
+	// AmountColumn Signed amounts; negative is money out.
+	AmountColumn     *int                       `json:"amountColumn,omitempty"`
+	CreditColumn     *int                       `json:"creditColumn,omitempty"`
+	DateColumn       int                        `json:"dateColumn"`
+	DateFormat       CsvMappingDateFormat       `json:"dateFormat"`
+	DebitColumn      *int                       `json:"debitColumn,omitempty"`
+	DecimalSeparator CsvMappingDecimalSeparator `json:"decimalSeparator"`
+
+	// Delimiter A comma, a semicolon or a tab.
+	Delimiter         string `json:"delimiter"`
+	DescriptionColumn int    `json:"descriptionColumn"`
+
+	// HeaderLine Line of the header, counted from 1; 0 when the file has none.
+	HeaderLine int `json:"headerLine"`
+}
+
+// CsvMappingDateFormat defines model for CsvMapping.DateFormat.
+type CsvMappingDateFormat string
+
+// CsvMappingDecimalSeparator defines model for CsvMapping.DecimalSeparator.
+type CsvMappingDecimalSeparator string
+
 // Currency defines model for Currency.
 type Currency string
 
@@ -557,6 +666,129 @@ type GoalUpdate struct {
 	// Target Example: {"amountCents":1234,"currency":"EUR"}
 	Target *Money `json:"target,omitempty"`
 }
+
+// Import defines model for Import.
+type Import struct {
+	CreatedAt time.Time          `json:"createdAt"`
+	FileName  string             `json:"fileName"`
+	Id        openapi_types.UUID `json:"id"`
+	SourceId  openapi_types.UUID `json:"sourceId"`
+
+	// TransactionCount Transactions of this import that still exist.
+	TransactionCount int `json:"transactionCount"`
+}
+
+// ImportCreate defines model for ImportCreate.
+type ImportCreate struct {
+	FileName string `json:"fileName"`
+
+	// Mapping Where a file keeps its data. Columns are counted from 0. Send either `amountColumn`, or both
+	// `debitColumn` and `creditColumn`.
+	Mapping  CsvMapping         `json:"mapping"`
+	Rows     []ImportRow        `json:"rows"`
+	SourceId openapi_types.UUID `json:"sourceId"`
+}
+
+// ImportDuplicate An existing transaction the row may repeat.
+type ImportDuplicate struct {
+	Date openapi_types.Date `json:"date"`
+	Id   openapi_types.UUID `json:"id"`
+	Note *string            `json:"note,omitempty"`
+}
+
+// ImportPreview defines model for ImportPreview.
+type ImportPreview struct {
+	// Columns Header names, or `Column 1`, `Column 2` and so on without a header.
+	Columns []string `json:"columns"`
+
+	// Mapping The mapping the rows were read with.
+	Mapping CsvMapping         `json:"mapping"`
+	Rows    []ImportPreviewRow `json:"rows"`
+
+	// Sample The first 5 data rows as they are in the file.
+	Sample [][]string `json:"sample"`
+}
+
+// ImportPreviewRequest defines model for ImportPreviewRequest.
+type ImportPreviewRequest struct {
+	// Content The file as text, at most 2 MiB and 5000 rows.
+	Content string `json:"content"`
+
+	// Mapping Where a file keeps its data. Columns are counted from 0. Send either `amountColumn`, or both
+	// `debitColumn` and `creditColumn`.
+	Mapping  *CsvMapping        `json:"mapping,omitempty"`
+	SourceId openapi_types.UUID `json:"sourceId"`
+}
+
+// ImportPreviewRow Rows with status `error` have only `line`, `status` and `error`.
+type ImportPreviewRow struct {
+	// AddsToBudget Incomes only.
+	AddsToBudget *bool `json:"addsToBudget,omitempty"`
+
+	// Amount Negative is an expense, positive an income.
+	//
+	// Example: {"amountCents":1234,"currency":"EUR"}
+	Amount *Money `json:"amount,omitempty"`
+
+	// CategoryId Suggested category.
+	CategoryId  *openapi_types.UUID `json:"categoryId,omitempty"`
+	Date        *openapi_types.Date `json:"date,omitempty"`
+	Description *string             `json:"description,omitempty"`
+
+	// DuplicateOf Only with status `possibleDuplicate`.
+	DuplicateOf *ImportDuplicate `json:"duplicateOf,omitempty"`
+	Error       *string          `json:"error,omitempty"`
+
+	// IncomeKind Incomes only.
+	IncomeKind *IncomeKind `json:"incomeKind,omitempty"`
+
+	// Key Identifies the row; send it back to import the row.
+	Key *string `json:"key,omitempty"`
+
+	// Line Line in the file, counted from 1.
+	Line   int             `json:"line"`
+	Status ImportRowStatus `json:"status"`
+}
+
+// ImportResult defines model for ImportResult.
+type ImportResult struct {
+	// ImportId Absent when nothing was stored.
+	ImportId *openapi_types.UUID `json:"importId,omitempty"`
+	Imported int                 `json:"imported"`
+
+	// Skipped Rows that were already imported.
+	Skipped int `json:"skipped"`
+}
+
+// ImportRow defines model for ImportRow.
+type ImportRow struct {
+	// AddsToBudget Extra incomes only; defaults to false.
+	AddsToBudget *bool `json:"addsToBudget,omitempty"`
+
+	// Amount Negative for an expense, positive for an income. A transfer may be either; negative leaves the source.
+	//
+	// Example: {"amountCents":1234,"currency":"EUR"}
+	Amount Money `json:"amount"`
+
+	// CategoryId Required for expenses and incomes.
+	CategoryId *openapi_types.UUID `json:"categoryId,omitempty"`
+	Date       openapi_types.Date  `json:"date"`
+
+	// IncomeKind Incomes only; defaults to `regular`.
+	IncomeKind *IncomeKind `json:"incomeKind,omitempty"`
+	Key        string      `json:"key"`
+	Note       *string     `json:"note,omitempty"`
+
+	// OtherSourceId Required for transfers.
+	OtherSourceId *openapi_types.UUID `json:"otherSourceId,omitempty"`
+	Type          ImportRowType       `json:"type"`
+}
+
+// ImportRowType defines model for ImportRow.Type.
+type ImportRowType string
+
+// ImportRowStatus defines model for ImportRowStatus.
+type ImportRowStatus string
 
 // IncomeBar defines model for IncomeBar.
 type IncomeBar struct {
@@ -1082,6 +1314,9 @@ type Conflict = Problem
 // NotFound RFC 9457 Problem Details.
 type NotFound = Problem
 
+// TooLarge RFC 9457 Problem Details.
+type TooLarge = Problem
+
 // TooManyRequests RFC 9457 Problem Details.
 type TooManyRequests = Problem
 
@@ -1185,6 +1420,12 @@ type UpdateGoalJSONRequestBody = GoalUpdate
 // CreateContributionJSONRequestBody defines body for CreateContribution for application/json ContentType.
 type CreateContributionJSONRequestBody = ContributionCreate
 
+// CreateImportJSONRequestBody defines body for CreateImport for application/json ContentType.
+type CreateImportJSONRequestBody = ImportCreate
+
+// PreviewImportJSONRequestBody defines body for PreviewImport for application/json ContentType.
+type PreviewImportJSONRequestBody = ImportPreviewRequest
+
 // CreateNamedBudgetJSONRequestBody defines body for CreateNamedBudget for application/json ContentType.
 type CreateNamedBudgetJSONRequestBody = NamedBudgetCreate
 
@@ -1271,6 +1512,18 @@ type ServerInterface interface {
 	// DeleteContribution Delete a contribution
 	// (DELETE /goals/{id}/contributions/{cid})
 	DeleteContribution(w http.ResponseWriter, r *http.Request, id Id, cid openapi_types.UUID)
+	// ListImports List the latest 20 imports
+	// (GET /imports)
+	ListImports(w http.ResponseWriter, r *http.Request)
+	// CreateImport Store the chosen rows of a CSV file
+	// (POST /imports)
+	CreateImport(w http.ResponseWriter, r *http.Request)
+	// PreviewImport Read a CSV file and classify its rows
+	// (POST /imports/preview)
+	PreviewImport(w http.ResponseWriter, r *http.Request)
+	// UndoImport Undo an import
+	// (DELETE /imports/{id})
+	UndoImport(w http.ResponseWriter, r *http.Request, id Id)
 	// RunRecurringJob Post due recurring occurrences (cron fallback)
 	// (POST /internal/jobs/recurring:run)
 	RunRecurringJob(w http.ResponseWriter, r *http.Request)
@@ -1477,6 +1730,30 @@ func (_ Unimplemented) CreateContribution(w http.ResponseWriter, r *http.Request
 // DeleteContribution Delete a contribution
 // (DELETE /goals/{id}/contributions/{cid})
 func (_ Unimplemented) DeleteContribution(w http.ResponseWriter, r *http.Request, id Id, cid openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListImports List the latest 20 imports
+// (GET /imports)
+func (_ Unimplemented) ListImports(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateImport Store the chosen rows of a CSV file
+// (POST /imports)
+func (_ Unimplemented) CreateImport(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PreviewImport Read a CSV file and classify its rows
+// (POST /imports/preview)
+func (_ Unimplemented) PreviewImport(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UndoImport Undo an import
+// (DELETE /imports/{id})
+func (_ Unimplemented) UndoImport(w http.ResponseWriter, r *http.Request, id Id) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -2134,6 +2411,74 @@ func (siw *ServerInterfaceWrapper) DeleteContribution(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.DeleteContribution(w, r, id, cid)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListImports operation middleware
+func (siw *ServerInterfaceWrapper) ListImports(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListImports(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateImport operation middleware
+func (siw *ServerInterfaceWrapper) CreateImport(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateImport(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PreviewImport operation middleware
+func (siw *ServerInterfaceWrapper) PreviewImport(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PreviewImport(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UndoImport operation middleware
+func (siw *ServerInterfaceWrapper) UndoImport(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UndoImport(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3237,6 +3582,18 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/transfers", wrapper.CreateTransfer)
 	})
 	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/imports/preview", wrapper.PreviewImport)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/imports", wrapper.ListImports)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/imports", wrapper.CreateImport)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/imports/{id}", wrapper.UndoImport)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/budgets/{month}", wrapper.GetBudget)
 	})
 	r.Group(func(r chi.Router) {
@@ -3326,6 +3683,8 @@ type BadRequestApplicationProblemPlusJSONResponse Problem
 type ConflictApplicationProblemPlusJSONResponse Problem
 
 type NotFoundApplicationProblemPlusJSONResponse Problem
+
+type TooLargeApplicationProblemPlusJSONResponse Problem
 
 type TooManyRequestsResponseHeaders struct {
 	RetryAfter *int
@@ -4437,6 +4796,295 @@ type DeleteContribution409ApplicationProblemPlusJSONResponse struct {
 }
 
 func (response DeleteContribution409ApplicationProblemPlusJSONResponse) VisitDeleteContributionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListImportsRequestObject struct {
+}
+
+type ListImportsResponseObject interface {
+	VisitListImportsResponse(w http.ResponseWriter) error
+}
+
+type ListImports200JSONResponse struct {
+	Items []Import `json:"items"`
+}
+
+func (response ListImports200JSONResponse) VisitListImportsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListImports401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListImports401ApplicationProblemPlusJSONResponse) VisitListImportsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateImportRequestObject struct {
+	Body *CreateImportJSONRequestBody
+}
+
+type CreateImportResponseObject interface {
+	VisitCreateImportResponse(w http.ResponseWriter) error
+}
+
+type CreateImport200JSONResponse ImportResult
+
+func (response CreateImport200JSONResponse) VisitCreateImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateImport201JSONResponse ImportResult
+
+func (response CreateImport201JSONResponse) VisitCreateImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateImport400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response CreateImport400ApplicationProblemPlusJSONResponse) VisitCreateImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateImport401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateImport401ApplicationProblemPlusJSONResponse) VisitCreateImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateImport409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response CreateImport409ApplicationProblemPlusJSONResponse) VisitCreateImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateImport413ApplicationProblemPlusJSONResponse struct {
+	TooLargeApplicationProblemPlusJSONResponse
+}
+
+func (response CreateImport413ApplicationProblemPlusJSONResponse) VisitCreateImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TooLargeApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewImportRequestObject struct {
+	Body *PreviewImportJSONRequestBody
+}
+
+type PreviewImportResponseObject interface {
+	VisitPreviewImportResponse(w http.ResponseWriter) error
+}
+
+type PreviewImport200JSONResponse ImportPreview
+
+func (response PreviewImport200JSONResponse) VisitPreviewImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewImport400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewImport400ApplicationProblemPlusJSONResponse) VisitPreviewImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewImport401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewImport401ApplicationProblemPlusJSONResponse) VisitPreviewImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewImport409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewImport409ApplicationProblemPlusJSONResponse) VisitPreviewImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewImport413ApplicationProblemPlusJSONResponse struct {
+	TooLargeApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewImport413ApplicationProblemPlusJSONResponse) VisitPreviewImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TooLargeApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UndoImportRequestObject struct {
+	Id Id `json:"id"`
+}
+
+type UndoImportResponseObject interface {
+	VisitUndoImportResponse(w http.ResponseWriter) error
+}
+
+type UndoImport204Response struct {
+}
+
+func (response UndoImport204Response) VisitUndoImportResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type UndoImport401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UndoImport401ApplicationProblemPlusJSONResponse) VisitUndoImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UndoImport404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response UndoImport404ApplicationProblemPlusJSONResponse) VisitUndoImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UndoImport409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response UndoImport409ApplicationProblemPlusJSONResponse) VisitUndoImportResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
@@ -6411,6 +7059,18 @@ type StrictServerInterface interface {
 	// DeleteContribution Delete a contribution
 	// (DELETE /goals/{id}/contributions/{cid})
 	DeleteContribution(ctx context.Context, request DeleteContributionRequestObject) (DeleteContributionResponseObject, error)
+	// ListImports List the latest 20 imports
+	// (GET /imports)
+	ListImports(ctx context.Context, request ListImportsRequestObject) (ListImportsResponseObject, error)
+	// CreateImport Store the chosen rows of a CSV file
+	// (POST /imports)
+	CreateImport(ctx context.Context, request CreateImportRequestObject) (CreateImportResponseObject, error)
+	// PreviewImport Read a CSV file and classify its rows
+	// (POST /imports/preview)
+	PreviewImport(ctx context.Context, request PreviewImportRequestObject) (PreviewImportResponseObject, error)
+	// UndoImport Undo an import
+	// (DELETE /imports/{id})
+	UndoImport(ctx context.Context, request UndoImportRequestObject) (UndoImportResponseObject, error)
 	// RunRecurringJob Post due recurring occurrences (cron fallback)
 	// (POST /internal/jobs/recurring:run)
 	RunRecurringJob(ctx context.Context, request RunRecurringJobRequestObject) (RunRecurringJobResponseObject, error)
@@ -7082,6 +7742,118 @@ func (sh *strictHandler) DeleteContribution(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(DeleteContributionResponseObject); ok {
 		if err := validResponse.VisitDeleteContributionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListImports operation middleware
+func (sh *strictHandler) ListImports(w http.ResponseWriter, r *http.Request) {
+	var request ListImportsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListImports(ctx, request.(ListImportsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListImports")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListImportsResponseObject); ok {
+		if err := validResponse.VisitListImportsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateImport operation middleware
+func (sh *strictHandler) CreateImport(w http.ResponseWriter, r *http.Request) {
+	var request CreateImportRequestObject
+
+	var body CreateImportJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateImport(ctx, request.(CreateImportRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateImport")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateImportResponseObject); ok {
+		if err := validResponse.VisitCreateImportResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PreviewImport operation middleware
+func (sh *strictHandler) PreviewImport(w http.ResponseWriter, r *http.Request) {
+	var request PreviewImportRequestObject
+
+	var body PreviewImportJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PreviewImport(ctx, request.(PreviewImportRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PreviewImport")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PreviewImportResponseObject); ok {
+		if err := validResponse.VisitPreviewImportResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UndoImport operation middleware
+func (sh *strictHandler) UndoImport(w http.ResponseWriter, r *http.Request, id Id) {
+	var request UndoImportRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UndoImport(ctx, request.(UndoImportRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UndoImport")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UndoImportResponseObject); ok {
+		if err := validResponse.VisitUndoImportResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
