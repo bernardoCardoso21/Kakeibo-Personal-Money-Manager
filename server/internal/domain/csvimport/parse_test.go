@@ -222,3 +222,25 @@ func TestParseLimits(t *testing.T) {
 		}
 	}
 }
+
+func TestParseDebitCreditZeroCountsAsEmpty(t *testing.T) {
+	cases := []struct {
+		debit, credit string
+		want          int64 // 0: an error row
+	}{
+		{"10,00", "0,00", -1000},
+		{"0,00", "10,00", 1000},
+		{"0", "-10,00", 1000},
+		{"0,00", "0,00", 0},
+		{"0,00", "", 0},
+		{"", "0,00", 0},
+		{"abc", "0,00", 0},
+		{"10,00", "abc", 0},
+	}
+	for _, tc := range cases {
+		r := parse(t, "Data;Descritivo;Debito;Credito\n23-12-2026;a;"+tc.debit+";"+tc.credit, pair()).Rows[0]
+		if r.Cents != tc.want || (r.Err != "") != (tc.want == 0) {
+			t.Errorf("debit %q, credit %q: cents = %d, err = %q; want %d", tc.debit, tc.credit, r.Cents, r.Err, tc.want)
+		}
+	}
+}
