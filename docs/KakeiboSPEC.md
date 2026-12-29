@@ -332,6 +332,13 @@ Named budgets with their own period and categories are in §4.7. They don't chan
 - **Export:** the transactions matching the list's filters, UTF-8 with BOM, `;` and decimal commas. Text that could run as a formula is escaped with `'`. Transfers are negative, except the ones into the source the list is filtered by.
 - **Importing an export:** if the file names the chosen source, signs are taken from its side and rows of other sources are errors. Otherwise the source common to every row is used; between two, the one the signs already fit, else the first row's `source`. Without one, every row is an error.
 
+### 4.9 Income trends
+- **Window:** 3 to 24 months, 12 by default, ending at a chosen month or the current one.
+- **Streams:** one per income category with income in the window, archived ones included. Months without income are 0.
+- **Complete months** are those before the current month in `APP_TIMEZONE`.
+- **Monthly average** = income in the window's complete months ÷ their number, rounded half up to the cent. Absent with no complete month.
+- **Change** = the last 3 complete months of the window against the 3 before them, in percent. Absent with fewer than 6 complete months or when the earlier 3 have no income.
+
 ---
 
 ## 5. Architecture & technology
@@ -434,6 +441,7 @@ GET    /named-budgets/{id}?date              PATCH/DELETE /named-budgets/{id}
 GET    /summary/day/{yyyy-mm-dd}
 GET    /summary/week/{yyyy-Www}
 GET    /summary/month/{yyyy-mm}     # totals, by-category, by-day series, budget status
+GET    /summary/income-trend?end&months   # income per category and month, average, change
 GET    /dashboard                   # income bar, safe-to-spend, net worth, allocated/free, upcoming recurring
 
 GET    /recurring             POST /recurring
@@ -1547,6 +1555,9 @@ Each one is a single-session phase. Add it to the tracker when you pick it up.
 - [ ] Phase 16: named budgets on mobile.
 - [ ] Phase 16: a named budget deleted in another tab disappears about 1.4 s after paging it, and keyboard focus is lost.
 - [ ] `localToday` is repeated in five services; share it when one of them next changes.
+- [ ] Phase 18: income trends on mobile.
+- [ ] Phase 18: averages read low and changes high in the first year, because months before the first income count as 0. Consider counting from the first transaction, as the forecast will (Phase 19).
+- [ ] Phase 18: no automated test that the income tables don't widen the page at 390 px (needs a browser test with many streams).
 - [ ] Phase 17: import and export on mobile.
 - [ ] Phase 17: error rows in the import review show only the line and reason; show the row's text (API contract change).
 - [ ] Phase 17: at 1024 px long bank descriptions wrap over many lines in the import review, and focus behind its sticky bar has no automated test.

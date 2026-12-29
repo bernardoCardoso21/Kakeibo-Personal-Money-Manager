@@ -17,6 +17,7 @@ _All the data in these images is fake._
 - **Import and export.** Read your bank's CSV file, check the rows before saving, and undo an import. Export any list of transactions for Excel.
 - **Bills and salary post themselves.** Set up a recurring payment once and see what is coming next.
 - **Reports by day, week and month.** Where your money went, by category and against your budget.
+- **Income by stream.** See each source of income month by month, and whether it is growing.
 - **Savings goals.** Set money aside and see how much you need each month to get there in time.
 
 | Reports                                                                                                | Transactions                                                                            |
