@@ -14,6 +14,7 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as AppIndexRouteImport } from './routes/_app.index'
 import { Route as AppBudgetsRouteImport } from './routes/_app.budgets'
 import { Route as AppCategoriesRouteImport } from './routes/_app.categories'
+import { Route as AppForecastRouteImport } from './routes/_app.forecast'
 import { Route as AppGoalsRouteImport } from './routes/_app.goals'
 import { Route as AppImportRouteImport } from './routes/_app.import'
 import { Route as AppRecurringRouteImport } from './routes/_app.recurring'
@@ -43,6 +44,11 @@ const AppBudgetsRoute = AppBudgetsRouteImport.update({
 const AppCategoriesRoute = AppCategoriesRouteImport.update({
   id: '/categories',
   path: '/categories',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppForecastRoute = AppForecastRouteImport.update({
+  id: '/forecast',
+  path: '/forecast',
   getParentRoute: () => AppRoute,
 } as any)
 const AppGoalsRoute = AppGoalsRouteImport.update({
@@ -81,6 +87,7 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/budgets': typeof AppBudgetsRoute
   '/categories': typeof AppCategoriesRoute
+  '/forecast': typeof AppForecastRoute
   '/goals': typeof AppGoalsRoute
   '/import': typeof AppImportRoute
   '/recurring': typeof AppRecurringRoute
@@ -92,6 +99,7 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/budgets': typeof AppBudgetsRoute
   '/categories': typeof AppCategoriesRoute
+  '/forecast': typeof AppForecastRoute
   '/goals': typeof AppGoalsRoute
   '/import': typeof AppImportRoute
   '/recurring': typeof AppRecurringRoute
@@ -106,6 +114,7 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/_app/budgets': typeof AppBudgetsRoute
   '/_app/categories': typeof AppCategoriesRoute
+  '/_app/forecast': typeof AppForecastRoute
   '/_app/goals': typeof AppGoalsRoute
   '/_app/import': typeof AppImportRoute
   '/_app/recurring': typeof AppRecurringRoute
@@ -121,6 +130,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/budgets'
     | '/categories'
+    | '/forecast'
     | '/goals'
     | '/import'
     | '/recurring'
@@ -132,6 +142,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/budgets'
     | '/categories'
+    | '/forecast'
     | '/goals'
     | '/import'
     | '/recurring'
@@ -145,6 +156,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/_app/budgets'
     | '/_app/categories'
+    | '/_app/forecast'
     | '/_app/goals'
     | '/_app/import'
     | '/_app/recurring'
@@ -196,6 +208,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppCategoriesRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/forecast': {
+      id: '/_app/forecast'
+      path: '/forecast'
+      fullPath: '/forecast'
+      preLoaderRoute: typeof AppForecastRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/goals': {
       id: '/_app/goals'
       path: '/goals'
@@ -244,6 +263,7 @@ declare module '@tanstack/react-router' {
 interface AppRouteChildren {
   AppBudgetsRoute: typeof AppBudgetsRoute
   AppCategoriesRoute: typeof AppCategoriesRoute
+  AppForecastRoute: typeof AppForecastRoute
   AppGoalsRoute: typeof AppGoalsRoute
   AppImportRoute: typeof AppImportRoute
   AppRecurringRoute: typeof AppRecurringRoute
@@ -256,6 +276,7 @@ interface AppRouteChildren {
 const AppRouteChildren: AppRouteChildren = {
   AppBudgetsRoute: AppBudgetsRoute,
   AppCategoriesRoute: AppCategoriesRoute,
+  AppForecastRoute: AppForecastRoute,
   AppGoalsRoute: AppGoalsRoute,
   AppImportRoute: AppImportRoute,
   AppRecurringRoute: AppRecurringRoute,
