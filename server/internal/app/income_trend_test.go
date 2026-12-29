@@ -80,7 +80,7 @@ func TestIncomeTrendStreams(t *testing.T) {
 	}
 	e.budExpense(src.ID, e.txCat("expense"), "2026-10-10", 700)
 	wantStatus(t, e.a("POST", "/transfers", map[string]any{
-		"amount": eur(400), "date": "2026-10-11", "sourceId": src.ID, "toSourceId": other.ID,
+		"amount": eur(400), "date": "2026-10-11", "fromSourceId": src.ID, "toSourceId": other.ID,
 	}), 201)
 	wantStatus(t, e.a("POST", "/sources/"+other.ID+"/adjust", map[string]any{"actualBalance": eur(900000)}), 200)
 
