@@ -192,7 +192,7 @@ func classify(ctx context.Context, q *db.Queries, userID, sourceID uuid.UUID, ro
 	for _, k := range known {
 		imported[k] = true
 	}
-	duplicates, err := findDuplicates(ctx, q, userID, sourceID, rows, func(i int) bool { return imported[keys[i]] })
+	duplicates, err := findDuplicates(ctx, q, userID, sourceID, rows, keys, func(i int) bool { return imported[keys[i]] })
 	if err != nil {
 		return nil, err
 	}
@@ -218,7 +218,7 @@ func classify(ctx context.Context, q *db.Queries, userID, sourceID uuid.UUID, ro
 }
 
 // findDuplicates maps row index to the existing transaction the row may repeat.
-func findDuplicates(ctx context.Context, q *db.Queries, userID, sourceID uuid.UUID, rows []csvimport.Row, skip func(i int) bool) (map[int]ImportDuplicate, error) {
+func findDuplicates(ctx context.Context, q *db.Queries, userID, sourceID uuid.UUID, rows []csvimport.Row, keys []string, skip func(i int) bool) (map[int]ImportDuplicate, error) {
 	var from, to time.Time
 	for _, r := range rows {
 		if r.Err != "" {
@@ -236,7 +236,7 @@ func findDuplicates(ctx context.Context, q *db.Queries, userID, sourceID uuid.UU
 	}
 	candidates, err := q.ListDuplicateCandidates(ctx, db.ListDuplicateCandidatesParams{
 		UserID: userID, SourceID: sourceID,
-		FromDate: pgDate(from.AddDate(0, 0, -csvimport.DuplicateDays)), ToDate: pgDate(to.AddDate(0, 0, csvimport.DuplicateDays)),
+		FirstDate: pgDate(from), LastDate: pgDate(to), Days: csvimport.DuplicateDays, Keys: keys,
 	})
 	if err != nil {
 		return nil, err

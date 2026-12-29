@@ -13,14 +13,17 @@ SELECT import_key::text FROM transactions
 WHERE user_id = sqlc.arg(user_id) AND import_key = ANY(sqlc.arg(keys)::text[]);
 
 -- name: ListDuplicateCandidates :many
--- Transactions this source's own imports created are left out: their keys already identify them.
+-- Transactions whose own line is in the file are left out. Those imported into this source only count between
+-- the file's first and last date, or a daily purchase would match the end of the previous statement.
 SELECT t.id, t.date, t.note, l.delta_cents::bigint AS delta_cents
 FROM source_ledger l
 JOIN transactions t ON t.user_id = l.user_id AND t.id = l.transaction_id
 LEFT JOIN imports i ON i.user_id = t.user_id AND i.id = t.import_id
 WHERE l.user_id = sqlc.arg(user_id) AND l.source_id = sqlc.arg(source_id)
-  AND l.date BETWEEN sqlc.arg(from_date)::date AND sqlc.arg(to_date)::date
-  AND i.source_id IS DISTINCT FROM sqlc.arg(source_id)
+  AND l.date BETWEEN sqlc.arg(first_date)::date - sqlc.arg(days)::int AND sqlc.arg(last_date)::date + sqlc.arg(days)::int
+  AND (i.source_id IS DISTINCT FROM sqlc.arg(source_id)
+       OR l.date BETWEEN sqlc.arg(first_date)::date AND sqlc.arg(last_date)::date)
+  AND (t.import_key IS NULL OR t.import_key <> ALL(sqlc.arg(keys)::text[]))
 ORDER BY t.date, t.created_at, t.id;
 
 -- name: SuggestImportCategories :many

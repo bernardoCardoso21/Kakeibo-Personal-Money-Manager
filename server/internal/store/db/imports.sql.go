@@ -107,16 +107,20 @@ FROM source_ledger l
 JOIN transactions t ON t.user_id = l.user_id AND t.id = l.transaction_id
 LEFT JOIN imports i ON i.user_id = t.user_id AND i.id = t.import_id
 WHERE l.user_id = $1 AND l.source_id = $2
-  AND l.date BETWEEN $3::date AND $4::date
-  AND i.source_id IS DISTINCT FROM $2
+  AND l.date BETWEEN $3::date - $4::int AND $5::date + $4::int
+  AND (i.source_id IS DISTINCT FROM $2
+       OR l.date BETWEEN $3::date AND $5::date)
+  AND (t.import_key IS NULL OR t.import_key <> ALL($6::text[]))
 ORDER BY t.date, t.created_at, t.id
 `
 
 type ListDuplicateCandidatesParams struct {
-	UserID   uuid.UUID
-	SourceID uuid.UUID
-	FromDate pgtype.Date
-	ToDate   pgtype.Date
+	UserID    uuid.UUID
+	SourceID  uuid.UUID
+	FirstDate pgtype.Date
+	Days      int32
+	LastDate  pgtype.Date
+	Keys      []string
 }
 
 type ListDuplicateCandidatesRow struct {
@@ -126,13 +130,16 @@ type ListDuplicateCandidatesRow struct {
 	DeltaCents int64
 }
 
-// Transactions this source's own imports created are left out: their keys already identify them.
+// Transactions whose own line is in the file are left out. Those imported into this source only count between
+// the file's first and last date, or a daily purchase would match the end of the previous statement.
 func (q *Queries) ListDuplicateCandidates(ctx context.Context, arg ListDuplicateCandidatesParams) ([]ListDuplicateCandidatesRow, error) {
 	rows, err := q.db.Query(ctx, listDuplicateCandidates,
 		arg.UserID,
 		arg.SourceID,
-		arg.FromDate,
-		arg.ToDate,
+		arg.FirstDate,
+		arg.Days,
+		arg.LastDate,
+		arg.Keys,
 	)
 	if err != nil {
 		return nil, err
