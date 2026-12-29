@@ -1557,7 +1557,6 @@ Each one is a single-session phase. Add it to the tracker when you pick it up.
 - [ ] `localToday` is repeated in five services; share it when one of them next changes.
 - [ ] Phase 18: income trends on mobile.
 - [ ] Phase 18: averages read low and changes high in the first year, because months before the first income count as 0. Consider counting from the first transaction, as the forecast will (Phase 19).
-- [ ] Phase 18: no automated test that the income tables don't widen the page at 390 px (needs a browser test with many streams).
 - [ ] Phase 17: import and export on mobile.
 - [ ] Phase 17: error rows in the import review show only the line and reason; show the row's text (API contract change).
 - [ ] Phase 17: at 1024 px long bank descriptions wrap over many lines in the import review, and focus behind its sticky bar has no automated test.

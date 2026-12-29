@@ -33,7 +33,7 @@ function ChartTooltip({
     <div className="max-w-64 rounded-md border bg-card px-3 py-2 text-xs shadow-sm">
       <p className="font-medium">{monthYear(point.month)}</p>
       <p>Income {formatMoney(point.cents.reduce((a, b) => a + b, 0))}</p>
-      <ul className="mt-1 grid gap-0.5 text-muted-foreground">
+      <ul className="mt-1 grid grid-cols-[minmax(0,1fr)] gap-0.5 text-muted-foreground">
         {series.map((s, i) =>
           point.cents[i] ? (
             <li key={s.key} className="flex items-center gap-1.5">
@@ -42,7 +42,7 @@ function ChartTooltip({
                 style={{ backgroundColor: s.color }}
               />
               <span className="min-w-0 truncate">{s.name}</span>
-              <span className="tabular ml-auto pl-2">
+              <span className="tabular ml-auto shrink-0 pl-2 whitespace-nowrap">
                 {formatMoney(point.cents[i])}
               </span>
             </li>
@@ -81,7 +81,7 @@ export default function IncomeTrendChart({
   }));
 
   return (
-    <div className="grid gap-2">
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2">
       <ul
         aria-label="Chart legend"
         className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground"

@@ -30,7 +30,7 @@ Reports showed total income for one period, with no view of how each source of i
 
 ### Reading without the chart
 
-- The chart is hidden from screen readers. Two tables hold the same figures, and changes are written with a sign and a word.
+- The chart is hidden from screen readers. Two tables hold every stream's figures and each month's total, and changes are written with a sign and a word.
 
 ## Alternatives considered
 

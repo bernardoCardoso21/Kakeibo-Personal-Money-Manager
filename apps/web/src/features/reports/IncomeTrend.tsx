@@ -34,6 +34,7 @@ function MonthsTable({ trend }: { trend: Schemas['IncomeTrend'] }) {
                   {s.name}
                 </th>
               ))}
+              <th className="py-1 pl-3 text-right font-medium">Total</th>
             </tr>
           </thead>
           <tbody>
@@ -50,6 +51,14 @@ function MonthsTable({ trend }: { trend: Schemas['IncomeTrend'] }) {
                     {formatMoney(s.byMonth[i] ?? 0)}
                   </td>
                 ))}
+                <td className="tabular py-1 pl-3 text-right font-medium whitespace-nowrap">
+                  {formatMoney(
+                    trend.streams.reduce(
+                      (sum, s) => sum + (s.byMonth[i]?.amountCents ?? 0),
+                      0,
+                    ),
+                  )}
+                </td>
               </tr>
             ))}
           </tbody>
