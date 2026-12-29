@@ -10,7 +10,10 @@ import (
 	"github.com/google/uuid"
 )
 
-const duplicateWindow = 3 * 24 * time.Hour
+const (
+	day             = 24 * time.Hour
+	duplicateWindow = 3 * day
+)
 
 // Keys returns one lower-case hex SHA-256 per row, "" for error rows.
 func Keys(sourceID uuid.UUID, rows []Row) []string {
@@ -37,26 +40,26 @@ type Existing struct {
 }
 
 // MatchDuplicates maps row index → existing transaction; each existing one is used at most once.
-// Rows are matched in file order to the nearest date within 3 days; skip may be nil.
+// Dates at most 3 days apart match. Closer pairs are matched first, so that no row takes the exact
+// match of another; then file order, then the order of existing. skip may be nil.
 func MatchDuplicates(rows []Row, skip func(i int) bool, existing []Existing) map[int]uuid.UUID {
+	byCents := map[int64][]Existing{}
+	for _, e := range existing {
+		byCents[e.Cents] = append(byCents[e.Cents], e)
+	}
 	matches := map[int]uuid.UUID{}
-	used := make([]bool, len(existing))
-	for i, r := range rows {
-		if r.Err != "" || skip != nil && skip(i) {
-			continue
-		}
-		best, gap := -1, duplicateWindow
-		for j, e := range existing {
-			if used[j] || e.Cents != r.Cents {
+	used := map[uuid.UUID]bool{}
+	for gap := time.Duration(0); gap <= duplicateWindow; gap += day {
+		for i, r := range rows {
+			if _, done := matches[i]; done || r.Err != "" || skip != nil && skip(i) {
 				continue
 			}
-			if d := r.Date.Sub(e.Date).Abs(); d < gap || best < 0 && d == gap {
-				best, gap = j, d
+			for _, e := range byCents[r.Cents] {
+				if !used[e.ID] && r.Date.Sub(e.Date).Abs() == gap {
+					matches[i], used[e.ID] = e.ID, true
+					break
+				}
 			}
-		}
-		if best >= 0 {
-			used[best] = true
-			matches[i] = existing[best].ID
 		}
 	}
 	return matches
