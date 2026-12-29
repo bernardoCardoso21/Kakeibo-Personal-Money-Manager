@@ -45,7 +45,7 @@ export const ReviewRow = memo(function ReviewRow({
   return (
     <li
       tabIndex={-1}
-      className="flex gap-3 rounded-xl border bg-card p-4 sm:rounded-none sm:border-0 sm:px-4 sm:py-3"
+      className="flex gap-3 p-4 max-sm:rounded-xl max-sm:border max-sm:bg-card sm:py-3"
     >
       <input
         type="checkbox"
@@ -55,7 +55,7 @@ export const ReviewRow = memo(function ReviewRow({
         disabled={!isTickable(row)}
         onChange={(e) => onTick(index, e.target.checked)}
       />
-      <div className="grid min-w-0 flex-1 gap-3 lg:flex lg:items-center">
+      <div className="grid min-w-0 flex-1 gap-3 lg:flex lg:items-start">
         <div className="flex min-w-0 flex-1 items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="font-medium break-words">
@@ -130,7 +130,7 @@ function RowControls({
   const values = rowValues(row, edit);
   const categories = choices.categories[entry];
   return (
-    <div className="grid gap-2 sm:grid-cols-3 lg:w-96 lg:shrink-0">
+    <div className="grid gap-2 sm:grid-cols-[7rem_1fr_7rem] lg:w-96 lg:shrink-0">
       <NativeSelect
         aria-label={`Type of ${name}`}
         value={values.type}

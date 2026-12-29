@@ -127,7 +127,7 @@ export function ReviewTable({
 
   return (
     <section aria-labelledby="review-heading">
-      <fieldset disabled={sending} className="grid min-w-0 gap-4">
+      <fieldset disabled={sending} className="grid min-w-0 grid-cols-1 gap-4">
         <Card>
           <CardContent className="grid gap-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
@@ -216,7 +216,8 @@ export function ReviewTable({
           <ul
             ref={list}
             aria-label="Rows"
-            className="grid gap-3 sm:gap-0 sm:divide-y sm:rounded-xl sm:border sm:bg-card"
+            // The margin keeps what has the focus above the sticky bar.
+            className="grid grid-cols-1 gap-3 sm:gap-0 sm:divide-y sm:rounded-xl sm:border sm:bg-card [&_:is(li,input,select)]:scroll-mb-48"
           >
             {visible.slice(0, limit).map(({ row, index }) => (
               <ReviewRow
@@ -237,14 +238,18 @@ export function ReviewTable({
             <span className="text-sm text-muted-foreground">
               {limit} of {visible.length} rows shown
             </span>
-            <Button variant="outline" onClick={() => setLimit(limit + PAGE)}>
+            <Button
+              variant="outline"
+              className="scroll-mb-48"
+              onClick={() => setLimit(limit + PAGE)}
+            >
               Show more
             </Button>
           </div>
         ) : null}
 
         <div className="sticky bottom-0 grid gap-3 rounded-xl border bg-card p-4 shadow-lg">
-          <div ref={refusal} tabIndex={-1}>
+          <div ref={refusal} tabIndex={-1} className="empty:hidden">
             <FormError message={error} />
           </div>
           <div className="flex flex-wrap items-center justify-end gap-3">
