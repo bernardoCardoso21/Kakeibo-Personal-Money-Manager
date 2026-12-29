@@ -216,6 +216,70 @@ describe('categoryFormSchema', () => {
   });
 });
 
+describe('categoryFormSchema tax fields', () => {
+  const income = { name: 'Metafy', kind: 'income', taxed: true } as const;
+  const from = '2026-01-01';
+
+  it.each([
+    ['25', 2500],
+    ['11,5', 1150],
+    ['11.25', 1125],
+    ['0,01', 1],
+    [' 100 % ', 10000],
+  ])('reads the rate %s as %d basis points', (taxRate, rateBps) => {
+    expect(
+      categoryFormSchema.parse({ ...income, taxRate, taxFrom: from }).tax,
+    ).toEqual({ rateBps, from });
+  });
+
+  it.each(['', '0', '-5', '100,01', '12,345', 'abc'])(
+    'rejects the rate "%s"',
+    (taxRate) => {
+      const result = categoryFormSchema.safeParse({
+        ...income,
+        taxRate,
+        taxFrom: from,
+      });
+      expect(result.error?.issues[0]?.path).toEqual(['taxRate']);
+    },
+  );
+
+  it.each(['', '2026-02-30'])('rejects the date "%s"', (taxFrom) => {
+    const result = categoryFormSchema.safeParse({
+      ...income,
+      taxRate: '25',
+      taxFrom,
+    });
+    expect(result.error?.issues[0]?.path).toEqual(['taxFrom']);
+  });
+
+  it('marks tax payments on an expense category without a rate', () => {
+    expect(
+      categoryFormSchema.parse({
+        name: 'IRS',
+        kind: 'expense',
+        taxed: true,
+        taxRate: 'ignored',
+        taxFrom: from,
+      }).tax,
+    ).toEqual({ from });
+  });
+
+  it('has no tax settings unless they are switched on', () => {
+    expect(
+      categoryFormSchema.parse({
+        ...income,
+        taxed: false,
+        taxRate: 'x',
+        taxFrom: '',
+      }).tax,
+    ).toBeUndefined();
+    expect(
+      categoryFormSchema.parse({ name: 'Gym', kind: 'expense' }).tax,
+    ).toBeUndefined();
+  });
+});
+
 describe('budgetFormSchema', () => {
   it('accepts zero and positive amounts', () => {
     expect(budgetFormSchema.parse({ amount: '1500' }).amountCents).toBe(150000);

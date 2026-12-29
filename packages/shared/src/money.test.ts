@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { centsToInput, formatMoney, money, parseAmountToCents } from './money';
+import {
+  centsToInput,
+  formatMoney,
+  formatRate,
+  money,
+  parseAmountToCents,
+} from './money';
 
 const norm = (s: string) => s.replace(/\s/g, ' ');
 
@@ -94,5 +100,17 @@ describe('centsToInput', () => {
     for (const c of [1, 99, 100, 123456, 99999999]) {
       expect(parseAmountToCents(centsToInput(c))).toBe(c);
     }
+  });
+});
+
+describe('formatRate', () => {
+  it.each([
+    [2500, '25%'],
+    [1150, '11,5%'],
+    [1125, '11,25%'],
+    [1, '0,01%'],
+    [10000, '100%'],
+  ])('renders %d basis points as %s', (bps, expected) => {
+    expect(formatRate(bps)).toBe(expected);
   });
 });
