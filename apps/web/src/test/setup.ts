@@ -33,6 +33,15 @@ Blob.prototype.arrayBuffer ??= function (this: Blob) {
     reader.readAsArrayBuffer(this);
   });
 };
+// Node 22 decodes windows-1252 as Latin-1, so 0x80 is not a euro sign. Its streaming path is right, as browsers are.
+const decode = TextDecoder.prototype.decode;
+TextDecoder.prototype.decode = function (input, options) {
+  return decode.call(
+    this,
+    input,
+    this.encoding === 'windows-1252' ? { stream: true } : options,
+  );
+};
 
 beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
 afterEach(() => {
