@@ -127,7 +127,7 @@ export function CategoriesPage() {
       {categories.isError ? (
         <FormError message={errorMessage(categories.error)} />
       ) : null}
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <CategoryList
           title="Expense categories"
           items={items.filter((c) => c.kind === 'expense')}
