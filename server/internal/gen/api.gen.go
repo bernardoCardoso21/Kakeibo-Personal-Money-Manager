@@ -444,6 +444,9 @@ type Category struct {
 	// Name Example: Food
 	Name      string `json:"name"`
 	SortOrder int    `json:"sortOrder"`
+
+	// Tax On an income category, the share of its income to keep for tax. On an expense category, marks its expenses as tax payments. Absent when the category has nothing to do with tax.
+	Tax *CategoryTax `json:"tax,omitempty"`
 }
 
 // CategoryAmount defines model for CategoryAmount.
@@ -466,10 +469,24 @@ type CategoryCreate struct {
 	Kind      CategoryKind `json:"kind"`
 	Name      string       `json:"name"`
 	SortOrder *int         `json:"sortOrder,omitempty"`
+
+	// Tax On an income category, the share of its income to keep for tax. On an expense category, marks its expenses as tax payments. Absent when the category has nothing to do with tax.
+	Tax *CategoryTax `json:"tax,omitempty"`
 }
 
 // CategoryKind defines model for CategoryKind.
 type CategoryKind string
+
+// CategoryTax On an income category, the share of its income to keep for tax. On an expense category, marks its expenses as tax payments. Absent when the category has nothing to do with tax.
+type CategoryTax struct {
+	// From Transactions dated from this day on count.
+	From openapi_types.Date `json:"from"`
+
+	// RateBps Hundredths of a percent, so 2500 is 25%. Required on income categories, not allowed on expense ones.
+	//
+	// Example: 2500
+	RateBps *int `json:"rateBps,omitempty"`
+}
 
 // CategoryUpdate defines model for CategoryUpdate.
 type CategoryUpdate struct {
@@ -477,6 +494,12 @@ type CategoryUpdate struct {
 	Icon      *string `json:"icon,omitempty"`
 	Name      *string `json:"name,omitempty"`
 	SortOrder *int    `json:"sortOrder,omitempty"`
+
+	// Tax Replaces the tax settings as a whole. Send null to clear them.
+	Tax nullable.Nullable[struct {
+		From    openapi_types.Date `json:"from"`
+		RateBps *int               `json:"rateBps,omitempty"`
+	}] `json:"tax,omitempty"`
 }
 
 // ClientKind defines model for ClientKind.
@@ -1631,7 +1654,7 @@ type ServerInterface interface {
 	// CreateCategory Create a custom category
 	// (POST /categories)
 	CreateCategory(w http.ResponseWriter, r *http.Request)
-	// UpdateCategory Rename, recolour or reorder a category
+	// UpdateCategory Rename, recolour or reorder a category, or change its tax settings
 	// (PATCH /categories/{id})
 	UpdateCategory(w http.ResponseWriter, r *http.Request, id Id)
 	// ArchiveCategory Archive a category
@@ -1831,7 +1854,7 @@ func (_ Unimplemented) CreateCategory(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// UpdateCategory Rename, recolour or reorder a category
+// UpdateCategory Rename, recolour or reorder a category, or change its tax settings
 // (PATCH /categories/{id})
 func (_ Unimplemented) UpdateCategory(w http.ResponseWriter, r *http.Request, id Id) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -7597,7 +7620,7 @@ type StrictServerInterface interface {
 	// CreateCategory Create a custom category
 	// (POST /categories)
 	CreateCategory(ctx context.Context, request CreateCategoryRequestObject) (CreateCategoryResponseObject, error)
-	// UpdateCategory Rename, recolour or reorder a category
+	// UpdateCategory Rename, recolour or reorder a category, or change its tax settings
 	// (PATCH /categories/{id})
 	UpdateCategory(ctx context.Context, request UpdateCategoryRequestObject) (UpdateCategoryResponseObject, error)
 	// ArchiveCategory Archive a category

@@ -364,7 +364,7 @@ paths:
     patch:
       tags: [Categories]
       operationId: updateCategory
-      summary: Rename, recolour or reorder a category
+      summary: Rename, recolour or reorder a category, or change its tax settings
       requestBody:
         required: true
         content:
@@ -1537,6 +1537,25 @@ components:
         isSystem: { type: boolean }
         sortOrder: { type: integer }
         archivedAt: { type: string, format: date-time }
+        tax: { $ref: '#/components/schemas/CategoryTax' }
+
+    CategoryTax:
+      type: object
+      description: >-
+        On an income category, the share of its income to keep for tax. On an expense category, marks its expenses as
+        tax payments. Absent when the category has nothing to do with tax.
+      required: [from]
+      properties:
+        rateBps:
+          type: integer
+          minimum: 1
+          maximum: 10000
+          description: Hundredths of a percent, so 2500 is 25%. Required on income categories, not allowed on expense ones.
+          example: 2500
+        from:
+          type: string
+          format: date
+          description: Transactions dated from this day on count.
 
     CategoryCreate:
       type: object
@@ -1547,6 +1566,7 @@ components:
         color: { type: string, maxLength: 32 }
         icon: { type: string, maxLength: 64 }
         sortOrder: { type: integer }
+        tax: { $ref: '#/components/schemas/CategoryTax' }
 
     CategoryUpdate:
       type: object
@@ -1556,6 +1576,13 @@ components:
         color: { type: string, maxLength: 32 }
         icon: { type: string, maxLength: 64 }
         sortOrder: { type: integer }
+        tax:
+          type: [object, 'null']
+          description: Replaces the tax settings as a whole. Send null to clear them.
+          required: [from]
+          properties:
+            rateBps: { type: integer, minimum: 1, maximum: 10000 }
+            from: { type: string, format: date }
 
     TransactionType:
       type: string

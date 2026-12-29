@@ -271,6 +271,19 @@ func TestSchema(t *testing.T) {
 		mustExec(t, db, ins, f.user, "month", 1, "month", nil, nil)
 	})
 
+	t.Run("category tax constraints", func(t *testing.T) {
+		const upd = `UPDATE categories SET tax_rate_bps = $2, tax_payments = $3, tax_from = $4 WHERE id = $1`
+		mustFail(t, db, "zero rate", upd, f.salary, 0, false, "2026-01-01")
+		mustFail(t, db, "rate over 100%", upd, f.salary, 10001, false, "2026-01-01")
+		mustFail(t, db, "rate without date", upd, f.salary, 2500, false, nil)
+		mustFail(t, db, "date without rate", upd, f.salary, nil, false, "2026-01-01")
+		mustFail(t, db, "payments on income", upd, f.salary, nil, true, "2026-01-01")
+		mustFail(t, db, "rate on expense", upd, f.food, 2500, false, "2026-01-01")
+		mustFail(t, db, "payments without date", upd, f.food, nil, true, nil)
+		mustExec(t, db, upd, f.salary, 10000, false, "2026-01-01")
+		mustExec(t, db, upd, f.food, nil, true, "2026-01-01")
+	})
+
 	t.Run("goals and contributions", func(t *testing.T) {
 		goal := scalar(t, db, `INSERT INTO savings_goals (user_id, name, target_cents, deadline) VALUES ($1, 'Japan move', 500000, '2027-04-01') RETURNING id`, f.user)
 		mustExec(t, db, `INSERT INTO goal_contributions (goal_id, amount_cents, date) VALUES ($1, 100000, '2026-12-10')`, goal)

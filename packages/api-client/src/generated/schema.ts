@@ -241,7 +241,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Rename, recolour or reorder a category */
+        /** Rename, recolour or reorder a category, or change its tax settings */
         patch: operations["updateCategory"];
         trace?: never;
     };
@@ -1024,6 +1024,20 @@ export interface components {
             sortOrder: number;
             /** Format: date-time */
             archivedAt?: string;
+            tax?: components["schemas"]["CategoryTax"];
+        };
+        /** @description On an income category, the share of its income to keep for tax. On an expense category, marks its expenses as tax payments. Absent when the category has nothing to do with tax. */
+        CategoryTax: {
+            /**
+             * @description Hundredths of a percent, so 2500 is 25%. Required on income categories, not allowed on expense ones.
+             * @example 2500
+             */
+            rateBps?: number;
+            /**
+             * Format: date
+             * @description Transactions dated from this day on count.
+             */
+            from: string;
         };
         CategoryCreate: {
             name: string;
@@ -1031,12 +1045,19 @@ export interface components {
             color?: string;
             icon?: string;
             sortOrder?: number;
+            tax?: components["schemas"]["CategoryTax"];
         };
         CategoryUpdate: {
             name?: string;
             color?: string;
             icon?: string;
             sortOrder?: number;
+            /** @description Replaces the tax settings as a whole. Send null to clear them. */
+            tax?: {
+                rateBps?: number;
+                /** Format: date */
+                from: string;
+            } | null;
         };
         /** @enum {string} */
         TransactionType: "expense" | "income" | "transfer" | "adjustment";
