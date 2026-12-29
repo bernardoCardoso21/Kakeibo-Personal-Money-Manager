@@ -31,6 +31,13 @@ export function formatMoney(
   return eur.format(cents / 100);
 }
 
+export function formatRate(bps: number): string {
+  const fraction = String(bps % 100)
+    .padStart(2, '0')
+    .replace(/0+$/, '');
+  return `${Math.trunc(bps / 100)}${fraction && `,${fraction}`}%`;
+}
+
 function parseUnsigned(raw: string): number | null {
   const text = raw.replace(/[€\s\u00a0\u202f]/g, '');
   let integer: string;

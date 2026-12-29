@@ -14,6 +14,7 @@ export * from './hooks/namedBudgets';
 export * from './hooks/imports';
 export * from './hooks/dashboard';
 export * from './hooks/forecast';
+export * from './hooks/taxReserve';
 export * from './hooks/recurring';
 export * from './hooks/goals';
 export * from './hooks/config';
