@@ -156,6 +156,57 @@ func TestDetectLimits(t *testing.T) {
 	}
 }
 
+func TestBlankRecordsAreEmpty(t *testing.T) {
+	m := signed()
+	m.HeaderLine = 0
+	for _, text := range []string{`""`, "\"\"\n\"\"\n", "\u00a0", "\f", "\ufeff\"\""} {
+		if _, err := csvimport.Detect(text); !errors.Is(err, csvimport.ErrEmpty) {
+			t.Errorf("Detect(%q) error = %v, want ErrEmpty", text, err)
+		}
+		if _, err := csvimport.Parse(text, m); !errors.Is(err, csvimport.ErrEmpty) {
+			t.Errorf("Parse(%q) error = %v, want ErrEmpty", text, err)
+		}
+	}
+}
+
+func TestDetectStrayQuoteInThePreamble(t *testing.T) {
+	got, err := csvimport.Detect("Conta;\"A ordem\" principal\n" + semicolonFile)
+	if err != nil {
+		t.Fatalf("Detect: %v", err)
+	}
+	want := csvimport.Mapping{
+		Delimiter: ";", HeaderLine: 8, Date: 0, DateFormat: csvimport.DMY,
+		Description: 1, DecimalSep: ",", Amount: ptr(2),
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("Detect = %s, want %s", show(got), show(want))
+	}
+	if rows := parse(t, "Conta;\"A ordem\" principal\n"+semicolonFile, got).Rows; len(rows) != 2 || rows[0].Line != 9 {
+		t.Errorf("rows = %+v", rows)
+	}
+}
+
+func TestTooManyColumns(t *testing.T) {
+	file := func(columns int) string {
+		return "Data;Descritivo;Valor\n23-12-2026;a;1,00" + strings.Repeat(";", columns-3)
+	}
+	if _, err := csvimport.Detect(file(100)); err != nil {
+		t.Errorf("Detect with 100 columns: %v", err)
+	}
+	parse(t, file(100), signed())
+	_, err := csvimport.Detect(file(101))
+	wantField(t, err, "content")
+	_, err = csvimport.Parse(file(101), signed())
+	wantField(t, err, "content")
+}
+
+func TestDetectDateOrderIgnoresInvalidYearFirstValues(t *testing.T) {
+	got, err := csvimport.Detect("date;details;amount\n1234-56-78;a;1,00\n12/25/2026;b;1,00\n")
+	if err != nil || got.DateFormat != csvimport.MDY {
+		t.Errorf("date format = %q, %v; want mdy", got.DateFormat, err)
+	}
+}
+
 func show(m csvimport.Mapping) string {
 	b, err := json.Marshal(m)
 	if err != nil {

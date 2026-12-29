@@ -230,7 +230,7 @@ func TestParseDebitCreditZeroCountsAsEmpty(t *testing.T) {
 	}{
 		{"10,00", "0,00", -1000},
 		{"0,00", "10,00", 1000},
-		{"0", "-10,00", 1000},
+		{"0", "-10,00", -1000},
 		{"0,00", "0,00", 0},
 		{"0,00", "", 0},
 		{"", "0,00", 0},
@@ -241,6 +241,61 @@ func TestParseDebitCreditZeroCountsAsEmpty(t *testing.T) {
 		r := parse(t, "Data;Descritivo;Debito;Credito\n23-12-2026;a;"+tc.debit+";"+tc.credit, pair()).Rows[0]
 		if r.Cents != tc.want || (r.Err != "") != (tc.want == 0) {
 			t.Errorf("debit %q, credit %q: cents = %d, err = %q; want %d", tc.debit, tc.credit, r.Cents, r.Err, tc.want)
+		}
+	}
+}
+
+func TestParseNegativeCreditIsAReversal(t *testing.T) {
+	r := parse(t, "Data;Descritivo;Debito;Credito\n23-12-2026;a;;-10,00", pair()).Rows[0]
+	if r.Err != "" || r.Cents != -1000 {
+		t.Errorf("cents = %d, err = %q; want -1000", r.Cents, r.Err)
+	}
+}
+
+func TestParseStrayQuoteStaysOnItsLine(t *testing.T) {
+	cases := []struct{ name, first, want string }{
+		{"text after the closing quote", `"BAR" X`, `"BAR" X`},
+		{"never closed", `"BAR X`, `"BAR X`},
+		{"bare quote", `BAR "X"`, `BAR "X"`},
+	}
+	for _, tc := range cases {
+		text := "Data;Descritivo;Valor\r\n" +
+			"23-12-2026;" + tc.first + ";-1,00\r\n" +
+			"22-12-2026;\"a;b\";-2,00\r\n" +
+			"\r\n" +
+			"21-12-2026;\"say \"\"hi\"\"\";-3,00\r\n"
+		rows := parse(t, text, signed()).Rows
+		if len(rows) != 3 {
+			t.Fatalf("%s: rows = %+v, want 3", tc.name, rows)
+		}
+		for i, want := range []struct {
+			line  int
+			cents int64
+			desc  string
+		}{{2, -100, tc.want}, {3, -200, "a;b"}, {5, -300, `say "hi"`}} {
+			r := rows[i]
+			if r.Err != "" || r.Line != want.line || r.Cents != want.cents || r.Description != want.desc {
+				t.Errorf("%s: row %d = %+v, want %+v", tc.name, i, r, want)
+			}
+		}
+	}
+}
+
+func TestParseColumnsCoverTheWidestRow(t *testing.T) {
+	table := parse(t, "Data;Descritivo;Valor\n23-12-2026;a;1,00\n23-12-2026;b;1,00;x;y", signed())
+	if want := []string{"Data", "Descritivo", "Valor", "Column 4", "Column 5"}; !slices.Equal(table.Columns, want) {
+		t.Errorf("Columns = %q, want %q", table.Columns, want)
+	}
+}
+
+func TestParseYearRange(t *testing.T) {
+	m := signed()
+	m.HeaderLine = 0
+	for date, ok := range map[string]bool{
+		"31-12-1899": false, "01-01-1900": true, "31-12-2100": true, "01-01-2101": false, "01-01-0026": false,
+	} {
+		if r := parse(t, date+";a;1,00", m).Rows[0]; (r.Err == "") != ok {
+			t.Errorf("%s: err = %q, want usable = %v", date, r.Err, ok)
 		}
 	}
 }
