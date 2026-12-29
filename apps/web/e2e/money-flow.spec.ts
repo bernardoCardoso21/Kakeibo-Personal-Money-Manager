@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { E2E_EMAIL, E2E_PASSWORD } from '../playwright.config';
 
@@ -176,4 +177,66 @@ test('log in, add a source and an expense, set a budget, and read the same numbe
     'aria-valuenow',
     '53',
   );
+
+  const BEFORE_IMPORT = OPENING - SPENT - 1000;
+  const IMPORTED = 150000 - 3420 - 1905;
+  const csv = {
+    name: 'e2e-bank.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(
+      [
+        'Data;Descritivo;Valor',
+        `${isoToday()};Supermercado São João;-34,20`,
+        `${isoToday()};Livraria;-19,05`,
+        `${isoToday()};Ordenado;1.500,00`,
+      ].join('\n'),
+    ),
+  };
+  const past = page.getByRole('region', { name: 'Past imports' });
+
+  await page.getByRole('link', { name: 'Transactions' }).click();
+  await page.getByRole('link', { name: 'Import' }).click();
+  await expect(past).toContainText('No imports yet.');
+  await page.getByLabel('Choose CSV file').setInputFiles(csv);
+  await expect(page.getByRole('heading', { name: '3. Review' })).toBeVisible();
+  await page.getByRole('button', { name: 'Import 3 transactions' }).click();
+  const done = page.getByRole('region', { name: '4. Done' });
+  await expect(done).toContainText('3 transactions imported');
+  await expect(done).toContainText(fmt(BEFORE_IMPORT + IMPORTED));
+
+  await done.getByRole('button', { name: 'Import another file' }).click();
+  await expect(past).toContainText('3 transactions');
+  await page.getByLabel('Choose CSV file').setInputFiles(csv);
+  await expect(page.getByText('0 new · 3 already imported')).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Import 0 transactions' }),
+  ).toBeDisabled();
+
+  await page.getByRole('link', { name: 'Sources' }).click();
+  const balance = page.getByLabel('E2E Bank balance');
+  await expect(balance).toContainText(fmt(BEFORE_IMPORT + IMPORTED));
+
+  await page.getByRole('link', { name: 'Transactions' }).click();
+  await expect(page.getByText('Supermercado São João')).toBeVisible();
+  const downloading = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export CSV' }).click();
+  const download = await downloading;
+  expect(download.suggestedFilename()).toBe('kakeibo-transactions.csv');
+  const exported = await readFile(await download.path(), 'utf8');
+  expect(exported).toContain('Supermercado São João');
+  expect(exported).toContain('-34,20');
+  expect(exported.trim().split('\n')).toHaveLength(1 + 2 + 3);
+
+  await page.getByRole('link', { name: 'Import' }).click();
+  await past.getByRole('button', { name: /Undo import of e2e-bank/ }).click();
+  const undo = page.getByRole('dialog', { name: 'Undo import?' });
+  await undo.getByRole('button', { name: 'Undo import' }).click();
+  await expect(undo).toBeHidden();
+  await expect(past).toContainText('No imports yet.');
+
+  await page.getByRole('link', { name: 'Sources' }).click();
+  await expect(balance).toContainText(fmt(BEFORE_IMPORT));
+  await page.getByRole('link', { name: 'Transactions' }).click();
+  await expect(page.getByText('Groceries')).toBeVisible();
+  await expect(page.getByText('Supermercado São João')).toHaveCount(0);
 });
