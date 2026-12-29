@@ -227,6 +227,14 @@ test('log in, add a source and an expense, set a budget, and read the same numbe
   expect(exported).toContain('-34,20');
   expect(exported.trim().split('\n')).toHaveLength(1 + 2 + 3);
 
+  await page.getByRole('link', { name: 'Reports' }).click();
+  const stream = page
+    .getByRole('table', { name: 'Income by stream' })
+    .getByRole('row', { name: /Other income/ });
+  await expect(stream).toContainText(fmt(150000));
+  await expect(stream).toContainText('Nothing to compare');
+
+  await page.getByRole('link', { name: 'Transactions' }).click();
   await page.getByRole('link', { name: 'Import' }).click();
   await past.getByRole('button', { name: /Undo import of e2e-bank/ }).click();
   const undo = page.getByRole('dialog', { name: 'Undo import?' });
