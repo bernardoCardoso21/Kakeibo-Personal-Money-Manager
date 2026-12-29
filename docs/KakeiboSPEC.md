@@ -1360,7 +1360,21 @@ Until Phase 13 the local `kakeibo` database is the only copy of the owner's real
 
 **Goal:** see each income category per month and whether it is growing.
 
-**Design:** `docs/superpowers/specs/2026-12-29-import-trends-forecast-tax-design.md` (section "Phase 18"). The plan, tasks and acceptance criteria are written when the phase starts.
+**Design:** `docs/superpowers/specs/2026-12-29-import-trends-forecast-tax-design.md` (section "Phase 18") · **Plan:** `docs/superpowers/plans/2026-12-29-income-stream-trends.md`
+
+**Tasks**
+- [ ] Trend maths in `domain/trend`.
+- [ ] `GET /summary/income-trend`.
+- [ ] Shared hook.
+- [ ] Chart and table in the Month view of Reports.
+- [ ] E2E and a browser review.
+- [ ] ADR-0018.
+
+**Acceptance criteria**
+- The Month view shows each income stream for the 12 months ending at the month shown, with total, monthly average and change.
+- The unfinished month never affects the average or the change.
+- Archived categories with income appear; another user's income never does.
+- Every figure in the chart can also be read as text.
 
 ---
 
@@ -1460,6 +1474,7 @@ Each one is a single-session phase. Add it to the tracker when you pick it up.
 | 2026-12-28 | New Phase 16 "Named budgets", ahead of the deferred phases: they sit next to the monthly budget instead of replacing it, count by category, and repeat every N weeks, month or year. Web only | Owner's choice: several budgets with their own periods, without changing safe-to-spend, dashboard or reports | ADR-0016 |
 | 2026-12-29 | New Phases 17 to 20 (CSV import and export, income trends, forecast, tax set-aside), ahead of the deferred phases | Owner's choice after comparing with MyCFO: the gaps worth closing in a self-hosted app | — |
 | 2026-12-29 | CSV imports use a column mapping remembered per source, flag possible duplicates instead of skipping them, never add income to the budget unasked, and can be undone as a whole | Owner approved the design; works for any bank and keeps the budget and history predictable | ADR-0017 |
+| 2026-12-29 | Income trends: the monthly average counts complete months only, and the chart uses its own colours instead of the category colours | Owner's choice: an unfinished month shouldn't lower the average, and similar category colours blur together in a stack | ADR-0018 |
 
 ---
 
