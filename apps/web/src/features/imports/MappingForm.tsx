@@ -1,10 +1,10 @@
 import type { Schemas } from '@kakeibo/api-client';
-import { FormError } from '@/components/form';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Field } from '@/components/ui/field';
 import { Input, NativeSelect } from '@/components/ui/input';
 import { count, isRead } from './importRows';
+import { RetryError } from './RetryError';
 import { StepHeading } from './StepHeading';
 
 type Mapping = Schemas['CsvMapping'];
@@ -14,6 +14,7 @@ export function MappingForm({
   preview,
   reading,
   error,
+  focusOnMount,
   onChange,
   onRetry,
   onReview,
@@ -22,6 +23,7 @@ export function MappingForm({
   preview: Schemas['ImportPreview'];
   reading: boolean;
   error: string | null;
+  focusOnMount: boolean;
   onChange: (mapping: Mapping) => void;
   onRetry: () => void;
   onReview: () => void;
@@ -68,7 +70,9 @@ export function MappingForm({
       <Card>
         <CardContent className="grid gap-4">
           <div>
-            <StepHeading id="columns-heading">2. Columns</StepHeading>
+            <StepHeading id="columns-heading" focusOnMount={focusOnMount}>
+              2. Columns
+            </StepHeading>
             <p className="mt-1 text-sm text-muted-foreground">
               Changing a column reads the file again and discards the changes
               you made to its rows.
@@ -198,12 +202,7 @@ export function MappingForm({
           </div>
 
           {error ? (
-            <div className="grid justify-items-start gap-3">
-              <FormError message={error} />
-              <Button size="sm" variant="outline" onClick={onRetry}>
-                Try again
-              </Button>
-            </div>
+            <RetryError message={error} onRetry={onRetry} />
           ) : (
             <p role="status" className="text-sm text-muted-foreground">
               {reading ? (

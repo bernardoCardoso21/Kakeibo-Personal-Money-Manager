@@ -1,5 +1,5 @@
 import { useUndoImport } from '@kakeibo/shared';
-import { useRef, type RefObject } from 'react';
+import { useRef, useState, type RefObject } from 'react';
 import { toast } from 'sonner';
 import { errorMessage } from '@/components/form';
 import { ConfirmDialog } from '@/components/page';
@@ -23,24 +23,29 @@ export function UndoImportDialog({
   headingRef: RefObject<HTMLHeadingElement | null>;
 }) {
   const undo = useUndoImport();
+  const [pending, setPending] = useState(false);
   const undone = useRef(false);
 
   async function confirm() {
-    if (!target || undo.isPending) return;
+    if (!target) return;
+    setPending(true);
     try {
       await undo.mutateAsync(target.id);
       undone.current = true;
       toast.success('Import undone');
       onUndone?.();
     } catch (error) {
+      undone.current = false;
       toast.error(errorMessage(error));
+    } finally {
+      setPending(false);
     }
   }
 
   return (
     <ConfirmDialog
       open={!!target}
-      onOpenChange={(open) => !open && onClose()}
+      onOpenChange={(open) => !open && !pending && onClose()}
       title="Undo import?"
       description={
         target
@@ -48,6 +53,7 @@ export function UndoImportDialog({
           : ''
       }
       confirmLabel="Undo import"
+      pending={pending}
       onConfirm={confirm}
       onCloseAutoFocus={(event) => {
         // The button that opened the dialog goes away with the import.

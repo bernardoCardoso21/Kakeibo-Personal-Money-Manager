@@ -1,15 +1,18 @@
 import type { Schemas } from '@kakeibo/api-client';
 import {
+  ApiError,
+  queryKeys,
   useCategories,
   useCreateImport,
   usePreviewImport,
   useSources,
 } from '@kakeibo/shared';
+import { useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { errorMessage, FormError } from '@/components/form';
 import { EmptyState, PageHeader } from '@/components/page';
-import { Button, buttonVariants } from '@/components/ui/button';
+import { buttonVariants } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Field } from '@/components/ui/field';
 import { NativeSelect } from '@/components/ui/input';
@@ -27,6 +30,7 @@ import {
 } from './importRows';
 import { MappingForm } from './MappingForm';
 import { PastImports } from './PastImports';
+import { RetryError } from './RetryError';
 import { ReviewTable } from './ReviewTable';
 import { StepHeading } from './StepHeading';
 
@@ -40,6 +44,7 @@ interface CsvFile {
 export function ImportPage() {
   const sources = useSources();
   const categories = useCategories();
+  const queryClient = useQueryClient();
   const previewImport = usePreviewImport();
   const createImport = useCreateImport();
 
@@ -56,11 +61,13 @@ export function ImportPage() {
   const [sendError, setSendError] = useState<string | null>(null);
   const [result, setResult] = useState<Schemas['ImportResult'] | null>(null);
   const [restarted, setRestarted] = useState(false);
+  const [focusStep, setFocusStep] = useState(true);
   const latest = useRef(0);
 
   const active = sources.data;
   const sourceId =
     chosenSource || (active?.length === 1 ? (active[0]?.id ?? '') : '');
+  const sourceGone = !!sourceId && !active?.some((s) => s.id === sourceId);
 
   const choices = useMemo(
     () => ({
@@ -115,6 +122,7 @@ export function ImportPage() {
 
   function chooseFile(chosen: File) {
     setChosenSource(sourceId);
+    setFocusStep(true);
     setFile(null);
     clearPreview();
     void readLatest(async (isLatest) => {
@@ -136,6 +144,8 @@ export function ImportPage() {
 
   function changeSource(next: string) {
     setChosenSource(next);
+    // Arrow keys change the source one by one, so the focus has to stay there.
+    setFocusStep(false);
     if (!file) return;
     clearPreview();
     void readLatest((isLatest) =>
@@ -145,6 +155,7 @@ export function ImportPage() {
 
   function previewWith(next: Mapping | null) {
     if (!file) return;
+    setFocusStep(true);
     setMapping(next);
     void readLatest((isLatest) =>
       requestPreview(sourceId, file.text, next ?? undefined, isLatest),
@@ -190,9 +201,22 @@ export function ImportPage() {
           ticked.map(({ row }) => row.line),
         ),
       );
+      // A category or source of the rows may have been archived or deleted elsewhere.
+      if (
+        error instanceof ApiError &&
+        (error.status === 409 || error.status === 400)
+      ) {
+        void queryClient.invalidateQueries({ queryKey: queryKeys.sources });
+        void queryClient.invalidateQueries({ queryKey: queryKeys.categories });
+      }
     } finally {
       setSending(false);
     }
+  }
+
+  function goTo(next: 'columns' | 'review') {
+    setFocusStep(true);
+    setStep(next);
   }
 
   function restart() {
@@ -231,8 +255,11 @@ export function ImportPage() {
       {sources.isPending ? (
         <p className="text-sm text-muted-foreground">Loading…</p>
       ) : !active ? (
-        <FormError message={errorMessage(sources.error)} />
-      ) : active.length === 0 ? (
+        <RetryError
+          message={errorMessage(sources.error)}
+          onRetry={() => void sources.refetch()}
+        />
+      ) : active.length === 0 && !file ? (
         <EmptyState title="No active source">
           <Link to="/sources" className="font-medium text-primary underline">
             Add or unarchive a source
@@ -241,6 +268,12 @@ export function ImportPage() {
         </EmptyState>
       ) : (
         <div className="grid gap-4">
+          {sources.isError ? (
+            <RetryError
+              message={errorMessage(sources.error)}
+              onRetry={() => void sources.refetch()}
+            />
+          ) : null}
           <section aria-labelledby="file-heading">
             <Card>
               <CardContent>
@@ -259,6 +292,11 @@ export function ImportPage() {
                         <option value="" disabled>
                           Choose a source
                         </option>
+                        {sourceGone ? (
+                          <option value={sourceId} disabled>
+                            Source no longer available
+                          </option>
+                        ) : null}
                         {active.map((s) => (
                           <option key={s.id} value={s.id}>
                             {s.name}
@@ -272,7 +310,7 @@ export function ImportPage() {
                         type="file"
                         accept=".csv,.txt,text/csv"
                         className="peer sr-only"
-                        disabled={!sourceId}
+                        disabled={!sourceId || sourceGone}
                         onChange={(e) => {
                           const chosen = e.target.files?.[0];
                           if (chosen) chooseFile(chosen);
@@ -302,25 +340,29 @@ export function ImportPage() {
                     </p>
                   ) : null}
                   {!preview && readError ? (
-                    <div className="grid justify-items-start gap-3">
+                    file ? (
+                      <RetryError
+                        message={readError}
+                        onRetry={() => previewWith(null)}
+                      />
+                    ) : (
                       <FormError message={readError} />
-                      {file ? (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => previewWith(null)}
-                        >
-                          Try again
-                        </Button>
-                      ) : null}
-                    </div>
+                    )
                   ) : null}
                 </fieldset>
               </CardContent>
             </Card>
           </section>
           {categories.isError ? (
-            <FormError message={errorMessage(categories.error)} />
+            <RetryError
+              message={errorMessage(categories.error)}
+              onRetry={() => void categories.refetch()}
+            />
+          ) : null}
+          {preview && categories.isPending ? (
+            <p role="status" className="text-sm text-muted-foreground">
+              Loading categories…
+            </p>
           ) : null}
           {preview && mapping && step === 'columns' ? (
             <MappingForm
@@ -330,7 +372,8 @@ export function ImportPage() {
               error={readError}
               onChange={previewWith}
               onRetry={() => previewWith(mapping)}
-              onReview={() => setStep('review')}
+              focusOnMount={focusStep}
+              onReview={() => goTo('review')}
             />
           ) : null}
           {preview && step === 'review' ? (
@@ -339,12 +382,15 @@ export function ImportPage() {
               ticks={ticks}
               edits={edits}
               choices={choices}
+              categoriesLoaded={!!categories.data}
+              sourceGone={sourceGone}
               sending={sending}
+              focusOnMount={focusStep}
               error={sendError}
               onTick={onTick}
               onEdit={onEdit}
               onBulkCategory={onBulkCategory}
-              onEditColumns={() => setStep('columns')}
+              onEditColumns={() => goTo('columns')}
               onImport={() => void send()}
             />
           ) : null}

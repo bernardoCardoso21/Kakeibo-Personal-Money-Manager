@@ -1,11 +1,12 @@
 import type { Schemas } from '@kakeibo/api-client';
 import { formatMoney, useSources } from '@kakeibo/shared';
 import { useRef, useState } from 'react';
-import { errorMessage, FormError } from '@/components/form';
+import { errorMessage } from '@/components/form';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { AdjustDialog } from '@/features/sources/AdjustDialog';
 import { count } from './importRows';
+import { RetryError } from './RetryError';
 import { StepHeading } from './StepHeading';
 import { UndoImportDialog, type UndoTarget } from './UndoImportDialog';
 
@@ -47,7 +48,10 @@ export function ImportDone({
             )}
           </p>
           {sources.isError ? (
-            <FormError message={errorMessage(sources.error)} />
+            <RetryError
+              message={errorMessage(sources.error)}
+              onRetry={() => void sources.refetch()}
+            />
           ) : source ? (
             <p className="text-sm text-muted-foreground">
               {source.name} now has a balance of{' '}

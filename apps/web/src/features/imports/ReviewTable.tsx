@@ -37,8 +37,11 @@ export function ReviewTable({
   ticks,
   edits,
   choices,
+  categoriesLoaded,
+  sourceGone,
   sending,
   error,
+  focusOnMount,
   onTick,
   onEdit,
   onBulkCategory,
@@ -49,8 +52,11 @@ export function ReviewTable({
   ticks: Ticks;
   edits: Edits;
   choices: RowChoices;
+  categoriesLoaded: boolean;
+  sourceGone: boolean;
   sending: boolean;
   error: string | null;
+  focusOnMount: boolean;
   onBulkCategory: (indexes: number[], categoryId: string) => void;
   onEditColumns: () => void;
   onImport: () => void;
@@ -59,6 +65,12 @@ export function ReviewTable({
   const [limit, setLimit] = useState(PAGE);
   const [bulk, setBulk] = useState('');
   const list = useRef<HTMLUListElement>(null);
+  const refusal = useRef<HTMLDivElement>(null);
+
+  // Sending disables the Import button, which drops the focus it had.
+  useEffect(() => {
+    if (error) refusal.current?.focus();
+  }, [error]);
 
   // "Show more" may go away with the focus it had.
   useEffect(() => {
@@ -73,13 +85,29 @@ export function ReviewTable({
   );
   const ticked = tickedRows(rows, ticks);
 
-  const incomplete = ticked.filter(({ row, index }) => {
+  const noCategory: number[] = [];
+  const noOtherSource: number[] = [];
+  for (const { row, index } of ticked) {
     const values = rowValues(row, edits[index]);
-    return (
-      values.type === 'transfer' &&
-      !choices.otherSources.some((s) => s.id === values.otherSourceId)
-    );
-  });
+    if (values.type === 'transfer') {
+      if (!choices.otherSources.some((s) => s.id === values.otherSourceId))
+        noOtherSource.push(row.line);
+    } else if (
+      !choices.categories[values.type].some((c) => c.id === values.categoryId)
+    ) {
+      noCategory.push(row.line);
+    }
+  }
+  const missing = [
+    sourceGone && 'Choose another source to import into.',
+    noCategory.length > 0 &&
+      categoriesLoaded &&
+      `Choose a category for the ${noCategory.length === 1 ? 'row on line' : 'rows on lines'} ${lineList(noCategory)}.`,
+    noOtherSource.length > 0 &&
+      `Choose the other source of the ${noOtherSource.length === 1 ? 'transfer on line' : 'transfers on lines'} ${lineList(noOtherSource)}.`,
+  ].filter(Boolean);
+  const blocked =
+    sourceGone || noCategory.length > 0 || noOtherSource.length > 0;
 
   const bulkCategory = [
     ...choices.categories.expense,
@@ -101,7 +129,9 @@ export function ReviewTable({
           <CardContent className="grid gap-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <StepHeading id="review-heading">3. Review</StepHeading>
+                <StepHeading id="review-heading" focusOnMount={focusOnMount}>
+                  3. Review
+                </StepHeading>
                 <p className="mt-1 text-sm text-muted-foreground">
                   {count(rows.length, 'row')} · {totals('new')} new ·{' '}
                   {totals('imported')} already imported ·{' '}
@@ -211,15 +241,15 @@ export function ReviewTable({
         ) : null}
 
         <div className="sticky bottom-0 grid gap-3 rounded-xl border bg-card p-4 shadow-lg">
-          <FormError message={error} />
+          <div ref={refusal} tabIndex={-1}>
+            <FormError message={error} />
+          </div>
           <div className="flex flex-wrap items-center justify-end gap-3">
             <p role="status" className="text-sm text-muted-foreground">
-              {incomplete.length > 0
-                ? `Choose the other source of the ${incomplete.length === 1 ? 'transfer on line' : 'transfers on lines'} ${lineList(incomplete.map(({ row }) => row.line))}.`
-                : ''}
+              {missing.join(' ')}
             </p>
             <Button
-              disabled={ticked.length === 0 || incomplete.length > 0}
+              disabled={ticked.length === 0 || blocked}
               onClick={onImport}
             >
               {sending
